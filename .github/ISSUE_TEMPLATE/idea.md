@@ -1,5 +1,4 @@
 ---
-
 name: Idea or feedback
 about: Anything from "this button is ugly" to a whole feature
 ---
