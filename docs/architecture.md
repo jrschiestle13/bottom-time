@@ -45,3 +45,9 @@ That may be all the phone app that's needed. If not, the same code can be wrappe
 `src/core` is pure TypeScript and knows nothing about React, the browser or Cloudflare. Importers
 are functions from file contents to a common "imported dive" shape. Parsing runs in the browser, so
 an import can be previewed before anything is saved.
+
+## This repository uses SHA-256
+
+Its commit ids are 64 characters, not the usual 40. Tools that assume SHA-1 fail with errors like
+"couldn't find remote ref": `actions/checkout` needs a version with SHA-256 support (v7 has it).
+Check any new service that clones the repository, including Cloudflare's GitHub integration.
