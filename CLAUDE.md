@@ -17,7 +17,7 @@ decisions yourself and record the ones that matter in `docs/`.
   no React, DOM or network, so it can be tested directly and reused in a phone app
 - `src/web/`: the React app
 - `docs/`: read `architecture.md` and `data-model.md` before changing either;
-  `research.md` before touching an importer or the QR format
+  `research.md` before touching an importer or the QR format, `style.md` before anything visible
 
 ## Rules
 
@@ -33,14 +33,14 @@ decisions yourself and record the ones that matter in `docs/`.
 
 ## Workflow
 
-1. One issue per session, one PR per issue. Start from the latest `main`.
+1. One issue, one PR. Start each from the latest `main`.
 2. Keep PRs small enough to describe in a few sentences. Spotted something unrelated? Open an issue.
 3. Test importers and merging against fixtures. For UI changes, run the app in the
    pre-installed Chromium, look at it at phone and desktop widths, and give the owner screenshots.
-4. Run `/code-review` on the diff and fix what it finds before asking for a merge.
+4. Take it from there with the `ship` skill: PR, reviewers, fixes, re-review, merge. Every PR is
+   reviewed by agents that didn't write it, and every blocking finding is resolved, before it merges.
 5. Fill in the PR template. "How to look at it" is written for someone who won't read the code.
-6. The owner merges, by squash. Never merge for them.
-7. If a decision changed, update `docs/` in the same PR.
+6. If a decision changed, update `docs/` in the same PR.
 
 Issues labelled `needs-owner` wait on something only the owner can do (an account, a real export,
 a phone). Don't work around them with invented data.

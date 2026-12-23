@@ -13,5 +13,5 @@
 ## Checks
 
 - [ ] `npm run check` passes
-- [ ] `/code-review` run and findings dealt with
+- [ ] Reviewed by fresh agents, findings dealt with (summary in a comment)
 - [ ] No real dive data, credentials or names in the diff

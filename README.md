@@ -33,7 +33,12 @@ npm run dev
 - [Data model](docs/data-model.md): dives, sources and how imports merge
 - [Research](docs/research.md): Suunto and SSI formats, maps, reference images
 - [Roadmap](docs/roadmap.md): milestones and what needs a human
+- [Style](docs/style.md): how it should look and sound
 - [CLAUDE.md](CLAUDE.md): how work gets done here
+
+## Contributing
+
+Forks are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

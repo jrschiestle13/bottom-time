@@ -31,8 +31,27 @@ must survive a cleared browser.
 | Supabase             | Good product, but free projects are paused after about a week without activity, which is normal between dive trips. 1 GB of files, 50 MB each |
 | Browser storage only | No account needed, but no sync, and data is lost with the browser profile                                                                     |
 
-To confirm when setting up: R2's free allowance and whether it asks for a payment card, and the
-number of free Access users.
+### Free limits that matter
+
+From Cloudflare's documentation, December 2026:
+
+| Part | Free | For this app |
+| --- | --- | --- |
+| Workers | 100,000 requests a day, 10 ms of processing each | Plenty. Parse files in the browser, not the Worker |
+| D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
+| R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
+| Access | Up to 50 people | One needed |
+| Previews | 100 per Worker, login required if switched on | One per PR |
+
+R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
+free part. So the app keeps its own running total and refuses uploads past a limit set below 10 GB.
+
+### Deploying
+
+GitHub Actions deploys with Wrangler. Cloudflare's own GitHub integration isn't used: this keeps
+deploys behind our CI, and avoids depending on its support for SHA-256 repositories (see below).
+The API token lives only in GitHub Actions secrets. Claude sessions never hold it, and run the app
+locally on synthetic data instead.
 
 ## Phone
 
@@ -50,4 +69,4 @@ an import can be previewed before anything is saved.
 
 Its commit ids are 64 characters, not the usual 40. Tools that assume SHA-1 fail with errors like
 "couldn't find remote ref": `actions/checkout` needs a version with SHA-256 support (v7 has it).
-Check any new service that clones the repository, including Cloudflare's GitHub integration.
+Check any new service that clones the repository.
