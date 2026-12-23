@@ -12,8 +12,8 @@ full diff against `main`, including fixtures, images, lockfile and workflows. Ch
 
 - **Leaks:** credentials, real dive exports, real GPS positions, serial numbers, names or email
   addresses, in any file, image metadata or commit message.
-- **Access:** every API route sits behind the login and verifies it. Previews are protected and never
-  touch the real database.
+- **Access:** every API route sits behind the login and verifies it. Nothing but the
+  live app touches the real database.
 - **Input:** imported files and URLs are untrusted. Look for injection, unsafe HTML, path tricks,
   oversized or deeply nested files, and server requests to user-supplied addresses.
 - **Workflows:** minimum permissions, no `pull_request_target`, no secrets reachable from a fork's
