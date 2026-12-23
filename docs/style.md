@@ -39,14 +39,14 @@ place, and the globe must turn into a flat map as you zoom in.
 The theme follows the device. There is no switch in the app.
 
 Yellow needs dark around it to read, so a yellow marker over water always has a ring in the deep
-colour. The **deep** surface (`.deep`, `#040f1a`) is the
-seabed under a depth profile and behind the dial. It stays dark in both themes, so it always uses the
-dark column.
+colour. The **deep** surface (`.deep`, `#040f1a`) is the seabed under a depth profile and behind the
+dial. It stays dark in both themes, so it always uses the dark column.
 
 ### Depth bands
 
-Bands of blue mean depth and nothing else; the globe's land is the one exception. The bands are fixed, so the same colour is the same depth on every
-screen and every dive. A depth exactly on a boundary belongs to the shallower band.
+Bands of blue mean depth and nothing else; the globe's land is the one exception. The bands are
+fixed, so the same colour is the same depth on every screen and every dive. A depth exactly on a
+boundary belongs to the shallower band.
 
 | Token | Metres | Colour | Text on it |
 | --- | --- | --- | --- |
