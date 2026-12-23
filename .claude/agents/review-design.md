@@ -15,8 +15,9 @@ Read `docs/style.md`. Run the app and take screenshots with the pre-installed Pl
 - The hard cases: an almost empty dive, a very full one, a very long site name, no dives at all,
   loading, and an error.
 - Nothing overflows, overlaps or jumps. Touch targets are at least 44 px on a phone.
-- Keyboard use, visible focus, labels, contrast of at least 4.5:1 for text, reduced motion.
+- Keyboard use, visible focus, labels, contrast of at least 4.5:1 for text
+  (3:1 for text of 24 px and up), reduced motion.
 - The wording is plain, short and in sentence case.
 - The nautical theme stays quiet. If it feels like a theme restaurant, say so.
 
-Report as `ship` instructs, with a screenshot path for each finding.
+Report as step 2 of `.claude/skills/ship/SKILL.md` says, with a screenshot path for each finding.

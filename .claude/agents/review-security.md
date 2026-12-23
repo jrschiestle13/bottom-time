@@ -21,4 +21,4 @@ full diff against `main`, including fixtures, images, lockfile and workflows. Ch
 - **Dependencies:** each new one is needed, maintained, correctly spelled, and compatibly licensed.
 - **Money:** nothing can grow paid usage without a limit.
 
-Report as `ship` instructs. Give the attack or the leak, not a general worry.
+Report as step 2 of `.claude/skills/ship/SKILL.md` says. Give the attack or the leak, not a general worry.

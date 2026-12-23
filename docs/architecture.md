@@ -41,7 +41,6 @@ From Cloudflare's documentation, December 2026:
 | D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
 | R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
 | Access | Up to 50 people | One needed |
-| Previews | 100 per Worker, login required if switched on | One per PR |
 
 R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
 free part. So the app keeps its own running total and refuses uploads past a limit set below 10 GB.
@@ -50,8 +49,10 @@ free part. So the app keeps its own running total and refuses uploads past a lim
 
 GitHub Actions deploys with Wrangler. Cloudflare's own GitHub integration isn't used: this keeps
 deploys behind our CI, and avoids depending on its support for SHA-256 repositories (see below).
-The API token lives only in GitHub Actions secrets. Claude sessions never hold it, and run the app
-locally on synthetic data instead.
+The API token is a secret of a GitHub environment, `production`, that only `main` can use, so neither a
+branch nor a fork can read it. Claude sessions never hold it; they run the app locally on synthetic
+data. For that reason there are no per-PR previews for now: PRs carry screenshots, and the live app
+updates on merge.
 
 ## Phone
 

@@ -20,4 +20,4 @@ Then read the full diff against `main`. Check:
 - `docs/` is still true. A changed decision is recorded.
 - The PR does one thing.
 
-Formatting is Biome's job. Personal preference is not a finding. Report as `ship` instructs.
+Formatting is Biome's job. Personal preference is not a finding. Report as step 2 of `.claude/skills/ship/SKILL.md` says.

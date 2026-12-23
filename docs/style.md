@@ -13,8 +13,8 @@ variables; components never use raw values.
 | --- | --- | --- |
 | Ink | `#11191D` | Dark background, or text on light. Charcoal with a little deep water in it |
 | Chart paper | `#F4F5EF` | Light background, or text on dark |
-| Slate | `#7E8A8E` | Large secondary text and lines. Too faint for small text on paper |
-| Signal | `#1C9CEB` | The one accent: links, selection, the route. Sparingly |
+| Slate | `#7E8A8E` on ink, `#56636A` on paper | Secondary text and lines |
+| Signal | `#1C9CEB` on ink, `#0A6CAB` on paper | The one accent: links, selection, the route. Sparingly |
 | Depth ramp | pale aqua to deep navy | Data only: depth charts, the route, the globe |
 
 Signal orange may mark a warning. No other colours without a reason. Light and dark are both designed,
