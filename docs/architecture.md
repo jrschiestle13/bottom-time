@@ -1,7 +1,6 @@
 # Architecture
 
-Status: **proposed**. Hosting is the one choice that needs the owner's agreement, because it needs
-an account. Nothing in the code depends on it yet.
+Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage for now.
 
 ## Stack
 
@@ -17,10 +16,12 @@ an account. Nothing in the code depends on it yet.
 
 Libraries are added by the issue that first uses them, not before.
 
-## Hosting (proposed): Cloudflare
+## Hosting: Cloudflare
 
-One Worker serves the app and a small API; D1 (SQLite) stores dives, R2 stores original import
-files and photos, and Cloudflare Access puts a login in front of everything.
+One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
+in front of everything. Original import files are compressed and kept in D1 too, split across rows if
+one passes the 2 MB row limit. Photos and videos will need R2, which is **not turned on**: it needs a
+payment card, and the owner has put that off.
 
 A server is worth having because the log must be reachable from both a computer and a phone, and
 must survive a cleared browser.
@@ -43,7 +44,7 @@ From Cloudflare's documentation, December 2026:
 | Access | Up to 50 people | One needed |
 
 R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
-free part. So the app keeps its own running total and refuses uploads past a limit set below 10 GB.
+free part. So when it's turned on, the app keeps its own running total and refuses uploads past a limit set below 10 GB.
 
 ### Deploying
 
