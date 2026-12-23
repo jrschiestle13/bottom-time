@@ -1,0 +1,105 @@
+# Research
+
+Checked December 2026. "Unverified" means nobody has confirmed it with a real file or account here.
+
+## Suunto Ocean
+
+**Import the Suunto app's JSON export, not FIT.** Users report that FIT exports leave out tank
+pressure and location ([forum](https://forum.suunto.com/post/172886)), while the JSON has them and
+the underwater route too. FIT can be a later fallback.
+
+**The underwater track is not GPS.** GPS doesn't work underwater. The watch estimates movement from
+its motion sensors, starting from a surface fix. One user of the related Nautic S estimates position
+is good to about ±20 m, and that the shape is good. So the app should present it as an estimated
+route.
+
+Format, from [divejson-rs](https://github.com/michidk/divejson-rs/blob/main/docs/suunto-json-mapping.md)
+(checked against 19 real Ocean exports),
+[Subsurface](https://github.com/subsurface/subsurface/blob/master/core/import-suunto-json.cpp) and
+[Submersion](https://github.com/submersion-app/submersion/blob/main/docs/design/specs/2026-10-05-suunto-dive-route-import-design.md):
+
+- Top level is `DeviceLog` with `Header` and `Samples`. One file per activity;
+  `Header.ActivityType` is 51 for scuba. Skip others.
+- `Header.DateTime` includes the UTC offset at the dive site.
+- Route: `Samples[].DiveRoute` `{X, Y, Z}`, metres from `DiveRouteOrigin`. X is east, Y north, Z up
+  (worked out from Nautic S files). Take depth from `Depth`, not Z, which runs slightly off.
+
+Traps:
+
+| Value                              | Trap                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| Temperature                        | Kelvin. In the header, `Min` and `Max` are swapped                          |
+| Pressure                           | Pascal                                                                      |
+| `Samples[].Latitude` / `Longitude` | **Radians**                                                                 |
+| `DiveRouteOrigin`                  | **Degrees**                                                                 |
+| Tank pressure                      | Keeps reporting after surfacing, so the last reading isn't the end pressure |
+| `DeviceInternalTemperature`        | The watch's temperature, not the water's                                    |
+
+Getting files out: per dive, from the app's export menu. Suunto's cloud API is
+[not offered for personal use](https://apizone.suunto.com/faq). Unverified: whether the app's
+account-wide data export includes the dive JSON, which would make the back catalogue one step.
+
+**Needed:** two or three real JSON exports, ideally one with a tank pod.
+
+Synthetic or trimmed Ocean samples exist in divejson-rs (MIT / Apache-2.0), but with the
+`DiveRoute` samples removed.
+
+## SSI: getting old dives out
+
+| Route                                                                                            | Verdict                                                                                          |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| CSV download on the MySSI website                                                                | Official, but [reported to be missing most fields](https://github.com/gerardpuig/divessi-export) |
+| **The app's own API**, as used by [divessi-export](https://github.com/gerardpuig/divessi-export) | **Recommended.** Gets everything the app has                                                     |
+| Asking SSI for your data                                                                         | Slow; a fallback                                                                                 |
+| Typing by hand                                                                                   | Always available                                                                                 |
+
+The API is unofficial: SSI doesn't support it, may change it, and its terms haven't been checked.
+It is one login and two or three read requests for your own data.
+
+It takes the account password in the web address. So this will be a small script the owner runs on
+their own computer, which saves the raw response to a file; the app imports that file. The password
+never goes to Bottom Time or into a Claude session. Saving the raw response matters because the
+existing tool's CSV keeps only some of the fields.
+
+Fields seen: dive number, site, date, entry time, duration, max and average depth, temperatures,
+notes, weight, tank, gas, start and end pressure, gear, wildlife ids, dive centre, and depth and
+temperature series (`depthDataset`, `tempDataset`; format unverified).
+
+## SSI: QR codes
+
+A line of text, shown as a QR code. From
+[suunto-to-ssi-qr](https://github.com/shaevitz/suunto-to-ssi-qr) (MIT, known to work):
+
+```
+dive;noid;dive_type:0;divetime:42;datetime:202605091435;depth_m:18.3;user_firstname:;user_lastname:;watertemp_c:26;watertemp_max_c:28
+```
+
+An [older code from 2019](https://groups.google.com/g/subsurface-divelog/c/VFrNahh8UAc) also carried
+the dive site and conditions as SSI's own id numbers (`site:3314`, `var_weather_id:1`,
+`var_entry_id:21`, `var_water_body_id:13`). The SSI export above includes site ids, so dives at sites
+already in the owner's SSI log could share the site as well. Unverified with the current SSI app.
+
+- `datetime` is local time at the dive site. The reference tool uses the _viewer's_ time zone, which
+  is wrong when a code is made at home after a trip. Ours must use the dive's own.
+- The SSI app is reported to scan only with the live camera, not from a saved image, so a code has to
+  be shown on a different screen from the phone scanning it.
+- A code can't hold a depth profile.
+
+## Maps
+
+- **MapLibre GL JS** has had a globe since version 5; it becomes a flat map when zoomed in.
+- **Street and coast map:** [OpenFreeMap](https://openfreemap.org), no key or usage limit.
+- **Satellite:** [EOX Sentinel-2 cloudless](https://cloudless.eox.at/documentation/license), free for
+  non-commercial use with credit. Recent years are CC BY-NC-SA. Best for the globe; not detailed
+  enough close up.
+- **Dive sites:** OpenStreetMap has some, tagged `sport=scuba_diving`. Useful for suggestions, not
+  complete.
+
+## Reference images
+
+- **Wildlife:** iNaturalist has species search and photos, each with its own licence. Many are
+  all-rights-reserved, so filter to Creative Commons. Reported guideline is about 60 requests a minute.
+- **Dive sites:** Wikimedia Commons, whose API returns licence and author with the image. Commons
+  advises against linking directly to its files.
+- For both: save a copy with author, licence and source link, show the credit, and mark the image as
+  a reference photo so it is never mistaken for one from the dive.

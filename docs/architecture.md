@@ -1,0 +1,74 @@
+# Architecture
+
+Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage for now.
+
+## Stack
+
+| Part             | Choice                         | Why                                                                                            |
+| ---------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Language         | TypeScript throughout          | One language for parsing, UI and server                                                        |
+| UI               | React + Vite                   | Best library support for the 3D and map pieces                                                 |
+| Validation       | Zod                            | One schema gives types and import checks                                                       |
+| Globe and map    | MapLibre GL JS                 | Has a globe that turns into a flat map as you zoom: exactly the feature wanted, in one library |
+| Dive route in 3D | three.js via react-three-fiber | Mature; the route is a coloured line in space                                                  |
+| Depth charts     | uPlot                          | Small, and fast with thousands of samples                                                      |
+| Quality          | Biome, Vitest, GitHub Actions  | One fast tool each                                                                             |
+
+Libraries are added by the issue that first uses them, not before.
+
+## Hosting: Cloudflare
+
+One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
+in front of everything. Original import files are compressed and kept in D1 too, split across rows if
+one passes the 2 MB row limit. Photos and videos will need R2, which is **not turned on**: it needs a
+payment card, and the owner has put that off.
+
+A server is worth having because the log must be reachable from both a computer and a phone, and
+must survive a cleared browser.
+
+| Option               | Verdict                                                                                                                                       |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cloudflare**       | One account covers app, database, files and login. The D1 free plan allows 500 MB per database, far more than a personal log needs            |
+| Supabase             | Good product, but free projects are paused after about a week without activity, which is normal between dive trips. 1 GB of files, 50 MB each |
+| Browser storage only | No account needed, but no sync, and data is lost with the browser profile                                                                     |
+
+### Free limits that matter
+
+From Cloudflare's documentation, December 2026:
+
+| Part | Free | For this app |
+| --- | --- | --- |
+| Workers | 100,000 requests a day, 10 ms of processing each | Plenty. Parse files in the browser, not the Worker |
+| D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
+| R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
+| Access | Up to 50 people | One needed |
+
+R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
+free part. So when it's turned on, the app keeps its own running total and refuses uploads past a limit set below 10 GB.
+
+### Deploying
+
+GitHub Actions deploys with Wrangler. Cloudflare's own GitHub integration isn't used: this keeps
+deploys behind our CI, and avoids depending on its support for SHA-256 repositories (see below).
+The API token is a secret of a GitHub environment, `production`, that only `main` can use, so neither a
+branch nor a fork can read it. Claude sessions never hold it; they run the app locally on synthetic
+data. For that reason there are no per-PR previews for now: PRs carry screenshots, and the live app
+updates on merge.
+
+## Phone
+
+Start with an installable web app (PWA). On Android an installed PWA can appear in the system share
+sheet and accept files, so the intended flow is: Suunto app → share the dive's JSON → Bottom Time.
+That may be all the phone app that's needed. If not, the same code can be wrapped for Android.
+
+## Shape of the code
+
+`src/core` is pure TypeScript and knows nothing about React, the browser or Cloudflare. Importers
+are functions from file contents to a common "imported dive" shape. Parsing runs in the browser, so
+an import can be previewed before anything is saved.
+
+## This repository uses SHA-256
+
+Its commit ids are 64 characters, not the usual 40. Tools that assume SHA-1 fail with errors like
+"couldn't find remote ref": `actions/checkout` needs a version with SHA-256 support (v7 has it).
+Check any new service that clones the repository.
