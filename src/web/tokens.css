@@ -1,0 +1,86 @@
+/* The values behind docs/style.md. Change both together, and --bg in index.html too. */
+:root {
+  color-scheme: light dark;
+
+  --bg: #eef9f6;
+  --ink: #06263c;
+  --muted: #456674;
+  --line: #06263c;
+  --signal: #06263c;
+  --on-signal: #eef9f6;
+  --land: #38a9bd;
+
+  /* Depth bands: down to 5, 10, 16, 22 and 28 metres, then everything deeper. */
+  --depth-0: #c9efe6;
+  --depth-1: #7fd3d2;
+  --depth-2: #38a9bd;
+  --depth-3: #157a9b;
+  --depth-4: #0e527a;
+  --depth-5: #0b355a;
+  --on-shallow: #06263c;
+  --on-deep: #ffffff;
+  /* Brighter, for thin marks on a dark ground. */
+  --depth-3-thin: #2497bd;
+  --depth-4-thin: #1f80b3;
+  --depth-5-thin: #2370a6;
+
+  --font: "Inter Tight Variable", system-ui, sans-serif;
+  --text-giant: clamp(150px, 27vw, 350px);
+  --text-title: clamp(80px, 17.5vw, 224px);
+  --text-title-long: clamp(40px, 7.5vw, 96px);
+  --text-heading: clamp(92px, 11.7vw, 150px);
+  --text-reading: clamp(72px, 10.6vw, 136px);
+  --text-stat: clamp(40px, 4vw, 52px);
+  --text-name: clamp(34px, 3.4vw, 44px);
+  --text-quote: clamp(27px, 2.5vw, 32px);
+  --text-lead: clamp(18px, 2.2vw, 28px);
+  --text-body: 16px;
+  --text-small: 14px;
+
+  --track-tight: -0.06em;
+  --track-name: -0.05em;
+  --track-quote: -0.03em;
+  --track-lead: -0.02em;
+
+  --space-1: 8px;
+  --space-2: 12px;
+  --space-3: 20px;
+  --space-4: 28px;
+  --space-5: 48px;
+
+  --gutter: 28px;
+  --touch: 44px;
+
+  --drift: 400ms ease-out;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #061a2b;
+    --ink: #eefaf8;
+    --muted: #9fbecb;
+    --line: #eefaf85c;
+    --signal: #ffe45c;
+    --on-signal: #061a2b;
+    --land: #7fd3d2;
+  }
+}
+
+/* The seabed: dark in both themes, so it repeats the dark values above. */
+.deep {
+  color-scheme: dark;
+  --bg: #040f1a;
+  --ink: #eefaf8;
+  --muted: #9fbecb;
+  --line: #eefaf85c;
+  --signal: #ffe45c;
+  --on-signal: #061a2b;
+  background: var(--bg);
+  color: var(--ink);
+}
