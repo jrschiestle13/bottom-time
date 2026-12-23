@@ -1,0 +1,57 @@
+# Data model
+
+`src/core/dive.ts` is a first sketch. This is where it is heading.
+
+## A dive and its sources
+
+The same dive can come from several places: typed by hand, from SSI, and from the watch. So a dive
+is not a copy of one import. It is:
+
+- **Dive**: the thing you see and edit
+- **Sources**: zero or more imports attached to it, each keeping its original file and the values
+  read from it
+
+A field's displayed value is the first one present in this order:
+
+1. What you typed in Bottom Time
+2. The watch, for measurements: time, depth, temperature, tank pressure, position
+3. SSI, for everything else: site, notes, wildlife, buddies, conditions
+
+Lower-priority values are kept, not discarded. Editing never changes a source, and re-importing
+never overwrites an edit.
+
+### Matching
+
+An imported dive that overlaps an existing one in time is offered as the same dive, for
+confirmation. Without a time, same date and similar depth and duration is a suggestion only. Nothing
+merges silently.
+
+## Fields
+
+All optional except the id.
+
+| Group        | Fields                                                                                  |
+| ------------ | --------------------------------------------------------------------------------------- |
+| When         | date (may be only a year, or year and month), local entry time, UTC offset, dive number |
+| Where        | site (its own record: name, position, country, water body), entry and exit positions    |
+| Measurements | duration, max and average depth, min and max water temperature, air temperature         |
+| Conditions   | visibility, current, waves, weather, water type, entry type                             |
+| Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
+| People       | buddies, guide, dive centre                                                             |
+| Subjective   | rating, notes, tags                                                                     |
+| Wildlife     | species (linked to a reference record), count, notes. Free text allowed                 |
+| Media        | photos and videos, or credited reference images                                         |
+| Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
+| Route        | points in metres east, north and down from an origin position                           |
+
+## Rules
+
+- **Metric**: metres, °C, bar, litres, kg, seconds. Converted only for display.
+- **Time** is the clock on the wall at the dive site, plus a UTC offset if known. Old logs often have
+  no offset, and guessing one would shift the dive.
+- **Missing is missing.** 0 °C and "unknown" are different.
+- **Dive numbers are data, not ids.** They are added out of order and renumbered.
+- **Duration** needs care: computers and logs disagree on whether it means total time underwater or
+  time until the ascent begins. Store total time underwater, and label it that way.
+- **Time series are stored as one compressed blob** per source, not a row per sample. They are only
+  ever read whole.

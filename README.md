@@ -1,0 +1,40 @@
+# Bottom Time
+
+A personal scuba dive log: a globe of everywhere you've dived, depth profiles and
+underwater routes from a dive computer, and QR codes for sharing dives with buddies.
+
+**Status:** planning. The app is an empty shell; the plan is in [docs/](docs/) and the
+[issues](https://github.com/jrschiestle13/bottom-time/issues).
+
+## Principles
+
+- **Every field is optional.** "Belize, 2014" is a valid log entry.
+- **Imports never lose data.** The original file is kept, so dives can be re-read as the
+  importers improve.
+- **Your data stays yours.** Everything can be exported in full.
+
+## Development
+
+Needs Node 22 or later.
+
+```bash
+npm ci
+```
+
+```bash
+npm run dev
+```
+
+`npm run check` runs everything CI does: lint, typecheck, tests and build.
+
+## Docs
+
+- [Architecture](docs/architecture.md): stack and the reasons for it
+- [Data model](docs/data-model.md): dives, sources and how imports merge
+- [Research](docs/research.md): Suunto and SSI formats, maps, reference images
+- [Roadmap](docs/roadmap.md): milestones and what needs a human
+- [CLAUDE.md](CLAUDE.md): how work gets done here
+
+## License
+
+[MIT](LICENSE)

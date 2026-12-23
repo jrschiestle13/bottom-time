@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+.dev.vars
+.env*
+*.local
+
+# This repo is public. Real dive exports carry GPS positions, serial numbers
+# and other people's names: keep them here, never in a commit.
+/private/
