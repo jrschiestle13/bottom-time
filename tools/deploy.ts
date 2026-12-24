@@ -17,10 +17,13 @@ const wrong = Object.entries(NEEDED).filter(
 if (wrong.length > 0) {
   const names = wrong.map(([name]) => name).join(", ");
   console.error(
-    `Not deployed. Missing or not right in .env.local: ${names}. See docs/deploying.md.`,
+    `Not deployed. Missing or not right: ${names}. See docs/deploying.md for where they go.`,
   );
   process.exit(1);
 }
+
+/** The build runs a lot of code by others, and has no use for the key to the account. */
+const { CLOUDFLARE_API_TOKEN: _, ...withoutToken } = process.env;
 
 const run = (problem: string, ...args: string[]) => {
   const { status } = spawnSync("npx", ["cf", ...args], {
@@ -29,6 +32,7 @@ const run = (problem: string, ...args: string[]) => {
     stdio: ["ignore", "inherit", "inherit"],
     // On Windows, npx is a script that only a shell can start.
     shell: process.platform === "win32",
+    env: args[0] === "build" ? withoutToken : process.env,
   });
   if (status !== 0) {
     console.error(`\nStopped there. ${problem}`);

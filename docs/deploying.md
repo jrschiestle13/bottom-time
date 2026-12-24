@@ -8,9 +8,9 @@ else's copy, including the maintainer's, has anything to do with them.
 It fits in Cloudflare's free plans. Cloudflare does ask for payment details when you set up the login (step 2),
 even for the free plan, and says that it won't charge them. It takes about half an hour, mostly making accounts.
 
-> **Not tried from start to finish yet.** The steps follow Cloudflare's documentation of December 2026, and
-> everything up to the upload is tested, but nobody has put it online this way so far. If something is off,
-> [an issue](https://github.com/jrschiestle13/bottom-time/issues) helps.
+> **Not tried from start to finish yet.** Steps 2 and 3 have been done once, in Cloudflare's dashboard. The rest
+> follows Cloudflare's documentation of December 2026. Everything up to the upload is tested, but nobody has put it
+> online this way so far. If something is off, [an issue](https://github.com/jrschiestle13/bottom-time/issues) helps.
 
 Only want a look? `npm run dev` runs everything on your own computer without any account: see the
 [README](../README.md#development).
@@ -38,20 +38,24 @@ npm ci
 
 1. [Sign up](https://dash.cloudflare.com/sign-up), and turn on two-factor login under your profile. This
    account holds your dives.
-2. Open **Workers & Pages**. The first time, it asks you to pick a `workers.dev` name. Your log will be at
+2. Open **Workers & Pages**. On the right, under **Account Details**, is your
+   `workers.dev` name, which you can change. Your log will be at
    `https://bottom-time.<that name>.workers.dev`.
 3. Open **Zero Trust**, pick a team name and choose the **Free** plan. This is what asks for a login. Here you enter
-   payment details.
+   payment details. Then look up your **team domain** in its settings: `something.cloudflareaccess.com`. The first part
+   can differ from the team name, and is what you need in step 5.
 
 ## 3. Put a login in front, before there is anything behind it
 
-1. Go to **Workers & Pages** and find the card **Protect all Workers**. Select **Enable Access**.
+1. Go to **Workers & Pages** and find the card **Cloudflare Access** on the right, under **Account Details**. Turn on its
+   switch. (Cloudflare's own instructions call it "Protect all Workers".)
 2. Choose **All traffic**, not "Previews only". This covers everything in your account. If you already have public
    Workers there, make each of those public again afterwards, under its **Access** tab.
 3. As the policy, choose **Cloudflare account**. That lets in the members of your account, which is only you.
+   If there is an **Email domain** policy too, remove it: it lets in everyone with an address there.
    **Whoever you add to this policy or to your account later gets your whole log.** To let someone into another Worker,
    give that one an Access application of its own.
-4. Select **Enable Access**, then **Apply Access**.
+4. Save it. The card no longer says "Not enabled".
 5. Go to **Zero Trust → Access controls → Applications**, edit the application this made, and copy the
    **Application Audience (AUD) Tag** under **Additional settings**. You need it in step 5.
 
@@ -77,11 +81,11 @@ Make a file called `.env.local` in the `bottom-time` folder, with your own three
 
 ```ini
 BOTTOM_TIME_DATABASE_ID=01234567-89ab-4cde-8f01-23456789abcd
-LOGIN_TEAM=your-team-name
+LOGIN_TEAM=first-part-of-your-team-domain
 LOGIN_AUDIENCE=the-64-characters-of-the-aud-tag
 ```
 
-`LOGIN_TEAM` is the team name from step 2, without `.cloudflareaccess.com`. None of the three is a password,
+`LOGIN_TEAM` is the first part of the team domain from step 2, without `.cloudflareaccess.com`. None of the three is a password,
 but they are nobody's business either: Git ignores this file, so they stay on your computer.
 
 ## 6. Put it online
@@ -114,18 +118,30 @@ Save a backup from the app's **Backup** page first. If it stops, it says whether
 
 ## Deploying automatically
 
-Nothing deploys by itself yet ([#2](https://github.com/jrschiestle13/bottom-time/issues/2)). When it does, changes to
-this repository's `main` will go to the maintainer's own copy only, and never to yours. Pull requests and forks
-won't reach it.
+Changes to this repository's `main` go to the maintainer's own copy only, and never to yours. If you want the same
+for yours, **fork the repository** and give your fork credentials for your account:
 
-If you want the same for yours, **fork the repository** and give your fork credentials for your account. It
-will need:
+1. Do steps 2 to 4 above. Without a computer at hand, you can make the database in the dashboard too: **D1 SQL
+   database → Create Database**, with the name `bottom-time`. Its page shows the ID.
+2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, with the **Edit
+   Cloudflare Workers** permissions, **D1: Edit**, and only your account. Remove **R2** and **KV** from it: the app uses
+   neither, and R2 can cost money.
+3. In your fork, under **Settings → Environments**, make an environment `production`, or open it if it is there already.
+   Under **Deployment branches**, limit it to `main`, before you add anything to it. Otherwise any branch could read the
+   secrets.
+4. In that environment, add five secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and the three values from step 5.
+   The account ID is on **Workers & Pages**, under **Account Details**.
+   Not "variables": those show up in the logs, which anyone can read in a public fork.
+5. Under **Actions**, allow workflows to run. Then choose **CI → Run workflow** on `main`.
 
-1. An API token from **Manage account → Account API tokens → Create Token**, with the **Edit Cloudflare Workers**
-   permissions, **D1: Edit**, and only your account.
-2. In your fork, **Settings → Environments**, a new environment `production`, limited to the branch `main`.
-3. In that environment, five secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and the three values from
-   step 5. Not "variables": those show up in the logs, which anyone can read in a public fork.
+From then on, every change to your `main` goes online once the checks pass. To get changes from here, press **Sync fork**.
+Whoever can push to your fork can also change what runs with your token, so give nobody else that right. Pull requests are
+never deployed, and without the secrets nothing is.
+
+If a run fails before its **Deploy** step, the version that was online still is. If it fails there, the log of that step says how
+things stand. To try again, choose **Run workflow** on `main`. Running an old run again would put its old version online.
+
+This part hasn't been tried with a real account yet ([#2](https://github.com/jrschiestle13/bottom-time/issues/2)).
 
 The token can change everything the app has at Cloudflare. Never put it in a file in the repository, an issue
 or a chat.
@@ -135,7 +151,7 @@ or a chat.
 - **"Can't reach the log."** If your connection is fine, the login has run out: reload the page.
 - **"Not logged in."** The login in front is switched off (step 3), or `LOGIN_TEAM` or `LOGIN_AUDIENCE` belongs to
   another login. The AUD tag changes when the login is made anew. Correct
-  `.env.local` and run `npm run deploy` again.
+  `.env.local` and run `npm run deploy` again, or correct the secrets and run the workflow again.
 - **The page can't be found.** The address may take a few minutes to work the first time.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
   database back to any time in the last 7 days: `npx cf d1 time-travel --help`.
