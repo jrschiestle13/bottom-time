@@ -176,6 +176,9 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
       </svg>
       <p className="dial-now">
         {loading ? "\u00a0" : [formatMoment(moment), depthNow].filter(Boolean).join(", ")}
+        {route.length > 0 && series.routeMeters !== undefined && (
+          <span>Route {format(series.routeMeters, "distance", units)}</span>
+        )}
       </p>
       <div className="dial-buttons">
         <button

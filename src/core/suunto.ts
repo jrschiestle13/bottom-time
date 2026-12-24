@@ -38,6 +38,16 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
   });
   const tanks = tankReadings(during);
   const route = readRoute(during);
+  // At the surface it says 0, which isn't the end of a no-deco dive.
+  const noDeco = readings(during, (sample) => {
+    const { NoDecTime } = sample;
+    return isUnderwater(sample) && isNumber(NoDecTime) && NoDecTime >= 0 ? NoDecTime : undefined;
+  });
+  const stops = safetyStops(during);
+  // Written once, after surfacing.
+  const routeMeters = positive(
+    samples.find(({ DiveRouteDistance }) => isNumber(DiveRouteDistance))?.DiveRouteDistance,
+  );
 
   const temperatures = object(header.Temperature);
   // The summary also covers the time after surfacing, so it is only for files without readings. Its two are
@@ -70,6 +80,9 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
     ...(temperature && { temperatureCelsius: temperature }),
     ...(tanks.length > 0 && { tankBar: tanks }),
     ...(route && { route }),
+    ...(route && routeMeters && isRoute(routeMeters) && { routeMeters }),
+    ...(noDeco && { noDecoSeconds: noDeco }),
+    ...(stops.length > 0 && { safetyStops: stops }),
   };
   return { found: [{ source: { kind: "suunto", key, fields }, series, original }] };
 }
@@ -112,8 +125,8 @@ function readSamples(value: unknown, start: number): Sample[] {
 }
 
 /** Waves count for a little depth, so a swim back at the surface isn't under water. */
-const lastUnderwater = (samples: Sample[]) =>
-  samples.findLast(({ Depth }) => isNumber(Depth) && Depth > 1 && isDepth(Depth))?.seconds ?? 0;
+const isUnderwater = ({ Depth }: Sample) => isNumber(Depth) && Depth > 1 && isDepth(Depth);
+const lastUnderwater = (samples: Sample[]) => samples.findLast(isUnderwater)?.seconds ?? 0;
 
 function readings(
   samples: Sample[],
@@ -161,6 +174,27 @@ function readRoute(samples: Sample[]): Series["route"] {
     route.north.push(Y);
   }
   return route.seconds.length > 0 ? route : undefined;
+}
+
+/** Below this, the diver has left the stop. The watch asks for one after going below it, too. */
+const LEFT_STOP = 10;
+
+/** The watch says over and over that it is at a stop, and once that the stop is done. One that was cut short has no end. */
+function safetyStops(samples: Sample[]) {
+  const stops: { from: number; to: number }[] = [];
+  let from: number | undefined;
+  for (const { seconds, Depth, DiveEvents } of samples) {
+    if (isNumber(Depth) && isDepth(Depth) && Depth > LEFT_STOP) from = undefined;
+    const events = object(DiveEvents);
+    const state = object(events?.State)?.Type;
+    if (state === "At Safety Stop") from ??= seconds;
+    if (state === "Safety Stop Ahead") from = undefined;
+    const notice = object(events?.Notify);
+    if (notice?.Type !== "Stop done" || notice.Active !== true) continue;
+    if (from !== undefined && seconds > from) stops.push({ from, to: seconds });
+    from = undefined;
+  }
+  return stops.slice(0, 20);
 }
 
 /** Where the route starts, in degrees. Without a position the watch writes 0, 0. */

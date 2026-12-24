@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import expected from "../../fixtures/suunto-expected.json";
+import { deepestBetween } from "./profile";
 import { readFile } from "./read";
 
 const text = (file: string) => readFileSync(`fixtures/suunto/${file}`, "utf8");
@@ -52,6 +53,81 @@ describe("reading a Suunto file", () => {
     }
     expect(Math.max(...(series.depthMeters?.values ?? []))).toBe(made.maxDepthMeters);
     expect(fields.notes).toBeUndefined();
+  });
+
+  it("finds the safety stop, the no-deco time and the length of the route", () => {
+    const { series } = read(text("bonaire-1-tank-and-route.json"));
+    const [stop, ...others] = series.safetyStops ?? [];
+    if (!stop || !series.depthMeters) throw new Error("no stop");
+    expect(others).toEqual([]);
+    expect(stop.to - stop.from).toBeGreaterThan(150);
+    expect(stop.to - stop.from).toBeLessThan(210);
+    expect(deepestBetween(series.depthMeters, stop.from, stop.to)).toBeLessThan(7);
+    const noDeco = series.noDecoSeconds?.values ?? [];
+    expect(Math.max(...noDeco)).toBe(6000);
+    // The 0 at the surface isn't one.
+    expect(Math.min(...noDeco)).toBeGreaterThanOrEqual(300);
+    expect(series.routeMeters).toBeGreaterThan(100);
+  });
+
+  it("doesn't guess when a stop ended that was cut short", () => {
+    const { series } = read(
+      changed((log) => {
+        log.Samples = log.Samples.filter(
+          // biome-ignore lint/suspicious/noExplicitAny: as above
+          ({ DiveEvents }: any) => DiveEvents?.Notify?.Type !== "Stop done",
+        );
+      }),
+    );
+    expect(series.safetyStops).toBeUndefined();
+  });
+
+  it("takes a stop for done only when the watch says so, and not when it stops saying so", () => {
+    const { series } = read(
+      changed(({ Samples }) => {
+        const at = Samples.findLast(
+          // biome-ignore lint/suspicious/noExplicitAny: as above
+          ({ DiveEvents }: any) => DiveEvents?.State?.Type === "At Safety Stop",
+        );
+        Samples.push({
+          TimeISO8601: at.TimeISO8601,
+          DiveEvents: { Notify: { Active: false, Type: "Stop done" } },
+        });
+      }),
+    );
+    expect(series.safetyStops).toEqual(
+      read(text("bonaire-1-tank-and-route.json")).series.safetyStops,
+    );
+  });
+
+  it.each([
+    ["went deep again", { Depth: 14 }],
+    [
+      "was told of the next",
+      { DiveEvents: { State: { Active: true, Type: "Safety Stop Ahead" } } },
+    ],
+  ])("doesn't join a stop that was left to the next one, when the diver %s", (_, after) => {
+    const whole = read(text("bonaire-1-tank-and-route.json")).series.safetyStops;
+    const { series } = read(
+      changed(({ Samples }) => {
+        const { TimeISO8601 } = Samples[Math.floor(Samples.length / 4)];
+        for (const sample of Samples) {
+          if (sample.Depth > 9) sample.Depth = 9;
+          if (sample.DiveEvents?.State?.Type === "Safety Stop Ahead") sample.DiveEvents = {};
+        }
+        Samples.push(
+          { TimeISO8601, DiveEvents: { State: { Active: true, Type: "At Safety Stop" } } },
+          { TimeISO8601, ...after },
+        );
+      }),
+    );
+    expect(series.safetyStops).toEqual(whole);
+  });
+
+  it("has no length for a route that isn't there", () => {
+    const { series } = read(text("silfra-no-tank-no-route.json"));
+    expect(series.route).toBeUndefined();
+    expect(series.routeMeters).toBeUndefined();
   });
 
   it("reads the same dive from readings in any order", () => {

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
-import type { StoredDive } from "../core/source";
+import type { Series, StoredDive } from "../core/source";
 import { App } from "./App";
 import { fakeCaches } from "./fake-caches";
 
@@ -719,5 +720,58 @@ describe("without a connection", () => {
     await waitFor(async () => expect(await shared.keys()).toEqual([]));
     await user.click(screen.getByRole("button", { name: /^Put back/ }));
     expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+  });
+});
+
+describe("a dive from a watch", () => {
+  const realFetch = globalThis.fetch;
+  const seconds = [0, 60, 600, 1200, 1500, 1680, 1740];
+  const depthMeters = { seconds, values: [0, 12, 20, 14, 5, 5, 0] };
+  const route = { seconds, east: [0, 1, 2, 3, 4, 5, 6], north: [0, 1, 2, 3, 2, 1, 0] };
+
+  const show = async (series: Series) => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    log = [
+      {
+        ...dive("watch", {}),
+        sources: [{ id, kind: "suunto", key: "SYNTHETIC-0001", fields: { maxDepthMeters: 20 } }],
+      },
+    ];
+    const packed = gzipSync(JSON.stringify(series)).toString("base64");
+    answer.mockImplementationOnce(async () => Response.json(log));
+    answer.mockImplementationOnce(async () => Response.json({ series: packed }));
+    // Unpacking starts with this.
+    answer.mockImplementationOnce(async (address) => realFetch(address));
+    open("/dives/watch");
+    return screen.findByRole("slider");
+  };
+
+  it("shows the safety stop, the no-deco time at each moment and the length of the route", async () => {
+    const slider = await show({
+      depthMeters,
+      route,
+      routeMeters: 351.4,
+      noDecoSeconds: { seconds: seconds.slice(1, -1), values: [6000, 1500, 2400, 6000, 6000] },
+      safetyStops: [{ from: 1500, to: 1680 }],
+    });
+    expect(screen.getByText(/Safety stop/).textContent).toBe("Safety stop 3 min");
+    expect(screen.getByText("Route 351 m")).toBeTruthy();
+    // The deepest moment comes first.
+    expect(screen.getByText("No-deco time 25 min")).toBeTruthy();
+    expect(slider.getAttribute("aria-valuetext")).toContain("no-deco time 25 min");
+    fireEvent.change(slider, { target: { value: "60" } });
+    expect(screen.getByText("No-deco time over 99 min")).toBeTruthy();
+    fireEvent.change(slider, { target: { value: "1740" } });
+    expect(screen.queryByText(/No-deco time/)).toBeNull();
+  });
+
+  it("doesn't round a very short stop down to nothing", async () => {
+    await show({ depthMeters, safetyStops: [{ from: 1500, to: 1520 }] });
+    expect(screen.getByText(/Safety stop/).textContent).toBe("Safety stop under 1 min");
+  });
+
+  it("says nothing about them when the watch didn't", async () => {
+    await show({ depthMeters, route });
+    expect(screen.queryByText(/Safety stop|No-deco|^Route/)).toBeNull();
   });
 });

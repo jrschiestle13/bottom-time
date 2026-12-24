@@ -88,7 +88,7 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `2`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, and can still be read |
+| `version` | `3`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, and `2` no safety stops, no-deco time and length of the route. Both can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 
@@ -135,8 +135,8 @@ All optional except the id.
 | Subjective   | rating, notes, tags                                                                     |
 | Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
 | Media        | photos and videos, or credited reference images                                         |
-| Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
-| Route        | points in metres east, north and down from an origin position                           |
+| Time series  | depth, temperature, tank pressure, no-deco time, and when safety stops began and ended  |
+| Route        | points in metres east and north of an origin position, and its length from the watch    |
 
 A tank's size is its water volume in litres, whatever units are shown. American tanks are named by the gas
 they hold, which can't be converted without knowing their working pressure.

@@ -38,6 +38,54 @@
   color: var(--on-deep);
 }
 
+/* Under the water it is about, where the seabed is. */
+.profile-stop {
+  --words: calc(var(--under) + var(--space-1));
+  position: absolute;
+  inset: 0;
+  display: grid;
+  /* As far down and to the right as the stop is, or less if there is no room left for the words. */
+  grid-template: minmax(0, var(--words)) auto / minmax(0, var(--from)) auto;
+  justify-content: start;
+  align-content: start;
+  pointer-events: none;
+}
+
+/* On a phone the words reach over deeper water than the stop, so they hang lower. */
+@media (max-width: 700px) {
+  .profile-stop {
+    --words: calc(var(--clear) + var(--space-1));
+  }
+}
+
+.profile-stop i {
+  position: absolute;
+  top: calc(var(--under) + var(--space-1));
+  bottom: calc(100% - var(--words));
+  left: var(--from);
+  width: var(--wide);
+  border: solid var(--ink);
+  border-width: 2px 1px 0 0;
+}
+
+.profile-stop p {
+  grid-area: 2 / 2;
+  padding: 4px var(--gutter) 0 0;
+  font-size: var(--text-small);
+  line-height: 1.3;
+  /* Where there is no seabed, they must be readable on the water without hiding it. */
+  text-shadow:
+    0 0 2px var(--bg),
+    0 0 2px var(--bg),
+    0 0 4px var(--bg),
+    0 0 4px var(--bg);
+  white-space: nowrap;
+}
+
+.profile-stop span {
+  display: block;
+}
+
 .profile-here {
   position: absolute;
   width: 16px;
