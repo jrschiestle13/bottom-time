@@ -1,7 +1,8 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
-import { type SourceFiles, type StoredDive, typedFrom } from "../core/source";
+import { type Series, type SourceFiles, type StoredDive, typedFrom } from "../core/source";
+import { unpack } from "./pack";
 
 /** A problem with a message meant for the person using the app. */
 export class ApiError extends Error {
@@ -75,6 +76,20 @@ export async function fetchEverything(): Promise<SavedDive[]> {
     result.push({ ...dive, sources });
   }
   return result;
+}
+
+/** Nothing is read from SSI's series yet. */
+const withReadings = ({ sources }: StoredDive) => sources.filter(({ kind }) => kind !== "ssi");
+
+export const mayHaveSeries = (dive: StoredDive) => withReadings(dive).length > 0;
+
+/** The readings of the first import that has any. */
+export async function fetchSeries(dive: StoredDive): Promise<Series | undefined> {
+  for (const { id } of withReadings(dive)) {
+    const { series } = await send<SourceFiles>("GET", `/sources/${id}`);
+    if (series) return JSON.parse(await unpack(series));
+  }
+  return undefined;
 }
 
 /**

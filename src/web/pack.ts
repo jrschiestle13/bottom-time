@@ -1,3 +1,10 @@
+/** The other way round. */
+export async function unpack(packed: string): Promise<string> {
+  const zipped = await fetch(`data:;base64,${packed}`);
+  const stream = zipped.body?.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
 /** Compresses text and writes it as base64, the way the database keeps it. */
 export async function pack(text: string): Promise<string> {
   const zipped = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
