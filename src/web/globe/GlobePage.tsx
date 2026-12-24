@@ -113,7 +113,9 @@ export function GlobePage() {
               dives={(site ?? place).dives}
               about={
                 tracks.length > 0
-                  ? `${wanted ? "The line is the route you swam" : "Lines are routes you swam here"}, as the watch estimated it. It can be well off.`
+                  ? wanted
+                    ? "The line is the route of the dive you came from, as the watch estimated it. It can be well off."
+                    : "Lines are the routes of your latest dives here, as the watch estimated them. They can be well off."
                   : undefined
               }
               back={site ? `Back to ${nameOf(place)}` : "All places"}
