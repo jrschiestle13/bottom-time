@@ -4,7 +4,7 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import { type Found, originalsOf, sourceName } from "../core/source";
+import { carriersOf, type Found, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
 import { addDives } from "./api";
 import { pack } from "./pack";
@@ -28,10 +28,15 @@ interface Item {
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
 
+/** Whether the server would take it. */
+const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
+
 export function ImportPage() {
   const { dives, problem, reload } = useLog();
   const [items, setItems] = useState<Item[]>([]);
   const [failure, setFailure] = useState<string>();
+  /** Whether something in the files that belongs to no dive was too large to keep. */
+  const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
@@ -95,17 +100,25 @@ export function ImportPage() {
     setBusy(true);
     pressed.current = true;
     setFailure(undefined);
+    setLost(false);
     try {
-      const packed: SavedDive[] = [];
+      const packed = new Map<string, SavedDive>();
       const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
-      const originals = originalsOf(adding);
-      for (const [index, { id, ...found }] of adding.entries()) {
-        const dive = await packDive(id, { ...found, original: originals[index] ?? found.original });
+      for (const found of adding) {
+        const dive = await packDive(found.id, found);
         // The server would refuse it, and the others with it.
-        if (savedDiveSchema.safeParse(dive).success) packed.push(dive);
-        else mark(id, { state: "skipped", message: "There is too much in this dive to add it." });
+        if (fits(dive)) packed.set(found.id, dive);
+        else {
+          const message = "There is too much in this dive to add it.";
+          mark(found.id, { state: "skipped", message });
+        }
       }
-      await addDives(packed, (sent, added) =>
+      for (const found of carriersOf(adding.filter(({ id }) => packed.has(id)))) {
+        const dive = await packDive(found.id, { ...found, original: withOthers(found) });
+        if (fits(dive)) packed.set(found.id, dive);
+        else setLost(true);
+      }
+      await addDives([...packed.values()], (sent, added) =>
         setItems((all) =>
           all.map((item) => {
             if (added.includes(item.id)) return { ...item, state: "added" };
@@ -188,6 +201,12 @@ export function ImportPage() {
           {failure && !problem && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
+            </p>
+          )}
+          {lost && !failure && (
+            <p role="alert" className="import-line">
+              The files also hold details that belong to no dive. Those were too large to keep. The
+              app doesn't show such details anywhere yet.
             </p>
           )}
           <div className="import-actions">

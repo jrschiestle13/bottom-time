@@ -71,7 +71,13 @@ async function ask(
 }
 
 /** Removes the password and sign-in token, in case SSI repeats them in an answer, such as in a link. */
-function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: number } {
+function withoutSecrets<T>(
+  answer: T,
+  token: string,
+  password: string,
+): { answer: T; removed: number } {
+  const secrets = [token, password];
+  const inName = new RegExp(anyForm(password));
   // The longer first, in case it starts with the other.
   const longest = secrets.toSorted((a, b) => b.length - a.length);
   const forms = new RegExp(longest.map(anyForm).join("|"), "g");
@@ -87,7 +93,15 @@ function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: 
     if (Array.isArray(value)) return value.map(clean);
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [clean(key), clean(item)]),
+        Object.entries(value).map(([key, item]) => {
+          // Without the names of its fields, the app would find empty dives in the file.
+          if (inName.test(key)) {
+            throw new ExportError(
+              "Your SSI password is part of a word that SSI uses in its answer, so the file would be missing details. Nothing was saved. Change your password at SSI, then run this again.",
+            );
+          }
+          return [clean(key), clean(item)];
+        }),
       );
     }
     return value;
@@ -103,7 +117,8 @@ function anyForm(text: string): string {
       .join("")
       .replace(/[a-f]/g, (letter) => `[${letter}${letter.toUpperCase()}]`);
     const plain = character.replace(/[\\^$.*+?()[\]{}|/-]/, "\\$&");
-    return `(?:${plain}|${codes}${character === " " ? "|\\+" : ""})`;
+    // The code first: that of a percent sign starts with one.
+    return `(?:${codes}|${plain}${character === " " ? "|\\+" : ""})`;
   }).join("");
 }
 
@@ -125,19 +140,18 @@ export async function exportLogbook(
   // Only the names of animals. Not worth losing the dives over.
   const get_wildlife_vars = await ask("get_wildlife_vars", { token }, request).catch(() => null);
 
-  const { answer: responses, removed } = withoutSecrets({ get_divelog, get_wildlife_vars }, [
-    token,
-    password,
-  ]);
+  // Each apart, so that a password such as "log" can't change what they are called.
+  const log = withoutSecrets(get_divelog, token, password);
+  const animals = withoutSecrets(get_wildlife_vars, token, password);
   const saved = {
     format: "bottom-time-ssi-export",
     version: 1,
     exportedAt: new Date().toISOString(),
-    responses,
+    responses: { get_divelog: log.answer, get_wildlife_vars: animals.answer },
   };
   return {
     dives: get_divelog.logbook_details.length,
-    removed,
+    removed: log.removed + animals.removed,
     wildlife: get_wildlife_vars !== null,
     content: `${JSON.stringify(saved, null, 1)}\n`,
   };

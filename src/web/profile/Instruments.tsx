@@ -1,9 +1,10 @@
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../../core/dive";
 import { formatMoment, hasLine, peakOf, until, valueAt } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
 import { fetchSeries, mayHaveSeries, withReadings } from "../api";
+import { TryAgain } from "../LoadProblem";
 import { messageOf } from "../log";
 import { useUnits } from "../units";
 import "./Instruments.css";
@@ -21,33 +22,39 @@ export interface Loading extends Moment {
   /** Null if the dive has no profile, and undefined until that is known. */
   series: Series | null | undefined;
   problem: string | undefined;
-  retry: () => void;
+  retry: () => Promise<void>;
 }
 
 /** Fetches the readings of a dive, which are too large to come with the log. */
 export function useSeries({ stored }: Dive): Loading {
   const [series, setSeries] = useState<Series | null>();
   const [problem, setProblem] = useState<string>();
-  const [tries, setTries] = useState(0);
   const [chosen, setChosen] = useState<number>();
+  // Only the latest answer counts.
+  const turn = useRef(0);
   const key = stored.sources.map(({ id }) => id).join();
+
+  const load = async () => {
+    const mine = ++turn.current;
+    try {
+      const found = await fetchSeries(stored);
+      if (mine !== turn.current) return;
+      setSeries(found ?? null);
+      setChosen(undefined);
+      setProblem(undefined);
+    } catch (error) {
+      if (mine === turn.current) setProblem(messageOf(error));
+    }
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only other imports change the readings
   useEffect(() => {
-    let left = false;
     setProblem(undefined);
-    fetchSeries(stored).then(
-      (found) => {
-        if (left) return;
-        setSeries(found ?? null);
-        setChosen(undefined);
-      },
-      (error) => left || setProblem(messageOf(error)),
-    );
+    load();
     return () => {
-      left = true;
+      turn.current++;
     };
-  }, [key, tries]);
+  }, [key]);
 
   const depth = series?.depthMeters;
   // The first and last reading are often a part of a second off a whole one.
@@ -57,7 +64,7 @@ export function useSeries({ stored }: Dive): Loading {
     // Nothing to wait for without an import, so no empty space first.
     series: mayHaveSeries(stored) ? series : null,
     problem,
-    retry: () => setTries(tries + 1),
+    retry: load,
     end,
     // The deepest one says most about a dive.
     moment: chosen ?? deepest,
@@ -69,12 +76,11 @@ export function useSeries({ stored }: Dive): Loading {
 export function Instruments({ dive, series, problem, retry, ...shared }: Loading & { dive: Dive }) {
   if (problem) {
     return (
-      <div role="alert" className="notice">
-        <p>The depth profile couldn't be loaded. {problem}</p>
-        <button type="button" className="button" onClick={retry}>
-          Try again
-        </button>
-      </div>
+      <TryAgain
+        problem={`The depth profile couldn't be loaded. ${problem}`}
+        retry={retry}
+        next=".moment"
+      />
     );
   }
   if (series === null) return null;
