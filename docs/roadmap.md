@@ -18,7 +18,6 @@ This is about the maintainer's own deployment. Everyone else makes [their own](d
 
 | What                                            | Blocks                  |
 | ----------------------------------------------- | ----------------------- |
-| Set up the Cloudflare account                   | Foundations             |
 | Two or three JSON exports from the Suunto app   | Confirming the import   |
 | Run the SSI export script on their own computer | Confirming the import   |
 | Scan a test QR code with the current SSI app    | QR sharing              |
