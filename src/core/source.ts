@@ -167,6 +167,10 @@ const rank = ({ kind }: Source) => sourceKindSchema.options.indexOf(kind);
 /** How many other dives one can name. Without a limit, a made-up backup could freeze the app. */
 const MOST_DIVES = 100;
 
+/** Adds one. When there is no room, the oldest goes, and is at worst suggested once more. */
+export const alsoDifferent = (ids: string[] = [], id: string): string[] =>
+  [...ids.filter((other) => other !== id), id].slice(-MOST_DIVES);
+
 const editedSchema = diveFieldsSchema.extend({
   /** Fields emptied on purpose, so that an import's value doesn't come back. */
   cleared: z.array(z.enum(FIELD_KEYS)).optional(),

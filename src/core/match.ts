@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type DiveFields, type DiveKey, FIELD_KEYS, versionSchema } from "./dive";
 import {
+  alsoDifferent,
   type Combined,
   idSchema,
   isOneOf,
@@ -85,8 +86,14 @@ function answersOf(
 }
 
 const isTurnedDown = (a: Answers, b: Answers) =>
-  [...a.differentFrom].some((id) => b.ids.has(id)) ||
-  [...b.differentFrom].some((id) => a.ids.has(id));
+  meet(a.differentFrom, b.ids) || meet(b.differentFrom, a.ids);
+
+/** Without copying either, since this runs for every two dives of a day. */
+function meet(a: Set<string>, b: Set<string>): boolean {
+  const [few, many] = a.size < b.size ? [a, b] : [b, a];
+  for (const id of few) if (many.has(id)) return true;
+  return false;
+}
 
 type Shown = Pick<DiveFields, "date" | "entryTime" | "durationSeconds" | "maxDepthMeters">;
 
@@ -227,7 +234,10 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
 export function separate(dive: StoredDive, part: Combined, id = part.id): Regroup {
   const { combined = [], cleared = [], differentFrom = [], ...typed } = dive.fields;
   const sourcesOf = (ids: string[]) => dive.sources.filter(({ id }) => ids.includes(id));
-  const left = dive.sources.filter(({ id }) => !part.sources.includes(id));
+  // After a backup was restored, two parts can name one import. It goes with the last of them.
+  const named = combined.filter((other) => other !== part).flatMap((other) => other.sources);
+  const leaving = part.sources.filter((id) => !named.includes(id));
+  const left = dive.sources.filter(({ id }) => !leaving.includes(id));
 
   const theirs = shownFields(part.fields, sourcesOf(part.sources));
   // If half of a position was changed since, neither half leaves.
@@ -269,13 +279,13 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
         id: dive.id,
         fields: {
           ...fields,
-          differentFrom: [...new Set([...differentFrom, id])],
+          differentFrom: alsoDifferent(differentFrom, id),
           ...(others.length > 0 && { combined: others }),
         },
         sources: idsOf(left),
       },
       // An import that was in the log before a backup was restored isn't here.
-      { id, fields: part.fields, sources: idsOf(sourcesOf(part.sources)) },
+      { id, fields: part.fields, sources: idsOf(sourcesOf(leaving)) },
     ],
   };
 }
