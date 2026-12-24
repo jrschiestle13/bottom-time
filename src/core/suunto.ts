@@ -1,5 +1,6 @@
-import { pressure } from "./dive";
+import { pressure, waterTemperature } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
+import { roundDegrees } from "./places";
 import { highest, lowest } from "./profile";
 import { isDepth, isRoute, type Readings, type ReadResult, type Series } from "./source";
 
@@ -31,7 +32,10 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
     // One absurd reading mustn't cost the whole profile.
     isNumber(Depth) && isDepth(Depth) ? Depth : undefined,
   );
-  const temperature = readings(during, ({ Temperature }) => celsius(Temperature));
+  const temperature = readings(during, ({ Temperature }) => {
+    const value = celsius(Temperature);
+    return waterTemperature.safeParse(value).success ? value : undefined;
+  });
   const tanks = tankReadings(during);
   const route = readRoute(during);
 
@@ -159,15 +163,12 @@ function readRoute(samples: Sample[]): Series["route"] {
   return route.seconds.length > 0 ? route : undefined;
 }
 
-/** To about a metre. The file has 15 digits, and no satellite fix is finer. */
-const degrees = (value: number) => Number(value.toFixed(5));
-
 /** Where the route starts, in degrees. Without a position the watch writes 0, 0. */
 function readOrigin(samples: Sample[]) {
   for (const { DiveRouteOrigin } of samples) {
     const { Latitude: latitude, Longitude: longitude } = object(DiveRouteOrigin) ?? {};
     if (isNumber(latitude) && isNumber(longitude) && (latitude !== 0 || longitude !== 0)) {
-      return { latitude: degrees(latitude), longitude: degrees(longitude) };
+      return { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) };
     }
   }
   return {};
