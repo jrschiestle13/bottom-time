@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import {
   type Animal,
@@ -12,6 +12,7 @@ import { formatDate } from "../../core/dates";
 import { countDives, type Species } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { LoadProblem } from "../LoadProblem";
+import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
 import "./WildlifePage.css";
 
@@ -218,15 +219,10 @@ function Reference({ name, photo }: { name: string; photo: Photo }) {
   );
 }
 
-/** Asks iNaturalist, and only when told to. */
 async function search(query: string): Promise<Suggestion[]> {
   const params = new URLSearchParams({ q: query, per_page: "6", locale: "en" });
-  const response = await fetch(`https://api.inaturalist.org/v1/taxa/autocomplete?${params}`, {
-    signal: AbortSignal.timeout(15_000),
-    referrerPolicy: "no-referrer",
-  });
-  if (!response.ok) throw new Error(`iNaturalist answered ${response.status}`);
-  return readSuggestions(await response.json());
+  const address = `https://api.inaturalist.org/v1/taxa/autocomplete?${params}`;
+  return readSuggestions(await askFor(address));
 }
 
 function Chooser({
@@ -242,48 +238,17 @@ function Chooser({
   onChoose: (species: Species) => void;
   onCancel: () => void;
 }) {
-  const [query, setQuery] = useState(name);
-  const [found, setFound] = useState<Suggestion[]>();
-  const [status, setStatus] = useState<string>();
-  // Only the last search counts, whichever answer comes last.
-  const latest = useRef(0);
-
-  const look = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!query.trim()) return;
-    const turn = ++latest.current;
-    onLook();
-    setStatus("Looking…");
-    let answer: Suggestion[] | undefined;
-    let said = "iNaturalist can't be reached. Try again in a moment.";
-    try {
-      answer = await search(query.trim());
-      said =
-        answer.length > 0
-          ? "Pick the one you saw. The pictures are reference photos from iNaturalist."
-          : "Nothing by that name. Try another one.";
-    } catch {}
-    if (turn !== latest.current) return;
-    setFound(answer);
-    setStatus(said);
-  };
-
   return (
-    <form className="chooser" onSubmit={look}>
-      <label>
-        Look up at iNaturalist
-        <input
-          type="search"
-          value={query}
-          // biome-ignore lint/a11y/noAutofocus: it takes the place of the button just pressed
-          autoFocus
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      <div className="chooser-buttons">
-        <button type="submit" className="button">
-          Look up
-        </button>
+    <Lookup
+      label="Look up at iNaturalist"
+      service="iNaturalist"
+      start={name}
+      action="Look up"
+      ask={search}
+      hint="Pick the one you saw. The pictures are reference photos from iNaturalist."
+      onLook={onLook}
+      autoFocus
+      buttons={
         <button
           type="button"
           className="button"
@@ -292,36 +257,38 @@ function Chooser({
         >
           Cancel
         </button>
-      </div>
-      <p role="status">{status}</p>
-      <ul>
-        {found?.map(({ name: common, ...species }) => (
-          <li key={species.taxonId}>
-            <button
-              type="button"
-              className="animal"
-              aria-disabled={busy}
-              onClick={() => onChoose(species)}
-            >
-              {species.photo ? (
-                <Picture photo={species.photo} />
-              ) : (
-                <span className="animal-blank" />
-              )}
-              <span>
-                {common}
-                {common !== species.latin && <small lang="la">{species.latin}</small>}
-                {species.photo && (
-                  <small>
-                    Photo by {species.photo.by}, {species.photo.licence}
-                  </small>
+      }
+    >
+      {(found) => (
+        <ul className="species-found">
+          {found.map(({ name: common, ...species }) => (
+            <li key={species.taxonId}>
+              <button
+                type="button"
+                className="animal"
+                aria-disabled={busy}
+                onClick={() => onChoose(species)}
+              >
+                {species.photo ? (
+                  <Picture photo={species.photo} />
+                ) : (
+                  <span className="animal-blank" />
                 )}
-              </span>
-              <span>This one</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </form>
+                <span>
+                  {common}
+                  {common !== species.latin && <small lang="la">{species.latin}</small>}
+                  {species.photo && (
+                    <small>
+                      Photo by {species.photo.by}, {species.photo.licence}
+                    </small>
+                  )}
+                </span>
+                <span>This one</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Lookup>
   );
 }

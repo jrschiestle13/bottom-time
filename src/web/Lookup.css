@@ -1,0 +1,41 @@
+.lookup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.lookup label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.lookup input {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+}
+
+.lookup-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.lookup > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 700px) {
+  .lookup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

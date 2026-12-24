@@ -1,5 +1,5 @@
 .animals,
-.chooser ul,
+.species-found,
 .animal-dives {
   margin: 0;
   padding: 0;
@@ -139,43 +139,6 @@
   color: inherit;
 }
 
-.chooser {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-3);
-}
-
-.chooser label {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.chooser input {
-  display: block;
-  width: 100%;
-  min-height: var(--touch);
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  appearance: none;
-}
-
-.chooser-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.chooser p,
-.chooser ul {
-  grid-column: 1 / -1;
-}
-
 @media (hover: hover) {
   .animal:hover > :nth-child(2),
   .animal-dives a:hover > :first-child {
@@ -184,8 +147,7 @@
 }
 
 @media (max-width: 700px) {
-  .animal-page,
-  .chooser {
+  .animal-page {
     grid-template-columns: minmax(0, 1fr);
   }
 }

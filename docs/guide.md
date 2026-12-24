@@ -87,7 +87,7 @@ the notes from SSI in one dive, and nothing is lost: you can always take them ap
 ## Put old dives on the map
 
 Older dives often have a name but no position. **Place them**, next to the globe, goes through them one site at a time.
-Choose a known site, or move the map until the pin is right.
+Choose a known site, or move the map until the pin is right. **Go to a place** finds a town, an island or a bay by its name.
 
 ![A pin in the middle of a satellite map, with a button to place the dive there](guide/place.webp)
 
@@ -123,13 +123,15 @@ time or a depth altogether.
 Your dives are in your own database, at Cloudflare. Some things come from elsewhere, and who sends them can tell what was asked for:
 
 - **The map**, once you are close in: EOX and OpenFreeMap can tell which area you look at, and so roughly where you dived.
+- **Go to a place**, when you put dives on the map: OpenStreetMap gets what is in the field when you press Search. It starts with
+  the dive's own place.
 - **Looking up a species:** iNaturalist gets what you search for.
 - **Reference photos** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
 
-EOX, OpenFreeMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
+EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
-The dive sites come with the app, so what you type there goes nowhere.
+The dive sites come with the app, so what you type as a dive's site goes nowhere.
 
 ## Credits for the pictures
 
