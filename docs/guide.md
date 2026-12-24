@@ -15,10 +15,12 @@ empty.
 - [Wildlife](#wildlife)
 - [Send a dive to SSI](#send-a-dive-to-ssi)
 - [Backup](#backup)
+- [What others can see](#what-others-can-see)
 
 ## The globe
 
-Every place you dived is a dot, and the list beside it says how often and how deep. Choose one to fly there. Closer in, the
+Every place with a position is a dot, and the list beside it says how often and how deep you dived there. The rest can
+be [put on the map](#put-old-dives-on-the-map). Choose one to fly there. Closer in, the
 globe turns into a map with satellite pictures.
 
 ![The globe with dots where dives were](guide/globe.webp)
@@ -26,9 +28,9 @@ globe turns into a map with satellite pictures.
 On a phone, the same pages are one column:
 
 <p>
-  <img src="guide/phone-globe.webp" alt="The globe on a phone, with the list below it" width="250" />
-  <img src="guide/phone-dives.webp" alt="The list of dives on a phone" width="250" />
-  <img src="guide/phone-dive.webp" alt="One dive on a phone" width="250" />
+  <img src="guide/phone-globe.webp" alt="The globe on a phone, with the list below it" width="32%" />
+  <img src="guide/phone-dives.webp" alt="The columns and the list of dives on a phone" width="32%" />
+  <img src="guide/phone-dive.webp" alt="One dive on a phone, with its depth over time" width="32%" />
 </p>
 
 ## Your dives
@@ -50,7 +52,7 @@ side. The watch estimates the route from how you moved, so it can be well off.
 
 ![The route seen from above, inside a ring of depths](guide/dive-route.webp)
 
-**See the route on the map** puts it where it was:
+**See the route on the map** puts it where the watch thinks it was:
 
 ![The route on a satellite map](guide/map.webp)
 
@@ -87,7 +89,9 @@ the notes from SSI in one dive, and nothing is lost: you can always take them ap
 Older dives often have a name but no position. **Place them**, next to the globe, goes through them one site at a time.
 Choose a known site, or move the map until the pin is right.
 
-![Placing a dive on the map](guide/place.webp)
+![A pin in the middle of a satellite map, with a button to place the dive there](guide/place.webp)
+
+Map: Sentinel-2 cloudless by EOX, OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.
 
 ## Wildlife
 
@@ -100,21 +104,36 @@ You can look up which species it is at [iNaturalist](https://www.inaturalist.org
 
 **Send to SSI**, on a dive, shows a code. Scan it with the SSI app on another phone, and the dive is in that logbook: yours
 or a buddy's. It holds the date, times, depth and temperature, and no names, position or notes.
+SSI needs a full date, a start time, a dive time and a depth, so a dive without those has no code.
 
 This hasn't been tried with today's SSI app yet.
 
-![A QR code of a dive](guide/code.webp)
+![A QR code beside the date, depth and time of the dive that it holds](guide/code.webp)
 
 ## Backup
 
 **Download everything** saves all dives and everything recorded about them in one file. **Choose a backup file** puts back what is
-missing, and changes nothing that is there. The UDDF file is for other dive programs, and leaves some things out.
+missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a date, a time, a dive
+time or a depth altogether.
 
-![The backup page](guide/backup.webp)
+![Buttons to save a copy, to put one back, and to save a file for other dive programs](guide/backup.webp)
+
+## What others can see
+
+Your dives are in your own database, at Cloudflare. Some things come from elsewhere, and who sends them can tell what was asked for:
+
+- **The map**, once you are close in: EOX and OpenFreeMap can tell which area you look at, and so roughly where you dived.
+- **Looking up a species:** iNaturalist gets what you search for. The photos come from Amazon, which can tell which ones are
+  shown.
+- **The code for SSI:** whoever scans it has what is in it.
+
+The dive sites come with the app, so what you type there goes nowhere.
 
 ## Credits for the pictures
 
-- Satellite pictures: Sentinel-2 cloudless by [EOX](https://cloudless.eox.at) (contains modified Copernicus Sentinel data
-  2024), for non-commercial use. Maps: OpenFreeMap, © OpenMapTiles, data from OpenStreetMap.
-- French angelfish: LASZLO ILYES, [CC BY](https://creativecommons.org/licenses/by/4.0/), via
-  [iNaturalist](https://www.inaturalist.org/photos/92794858).
+- **Satellite pictures:** [Sentinel-2 cloudless](https://cloudless.eox.at) by EOX IT Services GmbH (contains modified Copernicus
+  Sentinel data 2024), under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- **Maps:** OpenFreeMap, © [OpenMapTiles](https://openmaptiles.org), ©
+  [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+- **French angelfish:** [Beauty and Brains](https://commons.wikimedia.org/wiki/File:Beauty_and_Brains_(8457803488).jpg) by LASZLO
+  ILYES, under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/), cropped.

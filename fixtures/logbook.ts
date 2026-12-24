@@ -261,7 +261,7 @@ export const logbook: MadeUpDive[] = [
       minWaterTempCelsius: 26.9,
       maxWaterTempCelsius: 27.6,
       rating: 4,
-      notes: "Down the buoy line, twice round the wreck.",
+      notes: "Down the buoy line, once round the wreck.",
       diveNumber: 21,
       avgDepthMeters: 17.3,
       airTempCelsius: 29,
@@ -281,7 +281,7 @@ export const logbook: MadeUpDive[] = [
     watch: {
       file: "bonaire-1-tank-and-route",
       tank: { start: 208, end: 74 },
-      route: { east: 140, north: 90 },
+      route: { east: -140, north: 90 },
     },
     ssi: { site: 9010, minutesLate: 2, animals: [9101], weightKg: 6 },
   },
