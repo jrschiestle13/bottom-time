@@ -155,9 +155,35 @@
   font-weight: 600;
 }
 
-/* Close to the button at the top, and not to the fields. */
-.form-top + .form-problem {
-  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+.form-top:has(+ .form-save) {
+  margin-bottom: 0;
+}
+
+.form-save {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) 0;
+  background: var(--bg);
+}
+
+.form-save > .button {
+  flex: none;
+}
+
+.form-save > .form-problem {
+  margin: 0;
+}
+
+/* Fields that get the focus stop below it. */
+.form-save ~ * :is(input, select, textarea, button, summary) {
+  scroll-margin-top: calc(3 * var(--touch));
 }
 
 .form-actions {

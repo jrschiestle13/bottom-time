@@ -350,8 +350,10 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           </button>
         )}
         <UnitsSwitch />
-        {/* Mostly for a small change to a field near the top. */}
-        {onDelete && (
+      </div>
+      {/* Stays in view, so that a small change takes no scrolling. */}
+      {onDelete && (
+        <div className="form-save">
           <button
             type="button"
             className="button"
@@ -363,9 +365,9 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           >
             Save dive
           </button>
-        )}
-      </div>
-      {fromTop && whatWentWrong}
+          {fromTop && whatWentWrong}
+        </div>
+      )}
 
       <div className="fields">
         {text("siteName", "Dive site", {
