@@ -117,6 +117,16 @@ describe("adding a dive", () => {
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await waitFor(() => expect(log[1]?.fields).toEqual({ siteName: "Karpata" }));
   });
+
+  it("fills in a site dived before", async () => {
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Dive site"), "pier");
+    await user.click(await screen.findByRole("button", { name: "Salt Pier, Bonaire" }));
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => {
+      expect(log[1]?.fields).toEqual({ siteName: "Salt Pier", place: "Bonaire" });
+    });
+  });
 });
 
 describe("editing a dive", () => {
@@ -177,6 +187,7 @@ describe("when the log can't be loaded", () => {
     "/",
     "/dives",
     "/dives/compare",
+    "/dives/place",
     "/dives/reef",
     "/dives/reef/edit",
     "/dives/reef/code",

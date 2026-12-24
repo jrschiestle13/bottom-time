@@ -135,13 +135,18 @@ function Details({ dive }: { dive: Dive }) {
             <Table rows={rows} className="facts" />
           </Section>
         ))}
-        {positionOf(dive) && (
-          <Section title="On the map">
-            <Link href={`/?dive=${dive.id}`} className="button">
-              {loading.series?.route ? "See the route on the map" : "See it on the map"}
+        <Section title="On the map">
+          <div className="dive-buttons">
+            {positionOf(dive) && (
+              <Link href={`/?dive=${dive.id}`} className="button">
+                {loading.series?.route ? "See the route on the map" : "See it on the map"}
+              </Link>
+            )}
+            <Link href={`/dives/place?dive=${dive.id}`} className="button">
+              {positionOf(dive) ? "Move it on the map" : "Put it on the map"}
             </Link>
-          </Section>
-        )}
+          </div>
+        </Section>
         <Origins dive={dive} />
       </div>
     </>
