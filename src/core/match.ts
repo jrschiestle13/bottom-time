@@ -4,6 +4,7 @@ import {
   alsoDifferent,
   type Combined,
   idSchema,
+  importedFields,
   isOneOf,
   POSITION,
   type Source,
@@ -168,18 +169,24 @@ type Half = Pick<StoredDive, "fields" | "sources">;
 
 /**
  * The imports that fill the gaps in one dive's typed tanks when it is combined with others, such as the
- * watch's pressures for a size typed by hand. Not where tanks were typed over an import, or cleared,
- * because then something may be missing on purpose.
+ * watch's pressures for a size typed by hand. Once a detail of an import was removed, no further import
+ * fills them, and one whose tanks were cleared never does: what is missing on purpose mustn't come back.
  */
 function tanksFor({ fields, sources }: Half, others: Half[]): string[] {
+  if (!fields.tanks) return [];
   const withTanks = (from: Source[]) => idsOf(from.filter((source) => source.fields.tanks));
-  const own = withTanks(sources);
-  const before = own.filter((id) => fields.tanksFrom?.includes(id));
-  if (!fields.tanks || (own.length > 0 && before.length === 0)) return [];
+  const before = withTanks(sources).filter((id) => fields.tanksFrom?.includes(id));
+  const imported = importedFields(sources).tanks ?? [];
+  const shown = shownFields(fields, sources).tanks ?? [];
+  const hasRemoved = imported.some((tank, index) =>
+    Object.keys(tank).some((detail) => !(detail in (shown[index] ?? {}))),
+  );
+  if (hasRemoved) return before;
   const untouched = others.filter(
     (other) => !other.fields.tanks && !other.fields.cleared?.includes("tanks"),
   );
-  return [...before, ...untouched.flatMap((other) => withTanks(other.sources))];
+  // Two dives can name one import after a backup was restored.
+  return [...new Set([...before, ...untouched.flatMap((other) => withTanks(other.sources))])];
 }
 
 /** What a dive gives to another. Typed tanks go without what an import fills in, which stays with the import. */
@@ -287,16 +294,15 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   // Another part may have something for the gaps this leaves.
   const gaps = part.filled.filter(leaves);
   const halves = others.map((other) => ({
-    fields: other.fields,
-    sources: sourcesOf(other.sources),
+    other,
+    own: { fields: other.fields, sources: sourcesOf(other.sources) },
   }));
   const ofFirst = left.filter(({ id }) => !others.some((other) => other.sources.includes(id)));
-  const remaining = others.map((other, index) => {
-    const own = halves[index] ?? { fields: {}, sources: [] };
+  const remaining = halves.map(({ other, own }) => {
     const next = fillGaps({ fields, sources: left }, own);
     const filled = next.filled.filter((key) => gaps.includes(key));
     if (filled.includes("tanks")) {
-      const rest = halves.filter((half) => half !== own);
+      const rest = halves.map((half) => half.own).filter((half) => half !== own);
       nextTanksFrom = tanksFor(own, [{ fields: {}, sources: ofFirst }, ...rest]);
     }
     const { cleared: nextCleared = [] } = next.fields;

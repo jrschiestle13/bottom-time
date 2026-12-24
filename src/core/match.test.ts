@@ -324,6 +324,81 @@ describe("combining two dives", () => {
       expect(left && shown(left).tanks).toEqual([{ ...both[0], volumeLiters: 15 }]);
     });
 
+    const corrected = dive("a", { tanks: [{ volumeLiters: 11 }] }, "ssi", hand.fields);
+    it.each([
+      [corrected, suunto],
+      [suunto, corrected],
+    ])("fills a size typed over an import too, if nothing was removed", (first, second) => {
+      const [one] = regroup([first, second], combine(first, second), 2);
+      const part = one?.fields.combined?.[0];
+      if (!one || !part) throw new Error("nothing to undo");
+      expect(shown(one).tanks).toEqual(both);
+      const [left, gone] = regroup([one], separate(one, part), 3);
+      expect(left && shown(left).tanks).toEqual(shown(first).tanks);
+      expect(gone && shown(gone).tanks).toEqual(shown(second).tanks);
+    });
+
+    describe("when the dive that gave the tank leaves", () => {
+      const nothing = dive("n", {});
+      const third = dive("c", {}, undefined, { tanks: [{ volumeLiters: 15 }] });
+      const without = (...dives: StoredDive[]) => {
+        const all = dives.reduce((one, next) => {
+          const [made] = regroup([one, next], combine(one, next), 2);
+          return made ?? one;
+        });
+        const part = all.fields.combined?.find(({ id }) => id === hand.id);
+        if (!part) throw new Error("nothing to undo");
+        return separate(all, part);
+      };
+      const tanksOf = (made: Regroup, ...dives: StoredDive[]) => {
+        const sources = dives.flatMap((one) => one.sources);
+        const [left] = made.to;
+        return (
+          left &&
+          shownFields(
+            left.fields,
+            sources.filter(({ id }) => left.sources.includes(id)),
+          ).tanks
+        );
+      };
+
+      it("fills the next one from a third dive's import", () => {
+        const made = without(nothing, hand, suunto, third);
+        expect(tanksOf(made, suunto)).toEqual([{ ...both[0], volumeLiters: 15 }]);
+      });
+
+      it("doesn't fill it from tanks that were cleared", () => {
+        const none = { ...suunto, fields: { cleared: ["tanks" as const] } };
+        const made = without(nothing, hand, third, none);
+        expect(tanksOf(made, none)).toEqual([{ volumeLiters: 15 }]);
+      });
+
+      it("names each import once, even if two parts share it", () => {
+        const made = without(nothing, hand, third, suunto, { ...suunto, id: "e" });
+        expect(made.to[0]?.fields.tanksFrom).toEqual(["b-source"]);
+      });
+    });
+
+    it("keeps what was filled when it joins a dive without tanks, though another's were cleared", () => {
+      const rejected = dive("c", { tanks: [{ oxygenPercent: 32 }] }, "ssi", { cleared: ["tanks"] });
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [three] = one ? regroup([one, rejected], combine(one, rejected), 3) : [];
+      if (!three) throw new Error("nothing left");
+      const nothing = dive("n", {});
+      const [all] = regroup([nothing, three], combine(nothing, three), 4);
+      expect(all && shown(all).tanks).toEqual(both);
+    });
+
+    it("keeps what an import may not fill in out of sight when all that was typed is removed", () => {
+      const rejected = dive("c", { tanks: [{ oxygenPercent: 32 }] }, "ssi", { cleared: ["tanks"] });
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [three] = one ? regroup([one, rejected], combine(one, rejected), 3) : [];
+      if (!three) throw new Error("nothing left");
+      const { tanks } = shown(suunto);
+      const changed = { ...three, fields: typedFrom({ ...shown(three), tanks }, three) };
+      expect(shown(changed).tanks).toEqual(tanks);
+    });
+
     it("ignores imports it doesn't have", () => {
       const odd = { ...hand, fields: { ...hand.fields, tanksFrom: ["v", "w", "x", "y", "z"] } };
       const made = combine(odd, suunto);
@@ -337,7 +412,7 @@ describe("combining two dives", () => {
       const tanks = [{ volumeLiters: 12, startBar: 200 }];
       const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
       expect(shown(changed).tanks).toEqual(tanks);
-      // Typed over an import of its own.
+      // Its own import had pressures, and they were removed.
       const own = { ...suunto, fields: { tanks: [{ volumeLiters: 12 }] } };
       const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
       const [other] = regroup([own, ssi], combine(own, ssi), 2);
