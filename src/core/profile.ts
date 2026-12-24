@@ -1,7 +1,7 @@
 import type { Readings } from "./source";
 
 /** A longer silence than this is a gap, and nothing is made up to fill it. */
-const GAP_SECONDS = 120;
+export const GAP_SECONDS = 120;
 
 /** The value at a moment, on a straight line between the readings around it. */
 export function valueAt({ seconds, values }: Readings, moment: number): number | undefined {
@@ -90,3 +90,13 @@ export function formatMoment(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
+
+/** Where each depth band of docs/style.md starts, in metres. */
+export const BANDS = [0, 5, 10, 16, 22, 28];
+
+/** The band of a depth. One exactly on a boundary belongs to the shallower band. */
+export const bandOf = (meters: number) =>
+  Math.max(
+    0,
+    BANDS.findLastIndex((from) => meters > from),
+  );

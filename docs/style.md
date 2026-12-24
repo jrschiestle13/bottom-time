@@ -33,7 +33,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
-| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here" |
+| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
