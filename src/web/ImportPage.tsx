@@ -48,7 +48,7 @@ export function ImportPage() {
     };
   }, []);
 
-  const logged = new Set(dives?.flatMap(({ sources }) => sources.map(sourceName)));
+  const logged = new Set(dives?.flatMap(({ stored }) => stored.sources.map(sourceName)));
   // Checked while showing, because the log may arrive after the files.
   const shown = items.map(
     (item): Item =>

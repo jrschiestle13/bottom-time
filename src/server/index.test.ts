@@ -3,6 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SavedDive } from "../core/backup";
+import type { Regroup } from "../core/match";
 import type { StoredDive } from "../core/source";
 import worker, { type Env } from "./index";
 
@@ -170,6 +171,73 @@ describe("dive API", () => {
     expect((await list()).map(({ id }) => id)).toEqual(["kept"]);
     const { results } = await env.DB.prepare("SELECT DISTINCT source_id FROM source_files").all();
     expect(results).toEqual([{ source_id: "2" }]);
+  });
+
+  it("makes one dive of two and two of one, with their imports", async () => {
+    await add(saved("a", source("1")), saved("b", { ...source("2"), kind: "ssi" }), saved("c"));
+    const regroup = (body: Regroup) => call("POST", "/api/dives/regroup", body);
+    const one: Regroup = {
+      from: ["a", "b"].map((id) => ({ id, version: 1 })),
+      to: [{ id: "a", fields: { notes: "both" }, sources: ["1", "2"] }],
+    };
+    expect(await (await regroup(one)).json()).toEqual({ version: 2 });
+    expect((await list()).map(({ id, version, sources }) => [id, version, sources.length])).toEqual(
+      [
+        ["a", 2, 2],
+        ["c", 1, 0],
+      ],
+    );
+    // The files came along.
+    expect((await call("GET", "/api/sources/2")).status).toBe(200);
+    expect((await regroup(one)).status).toBe(409);
+
+    // An older backup doesn't bring back a dive that is now part of another.
+    const inside = { id: "old", fields: {}, sources: [], filled: [] };
+    const part = { id: "b", fields: { combined: [inside] }, sources: ["2"], filled: [] };
+    const fields = { notes: "both", combined: [part] };
+    await call("PUT", "/api/dives/a", { version: 2, fields });
+    await add(saved("b"), saved("old"));
+    expect((await list()).map(({ id }) => id)).toEqual(["a", "c"]);
+
+    const two: Regroup = {
+      from: [{ id: "a", version: 3 }],
+      to: [
+        { id: "a", fields: {}, sources: ["1"] },
+        { id: "b", fields: { rating: 3 }, sources: ["2"] },
+      ],
+    };
+    expect(await (await regroup(two)).json()).toEqual({ version: 4 });
+    const after = await list();
+    expect(after.find(({ id }) => id === "a")?.sources.map(({ id }) => id)).toEqual(["1"]);
+    expect(after.find(({ id }) => id === "b")).toMatchObject({ version: 4, fields: { rating: 3 } });
+  });
+
+  it("does nothing when a dive has changed or an import would be lost", async () => {
+    await add(saved("a", source("1")), saved("b"), saved("c", source("3")));
+    const before = await list();
+    const [a, b] = ["a", "b"].map((id) => ({ id, version: 1 }));
+    const to = [{ id: "a", fields: {}, sources: ["1"] }];
+    for (const body of [
+      { from: [a, { id: "b", version: 2 }], to },
+      { from: [a, { id: "gone", version: 1 }], to },
+      { from: [a, b], to: [{ id: "a", fields: {}, sources: [] }] },
+      { from: [a, b], to: [{ id: "a", fields: {}, sources: ["1", "3"] }] },
+    ]) {
+      expect((await call("POST", "/api/dives/regroup", body)).status).toBe(409);
+      expect(await list()).toEqual(before);
+    }
+    // Nor can a dive name more others than real ones have.
+    const names = Array.from({ length: 101 }, (_, index) => `${index}`);
+    const many = { from: [a], to: [{ id: "a", fields: { differentFrom: names }, sources: ["1"] }] };
+    expect((await call("POST", "/api/dives/regroup", many)).status).toBe(400);
+    // Nor can one dive be given twice, where the last would win.
+    const twice = { from: [a], to: [...to, { id: "a", fields: {}, sources: [] }] };
+    expect((await call("POST", "/api/dives/regroup", twice)).status).toBe(400);
+    expect(await list()).toEqual(before);
+    // Nor can it write over a dive that isn't part of it.
+    const over = { from: [a], to: [...to, { id: "c", fields: { notes: "x" }, sources: [] }] };
+    expect((await call("POST", "/api/dives/regroup", over)).status).toBe(409);
+    expect(await list()).toEqual(before);
   });
 
   it("says when there is no such dive", async () => {

@@ -19,7 +19,8 @@ A field's displayed value is the first one present in this order:
 
 Lower-priority values are kept, not discarded. Editing never changes a source, and re-importing
 never overwrites an edit. So `dives` holds only what differs from the imports, with a list, `cleared`, of
-the fields that were emptied on purpose. `src/core/source.ts` does this, in the app rather than the server.
+the fields that were emptied on purpose. In a combined dive, what was typed stays typed even if an import
+says the same, because that import may leave again. `src/core/source.ts` does this, in the app rather than the server.
 
 Two things are taken together: a date with its time and offset, and a latitude with its longitude. Tanks
 are matched by their order, and each detail of a tank is taken separately, because the watch knows the
@@ -27,9 +28,20 @@ pressure and SSI the size.
 
 ### Matching
 
-An imported dive that overlaps an existing one in time is offered as the same dive, for
-confirmation. Without a time, same date and similar depth and duration is a suggestion only. Nothing
-merges silently.
+Two dives are offered as one, side by side, when their times overlap, or when they have the same date and
+what is known of depth (within 1.5 m or 10%) and dive time (within 5 minutes or 10%) agrees. If both have times
+that don't overlap, depth and dive time both have to agree, which catches a clock left on home time.
+Times are compared as clocks at the dive site, since SSI has no offset. Two dives from the same kind of
+import are never offered, nor anything on a day that, with the next, has more than 50 dives. Nothing merges
+by itself.
+
+Combining moves the other dive's imports to the first, which keeps its id. What was typed for the first
+wins, then what was typed for the other, then what the imports say. The other is kept whole under
+`combined`, with the fields it filled, so it can be taken out again; edits made in between stay with the
+first. If the other was a combined dive, taking it out gives that combined dive back.
+If a restored backup has brought another dive with its id, it gets a new one. A dive can name at most 100
+others, as parts or as different.
+Pairs that were turned down are kept under `differentFrom`.
 
 ## In the database
 
@@ -61,7 +73,8 @@ One JSON file, made and read by `src/core/backup.ts`:
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 
 Restoring adds the dives that aren't in the log yet and never changes one that is, so it can be repeated
-safely. A dive counts as being there if its id is, or if all its imports are. **Whatever a feature adds to
+safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if
+all its imports are. **Whatever a feature adds to
 the database, it adds to this file in the same PR.** Once the app is in use, that also raises `version`,
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.

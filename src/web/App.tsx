@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { Link, Redirect, Route, Router, Switch, useLocation, useRoute } from "wouter";
 import "./App.css";
 import { BackupPage } from "./BackupPage";
+import { ComparePage } from "./ComparePage";
 import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
@@ -43,6 +44,9 @@ export function App() {
             <Switch>
               <Route path="/dives/new">
                 <AddDivePage setUnsaved={setUnsaved} />
+              </Route>
+              <Route path="/dives/compare">
+                <ComparePage />
               </Route>
               <Route path="/dives/:id/edit">
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
@@ -93,7 +97,7 @@ function Header() {
         </Link>
       </nav>
       {/* These have a main button of their own, and there is only ever one. */}
-      {!adding && !editing && !importing && (
+      {!adding && !editing && !importing && here !== "/dives/compare" && (
         <Link href="/dives/new" className="button button-main">
           Add dive
         </Link>
