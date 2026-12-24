@@ -121,13 +121,15 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
     if (same && (before.current.large === large || !seen)) return;
     before.current = { seen, large };
     if (seen) {
-      goTo(map, JSON.parse(seen));
+      // Routes that are there already were in view as a whole.
+      if (same && tracks.length > 0) goTo(map, tracks.flat(), 16);
+      else goTo(map, JSON.parse(seen));
       return;
     }
     const { lng, lat } = map.getCenter();
     const animate = !matchMedia(STILL).matches;
     map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
-  }, [map, seen, large]);
+  }, [map, seen, large, tracks]);
 
   useEffect(() => {
     if (!map) return;

@@ -102,6 +102,8 @@
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   color: var(--ink);
   font-size: var(--text-small);
+  /* With large text they would cover what is on the map. */
+  text-size-adjust: 100%;
 }
 
 .globe-map .maplibregl-ctrl-attrib a {

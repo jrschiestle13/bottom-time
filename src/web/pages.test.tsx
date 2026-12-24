@@ -187,6 +187,7 @@ describe("when the log can't be loaded", () => {
     "/",
     "/dives",
     "/dives/compare",
+    "/dives/place",
     "/dives/reef",
     "/dives/reef/edit",
     "/dives/reef/code",
