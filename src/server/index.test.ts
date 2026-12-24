@@ -63,8 +63,13 @@ const call = (method: string, path: string, body?: unknown) =>
     env,
   );
 
-const create = async (fields: unknown) =>
-  (await (await call("POST", "/api/dives", fields)).json()) as StoredDive;
+/** A typed dive, as the form sends it. */
+const typed = (fields: unknown) => ({ id: crypto.randomUUID(), version: 1, fields, sources: [] });
+const create = async (fields: unknown) => {
+  const dive = typed(fields);
+  await call("POST", "/api/dives/add", { dives: [dive] });
+  return dive;
+};
 const list = async () => (await (await call("GET", "/api/dives")).json()) as StoredDive[];
 const add = async (...dives: SavedDive[]) =>
   (await call("POST", "/api/dives/add", { dives })).json();
@@ -87,7 +92,6 @@ const withoutFiles = ({ files: _, ...rest }: SavedDive["sources"][number]) => re
 describe("dive API", () => {
   it("saves and loads a dive with no details at all", async () => {
     const dive = await create({});
-    expect(dive).toEqual({ id: expect.any(String), version: 1, fields: {}, sources: [] });
     expect(await list()).toEqual([dive]);
   });
 
@@ -253,7 +257,7 @@ describe("dive API", () => {
     ["its own id", { id: "mine" }],
     ["null", null],
   ])("refuses a dive with %s, and saves nothing", async (_, fields) => {
-    const response = await call("POST", "/api/dives", fields);
+    const response = await call("POST", "/api/dives/add", { dives: [typed(fields)] });
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: expect.any(String) });
     expect(await list()).toEqual([]);
@@ -262,7 +266,7 @@ describe("dive API", () => {
   it("refuses bodies that aren't JSON, aren't labelled JSON, or are too large", async () => {
     const post = (body: string, type: string) =>
       worker.fetch(
-        new Request("https://log.test/api/dives", {
+        new Request("https://log.test/api/dives/regroup", {
           method: "POST",
           body,
           headers: { "Content-Type": type },

@@ -20,6 +20,8 @@ export interface Ssi {
   minutesLate?: number;
   animals?: number[];
   site?: number;
+  /** Where that site is, for a dive that doesn't say. */
+  at?: [latitude: number, longitude: number];
   gas?: { oxygenPercent: number };
   tank?: { typeId: 19 | 20; litres: number; start: number; end: number };
   weightKg?: number;
@@ -78,7 +80,7 @@ export const logbook: MadeUpDive[] = [
   // From SSI only: mostly tidy, but no profile. The first has little more than a name.
   {
     dive: { date: "2013-08-17", siteName: "Blue Grotto", place: "Gozo", country: "Malta" },
-    ssi: { site: 9013 },
+    ssi: { site: 9013, at: [36.02, 14.27] },
   },
   {
     dive: {
@@ -190,6 +192,7 @@ export const logbook: MadeUpDive[] = [
       date: "2018-03-11",
       entryTime: "10:15",
       siteName: "Lake Weissensee",
+      waterType: "fresh",
       purpose: "training",
       course: "Ice Diving",
       country: "Austria",
@@ -328,6 +331,7 @@ export const logbook: MadeUpDive[] = [
       entryTime: "14:20",
       utcOffsetMinutes: 0,
       siteName: "Silfra",
+      waterType: "fresh",
       country: "Iceland",
       latitude: 64.2559,
       longitude: -21.1161,

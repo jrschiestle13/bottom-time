@@ -30,7 +30,8 @@ interface Log {
   reload: () => Promise<void>;
   /** Before a change. Fails if only a copy is here and the log itself doesn't come soon. */
   ready: () => Promise<void>;
-  add: (fields: DiveFields) => Promise<Dive>;
+  /** Can be tried again with the same id: see `createDive`. */
+  add: (id: string, fields: DiveFields, sent: DiveFields[]) => Promise<Dive>;
   update: (dive: Dive, fields: DiveFields) => Promise<Dive>;
   remove: (dive: Dive) => Promise<void>;
   /** Makes one dive of two, or two of one. */
@@ -200,8 +201,8 @@ export function LogProvider({ children }: { children: ReactNode }) {
       copyFrom,
       reload,
       ready,
-      add: async (fields) => {
-        const dive = toDive(await change(() => api.createDive(fields)));
+      add: async (id, fields, sent) => {
+        const dive = toDive(await change(() => api.createDive(id, fields, sent)));
         setDives((all) => all && [...all.filter(({ id }) => id !== dive.id), dive]);
         return dive;
       },

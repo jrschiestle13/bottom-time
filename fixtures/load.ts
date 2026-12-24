@@ -14,12 +14,16 @@ if (((await existing.json()) as unknown[]).length > 0) {
   console.error("and delete the .cloudflare folder.");
   process.exit(1);
 }
-for (const { dive } of logbook) {
-  const response = await fetch(LOCAL_API, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(dive),
-  });
-  if (!response.ok) throw new Error(await response.text());
-}
+const dives = logbook.map(({ dive }) => ({
+  id: crypto.randomUUID(),
+  version: 1,
+  fields: dive,
+  sources: [],
+}));
+const response = await fetch(`${LOCAL_API}/add`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ dives }),
+});
+if (!response.ok) throw new Error(await response.text());
 console.log(`Added ${logbook.length} made-up dives.`);
