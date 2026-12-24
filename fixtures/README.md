@@ -50,6 +50,7 @@ It can't tell that:
 
 - a single short number, such as the greatest depth, is the same
 - a curve looks alike, or is a copy with readings left out or with fewer than eight changes
+- a series was copied that only goes up and down by the same step, such as a number of satellites
 - a real position, name or note is somewhere else in the repository
 
 ```bash
