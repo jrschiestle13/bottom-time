@@ -43,6 +43,12 @@ Cloudflare's tools, which the app is built with, report usage to Cloudflare unde
 
 Forks are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Thanks
+
+- [suunto-to-ssi-qr](https://github.com/shaevitz/suunto-to-ssi-qr), for working out what SSI's app reads
+  from a code
+- [divessi-export](https://github.com/gerardpuig/divessi-export), for how to ask SSI for a logbook
+
 ## License
 
 [MIT](LICENSE)
