@@ -4,7 +4,7 @@ import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
-import { nameInFull, positionIn, whereabouts } from "../../core/sites";
+import { nameAsTyped, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
 import { Suggestions } from "../Suggestions";
@@ -37,6 +37,7 @@ export function PlacePage() {
     };
   }, []);
   const title = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
+  const map = useRef<HTMLDivElement>(null);
   const [mapless, setMapless] = useState(false);
 
   const only = params.get("dive");
@@ -132,8 +133,8 @@ export function PlacePage() {
               <p>{aboutOf(group)}</p>
               {!mapless && (
                 <p className="place-spot">
-                  <span>{spotOf(group, spot, target)}</span>
-                  {spotsOf(group, known.length > 0).map((text) => (
+                  <span>{spotOf(group, spot, known.length > 0, target)}</span>
+                  {spotsOf(group).map((text) => (
                     <span key={text} className="place-room" data-text={text} aria-hidden />
                   ))}
                 </p>
@@ -172,36 +173,35 @@ export function PlacePage() {
               )}
             </div>
           </div>
+          {failure && (
+            <p role="alert" className="notice">
+              {failure}
+            </p>
+          )}
+          <div className="place-map" ref={map}>
+            <NoMap onFail={() => setMapless(true)}>
+              <Suspense>
+                <Picker key={first.id} start={group.start} target={target} onMove={setSpot} />
+              </Suspense>
+            </NoMap>
+          </div>
+          {/* Below, because they can come later than the map and mustn't push it down. */}
           {known.length > 0 && (
             <div className="place-known">
               <Suggestions
                 title="Known sites:"
-                labels={known.map(nameInFull)}
+                labels={known.map((site) => nameAsTyped(site, group.name ?? ""))}
                 onPick={(index) => {
                   const site = known[index];
                   // A new one each time, to go back there after moving away.
                   if (site) setTarget([...positionIn(site)]);
+                  map.current?.scrollIntoView({ block: "nearest" });
                 }}
               >
                 <SiteCredits />
               </Suggestions>
             </div>
           )}
-          {failure && (
-            <p role="alert" className="notice">
-              {failure}
-            </p>
-          )}
-          <div className="place-map">
-            <NoMap onFail={() => setMapless(true)}>
-              <Suspense>
-                {/* Not before the known sites above it, which would push it down. */}
-                {database && (
-                  <Picker key={first.id} start={group.start} target={target} onMove={setSpot} />
-                )}
-              </Suspense>
-            </NoMap>
-          </div>
         </>
       )}
     </>
@@ -218,21 +218,36 @@ function aboutOf({ place, dives }: Unplaced): string {
   return `${[place, when].filter(Boolean).join(", ")}.`;
 }
 
-/** Everything the pin can say while this is placed, with the widest coordinates there are. */
-function spotsOf(group: Unplaced, isKnown: boolean): string[] {
+/**
+ * Everything the pin can say while this is placed, with the widest coordinates there are. Also what it only
+ * says with known sites, because those can come later.
+ */
+function spotsOf(group: Unplaced): string[] {
   const somewhere: Position = [-100.00001, -10.00001];
-  const texts = [undefined, group.start?.position, somewhere].map((position) =>
-    spotOf(group, position && { position, isStill: true }, undefined),
-  );
-  if (isKnown) texts.push(spotOf(group, { position: somewhere, isStill: true }, somewhere));
-  return [...new Set(texts)];
+  const at = (position: Position): Spot => ({ position, isStill: true });
+  return [
+    ...new Set([
+      spotOf(group, undefined, false),
+      spotOf(group, undefined, true),
+      spotOf(group, group.start && at(group.start.position), false),
+      spotOf(group, at(somewhere), false),
+      spotOf(group, at(somewhere), true, somewhere),
+    ]),
+  ];
 }
 
 /** What the pin says, or what to do before it says anything. */
-function spotOf({ start }: Unplaced, spot: Spot | undefined, known: Position | undefined): string {
+function spotOf(
+  { start }: Unplaced,
+  spot: Spot | undefined,
+  hasKnown: boolean,
+  chosen?: Position,
+): string {
   if (!spot) {
     const how = start ? "Move the map or tap" : "Zoom in or tap";
-    return `${how} until the pin is where you dived.`;
+    return hasKnown
+      ? `Choose a known site below the map. Or ${how.toLowerCase()} until the pin is where you dived.`
+      : `${how} until the pin is where you dived.`;
   }
   const [longitude, latitude] = spot.position;
   if (start && distanceKm(start.position, spot.position) < 0.002) {
@@ -240,7 +255,7 @@ function spotOf({ start }: Unplaced, spot: Spot | undefined, known: Position | u
       ? "The pin is where it was before. Move the map to correct it."
       : "The pin is where another dive at this site was. Move the map to correct it.";
   }
-  if (known && distanceKm(known, spot.position) < 0.002) {
+  if (chosen && distanceKm(chosen, spot.position) < 0.002) {
     return "The pin is where the known site is. Move the map to where you dived.";
   }
   return `The pin is at ${latitude}, ${longitude}.`;

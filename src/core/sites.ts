@@ -7,6 +7,8 @@ export type KnownSite = SiteFields & {
   siteName: string;
   latitude: number;
   longitude: number;
+  /** What else it is called. */
+  others: string[];
   /** Its names, and names with where it is, for comparing. */
   names: string[];
   words: string;
@@ -28,14 +30,16 @@ export function readSites(table: string): KnownSite[] {
     .slice(header + 1)
     .filter(Boolean)
     .map((line) => {
-      const [siteName = "", place, country, latitude, longitude, others = ""] = line.split("\t");
-      const names = [siteName, ...others.split("|").filter(Boolean)].map(plain);
+      const [siteName = "", place, country, latitude, longitude, called = ""] = line.split("\t");
+      const others = called.split("|").filter(Boolean);
+      const names = [siteName, ...others].map(plain);
       return {
         siteName,
         ...(place && { place }),
         ...(country && { country }),
         latitude: Number(latitude),
         longitude: Number(longitude),
+        others,
         names,
         words: wordsOf([...names, plain(place ?? ""), plain(country ?? "")].join(" ")),
       };
@@ -100,6 +104,19 @@ export function sitesNear<Site extends SiteFields>(sites: Site[], at: Position):
 
 export const nameInFull = ({ siteName, place, country }: SiteFields): string =>
   [siteName, place, country].filter(Boolean).join(", ");
+
+/** With the other name that was typed, if that is why it was found: "Hin Mu Sang (Shark Point), Phuket". */
+export function nameAsTyped(site: KnownSite, typed: string): string {
+  const shown = wordsOf(nameInFull(site));
+  const missing = wordsOf(typed)
+    .trim()
+    .split(" ")
+    .filter((word) => !shown.includes(` ${word}`));
+  const other =
+    missing.length > 0 &&
+    site.others.find((name) => missing.every((word) => wordsOf(name).includes(` ${word}`)));
+  return nameInFull(other ? { ...site, siteName: `${site.siteName} (${other})` } : site);
+}
 
 /** Where the database has the site of these dives, by its name. In another part of the world it is another one. */
 export function whereabouts(sites: KnownSite[], { name, start, dives }: Unplaced): KnownSite[] {

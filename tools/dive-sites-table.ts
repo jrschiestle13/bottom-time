@@ -40,8 +40,13 @@ export function tableOf(records: SiteRecord[]): string {
     const [longitude = "", latitude = ""] = geometry.coordinates.map((degrees) =>
       String(Number(degrees.toFixed(5))),
     );
-    const others = (properties.other_names ?? []).map(oneLine).join("|");
-    return [oneLine(properties.name), place, country, latitude, longitude, others].join("\t");
+    // Some are several names in one, or start with the guide they are from.
+    const [name = "", ...more] = properties.name
+      .split(";")
+      .map((part) => oneLine(part).replace(/^Diving the [^/]+\//, ""))
+      .filter(Boolean);
+    const others = [...more, ...(properties.other_names ?? []).map(oneLine)].join("|");
+    return [name, place, country, latitude, longitude, others].join("\t");
   });
   // Mapped twice at the same spot.
   return `${[NOTICE, HEADER.join("\t"), ...new Set(lines.sort())].join("\n")}\n`;

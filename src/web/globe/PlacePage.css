@@ -32,7 +32,7 @@
 }
 
 .place-known {
-  padding: 0 var(--gutter) var(--space-3);
+  padding: var(--space-3) var(--gutter);
 }
 
 .place-map {

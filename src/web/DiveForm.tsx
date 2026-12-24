@@ -405,6 +405,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           {animals.length > 0 && (
             <Suggestions
               title="Seen before:"
+              typing
               labels={animals}
               onPick={(index) => {
                 const list = finishLast(draft.texts.wildlife, animals[index] ?? "");

@@ -9,16 +9,23 @@
   list-style: none;
 }
 
-/* A long one mustn't push the rest of the form away. */
 .suggestions .button {
-  display: block;
   max-width: calc(100vw - 2 * var(--gutter));
+  overflow-wrap: anywhere;
+}
+
+/* A long one mustn't push the rest of the form away while typing. */
+.suggestions-typing .button {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .suggestions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
   color: var(--muted);
   font-size: var(--text-small);
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { tableOf } from "../../tools/dive-sites-table";
 import type { Dive } from "./dive";
 import type { Unplaced } from "./places";
-import { isAmong, readSites, searchSites, sitesNear, whereabouts } from "./sites";
+import { isAmong, nameAsTyped, readSites, searchSites, sitesNear, whereabouts } from "./sites";
 
 const record = (
   name: string,
@@ -24,6 +24,8 @@ const SITES = readSites(
     record("Salt Pier", "Bonaire,\tNetherlands\n", [12.0836, -68.2836]),
     record("Molasses Reef", "Florida, United States of America", [25.0101, -80.3765]),
     record("Somewhere", "Egypt", [27, 34]),
+    record("Diving the Cape/A Pinnacle", "Western Cape, South Africa", [-34.2, 18.5]),
+    record("East Bay;West Bay", "Bern, Switzerland", [47, 7]),
   ]),
 );
 const found = (typed: string, dive = {}) =>
@@ -38,6 +40,11 @@ describe("the table of sites", () => {
     expect(where("Salt Pier")).toEqual(["Bonaire", "Caribbean Netherlands"]);
     expect(where("Molasses Reef")).toEqual(["Florida", "United States"]);
     expect(where("Somewhere")).toEqual([undefined, "Egypt"]);
+  });
+
+  it("takes several names in one apart, and drops the guide a name comes from", () => {
+    expect(SITES.map(({ siteName }) => siteName)).toContain("A Pinnacle");
+    expect(SITES.find(({ siteName }) => siteName === "East Bay")?.others).toEqual(["West Bay"]);
   });
 
   it("is not mistaken for a page that says it isn't there", () => {
@@ -56,6 +63,13 @@ describe("the table of sites", () => {
 });
 
 describe("searching for a site", () => {
+  it("says which other name it was found by", () => {
+    const [gozo] = searchSites(SITES, "toqba", {});
+    const label = (typed: string) => gozo && nameAsTyped(gozo, typed);
+    expect(label("toqba")).toBe("Blue Hole (It-Toqba ta' Għawdex), Gozo, Malta");
+    expect(label("blue hole malta")).toBe("Blue Hole, Gozo, Malta");
+  });
+
   it("finds it by any word of its name, and tells apart by the place", () => {
     expect(found("thistle")).toEqual(["SS Thistlegorm (wreck), Egypt"]);
     expect(found("blue hole malta")).toEqual(["Blue Hole, Malta"]);

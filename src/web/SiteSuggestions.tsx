@@ -1,6 +1,6 @@
 import type { Dive, DiveFields } from "../core/dive";
 import { knownSites, labelOf, positionOf, type SiteFields } from "../core/places";
-import { isAmong, nameInFull, searchSites, sitesNear } from "../core/sites";
+import { isAmong, nameAsTyped, nameInFull, searchSites, sitesNear } from "../core/sites";
 import { Suggestions } from "./Suggestions";
 import { SiteCredits, useSites } from "./sites";
 
@@ -38,6 +38,7 @@ export function SiteSuggestions({
       {own.length > 0 && (
         <Suggestions
           title={at ? "Dived near here:" : "Dived before:"}
+          typing={!at}
           labels={own.map((site) => labelOf(site, own))}
           onPick={(index) => pick(own[index], false)}
         />
@@ -45,7 +46,8 @@ export function SiteSuggestions({
       {others.length > 0 && (
         <Suggestions
           title={at ? "Sites near here:" : "Known sites:"}
-          labels={others.map(nameInFull)}
+          typing={!at}
+          labels={others.map((site) => (at ? nameInFull(site) : nameAsTyped(site, typed)))}
           onPick={(index) => pick(others[index], true)}
         >
           <SiteCredits />
