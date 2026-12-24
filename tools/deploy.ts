@@ -1,0 +1,40 @@
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+
+// Puts Bottom Time on one's own Cloudflare account: see docs/deploying.md.
+
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+/** What each looks like, because it is easy to copy the wrong thing. */
+const NEEDED = {
+  DATABASE_ID: /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/,
+  LOGIN_TEAM: /^[a-z\d-]+$/,
+  LOGIN_AUDIENCE: /^[\da-f]{64}$/,
+};
+const wrong = Object.entries(NEEDED).filter(
+  ([name, looks]) => !looks.test(process.env[name] ?? ""),
+);
+if (wrong.length > 0) {
+  const names = wrong.map(([name]) => name).join(", ");
+  console.error(
+    `Not deployed. Missing or not right in .env.local: ${names}. See docs/deploying.md.`,
+  );
+  process.exit(1);
+}
+
+const run = (...args: string[]) => {
+  const { status } = spawnSync("npx", ["cf", ...args], {
+    stdio: "inherit",
+    // On Windows, npx is a script that only a shell can start.
+    shell: process.platform === "win32",
+  });
+  if (status !== 0) {
+    console.error("Stopped there. What was online before still is.");
+    process.exit(status ?? 1);
+  }
+};
+
+// In this order nothing is touched before the build works, and the database is ready for the new version.
+run("build");
+run("d1", "migrations", "apply", process.env.DATABASE_ID ?? "");
+run("deploy", "--prebuilt");
