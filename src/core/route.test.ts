@@ -16,9 +16,9 @@ const from = (turn: number, tilt: number) =>
 describe("route", () => {
   it("is drawn around its middle, with the measured depth", () => {
     expect(points).toEqual([
-      { second: 0, east: -50, north: -30, down: -10 },
-      { second: 100, east: 50, north: -30, down: 10 },
-      { second: 200, east: 50, north: 30, down: 10 },
+      { second: 0, east: -50, north: -30, down: -10, depth: 0 },
+      { second: 100, east: 50, north: -30, down: 10, depth: 20 },
+      { second: 200, east: 50, north: 30, down: 10, depth: 20 },
     ]);
   });
 
@@ -59,8 +59,9 @@ describe("route", () => {
   it("finds the place at a moment, but not in a gap or past the end", () => {
     expect(pointAt(points, 50)).toMatchObject({ east: 0, north: -30, down: 0 });
     expect(pointAt(points, 100)).toBe(points[1]);
-    expect(pointAt(points, 201)).toBeUndefined();
-    const late: RoutePoint = { second: 900, east: 0, north: 0, down: 0 };
+    expect(pointAt(points, 201)).toBe(points[2]);
+    expect(pointAt(points, 300)).toBeUndefined();
+    const late: RoutePoint = { second: 900, east: 0, north: 0, down: 0, depth: 0 };
     expect(pointAt([...points, late], 500)).toBeUndefined();
   });
 
@@ -73,7 +74,7 @@ describe("route", () => {
     const drawn = routeOf(long).map(({ second }) => second);
     expect(drawn.length).toBeLessThan(505);
     expect([drawn[0], drawn.at(-1)]).toEqual([0, 7000]);
-    expect(trackOf(long, [0, 89.999]).at(-1)?.[1]).toBe(90);
+    expect(trackOf(long, [0, 89.999])[0]?.at(-1)?.[1]).toBe(90);
   });
 
   it("is empty without a route or a depth", () => {
@@ -84,7 +85,7 @@ describe("route", () => {
   it("keeps its size and direction on a map, near the equator and far from it", () => {
     for (const latitude of [0, -60]) {
       const start: Position = [10, latitude];
-      const track = trackOf(
+      const [track] = trackOf(
         { route: { seconds: [0, 1, 2], east: [0, 100, 0], north: [0, 0, 100] } },
         start,
       );
@@ -96,5 +97,10 @@ describe("route", () => {
       expect(north[1]).toBeGreaterThan(first[1]);
     }
     expect(trackOf({}, [0, 0])).toEqual([]);
+  });
+
+  it("isn't drawn across a gap", () => {
+    const route = { seconds: [0, 60, 900, 960], east: [0, 1, 2, 3], north: [0, 0, 0, 0] };
+    expect(trackOf({ route }, [0, 0]).map(({ length }) => length)).toEqual([2, 2]);
   });
 });

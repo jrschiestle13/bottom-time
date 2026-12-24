@@ -101,7 +101,9 @@ export const seriesSchema = z.strictObject({
   route: z
     .strictObject({ seconds: secondsSchema, east: listOf(isRoute), north: listOf(isRoute) })
     .refine(({ seconds, east, north }) => sameLength(seconds, east, north))
-    .optional(),
+    .optional()
+    // The rest of the dive is still worth seeing.
+    .catch(undefined),
 });
 export type Series = z.infer<typeof seriesSchema>;
 

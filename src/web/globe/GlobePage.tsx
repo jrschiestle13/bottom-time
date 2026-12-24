@@ -40,7 +40,7 @@ export function GlobePage() {
   const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
   const place = places.find((one) => (wanted ? has(one) : one.key === params.get("place")));
   const site = place?.sites.find((one) => (wanted ? has(one) : one.key === params.get("site")));
-  const tracks = useTracks(site?.dives);
+  const tracks = useTracks(site?.dives, wanted);
 
   const unplaced = dives?.filter((dive) => !positionOf(dive)) ?? [];
 
@@ -113,7 +113,7 @@ export function GlobePage() {
               dives={(site ?? place).dives}
               about={
                 tracks.length > 0
-                  ? "The line is the route you swam, as the watch estimated it. It can be tens of metres off."
+                  ? `${wanted ? "The line is the route you swam" : "Lines are routes you swam here"}, as the watch estimated it. It can be well off.`
                   : undefined
               }
               back={site ? `Back to ${nameOf(place)}` : "All places"}
@@ -182,26 +182,31 @@ const NO_TRACKS: Position[][] = [];
 /** Each takes a request, and more lines than this can't be told apart. */
 const MOST_TRACKS = 8;
 
-/** The routes swum on these dives. They come after the map, which is of use without them. */
-function useTracks(dives: Dive[] | undefined): Position[][] {
+/** The routes swum on these dives, or on the wanted one of them. They come after the map, which is of use without them. */
+function useTracks(dives: Dive[] | undefined, wanted: string | null): Position[][] {
   const [tracks, setTracks] = useState(NO_TRACKS);
   useEffect(() => {
     let left = false;
     setTracks(NO_TRACKS);
-    const some = (dives ?? []).filter(({ stored }) => mayHaveSeries(stored)).slice(0, MOST_TRACKS);
-    const load = async (dive: Dive) => {
-      const start = positionOf(dive);
-      const series = await fetchSeries(dive.stored).catch(() => undefined);
-      return series && start ? trackOf(series, start) : [];
+    const load = async () => {
+      const found: Position[][] = [];
+      const some = (dives ?? []).filter(
+        ({ id, stored }) => mayHaveSeries(stored) && (!wanted || id === wanted),
+      );
+      // One after another, because all readings at once can take much memory.
+      for (const dive of some.slice(0, MOST_TRACKS)) {
+        const start = positionOf(dive);
+        const series = start && (await fetchSeries(dive.stored).catch(() => undefined));
+        if (left) return;
+        if (series) found.push(...trackOf(series, start));
+      }
+      if (found.length > 0) setTracks(found);
     };
-    Promise.all(some.map(load)).then((all) => {
-      const found = all.filter(({ length }) => length > 1);
-      if (!left && found.length > 0) setTracks(found);
-    });
+    load();
     return () => {
       left = true;
     };
-  }, [dives]);
+  }, [dives, wanted]);
   return tracks;
 }
 

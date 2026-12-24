@@ -34,8 +34,8 @@ function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number
   return Math.log2((circumference * Math.cos((latitude * Math.PI) / 180)) / 512);
 }
 
-/** Goes to one site, or to where all of them are in view. */
-function goTo(map: MapLibre, positions: Position[]) {
+/** Goes to one site, or to where all positions are in view, as close as `maxZoom`. */
+function goTo(map: MapLibre, positions: Position[], maxZoom = 12) {
   const [first] = positions;
   if (!first) return;
   // The dives that open beside the larger map have just made it smaller.
@@ -53,7 +53,7 @@ function goTo(map: MapLibre, positions: Position[]) {
       [Math.min(...longitudes), Math.min(...latitudes)],
       [Math.max(...longitudes), Math.max(...latitudes)],
     ],
-    { padding: 70, maxZoom: 12, animate },
+    { padding: 70, maxZoom, animate },
   );
 }
 
@@ -176,17 +176,7 @@ export default function Globe({ places, chosen, chosenSite, tracks, onChoose }: 
     draw();
     // Not there yet at first, and emptied when the theme changes.
     map.on("styledata", draw);
-    const points = tracks.flat();
-    if (points.length > 0) {
-      const [longitudes, latitudes] = [points.map(([lon]) => lon), points.map(([, lat]) => lat)];
-      map.fitBounds(
-        [
-          [Math.min(...longitudes), Math.min(...latitudes)],
-          [Math.max(...longitudes), Math.max(...latitudes)],
-        ],
-        { padding: 70, maxZoom: 16, animate: !matchMedia(STILL).matches },
-      );
-    }
+    if (tracks.length > 0) goTo(map, tracks.flat(), 16);
     return () => {
       map.off("styledata", draw);
     };

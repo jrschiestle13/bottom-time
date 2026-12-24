@@ -1,7 +1,9 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { bandOf, GAP_SECONDS, highest, valueAt } from "../../core/profile";
+import { bandOf, formatMoment, GAP_SECONDS, highest, valueAt } from "../../core/profile";
 import { pointAt, reachOf, routeOf, seenFrom, type View } from "../../core/route";
 import type { Series } from "../../core/source";
+import { format } from "../../core/units";
+import { useUnits } from "../units";
 import type { Moment } from "./Instruments";
 import "./Dial.css";
 
@@ -34,7 +36,12 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
   const route = useMemo(() => routeOf(series), [series]);
   const [view, setView] = useState(ABOVE);
   const [playing, setPlaying] = useState(false);
-  const held = useRef<{ x: number; y: number; view: View } | "edge">(undefined);
+  const [units] = useUnits();
+  const loading = series === NOTHING;
+  // What is being dragged, and how things were before.
+  const held = useRef<{ x: number; y: number; onEdge: boolean; view: View; moment: number }>(
+    undefined,
+  );
 
   const marks = useMemo(() => {
     const deepest = Math.max(1, highest(depth?.values ?? []) ?? 0);
@@ -73,19 +80,13 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
   const lines = route.slice(1).flatMap((point, index) => {
     const [before, from, to] = [route[index], seen[index], seen[index + 1]];
     if (!before || !from || !to || point.second - before.second > GAP_SECONDS) return [];
-    const meters = depth && valueAt(depth, point.second);
-    return [
-      <line
-        key={point.second}
-        x1={from.x}
-        y1={from.y}
-        x2={to.x}
-        y2={to.y}
-        stroke={thin(meters ?? 0)}
-        opacity={point.second <= moment ? 1 : 0.4}
-      />,
-    ];
+    return [{ second: point.second, from, to, color: thin(point.depth) }];
   });
+  const draw = ({ second, from, to, color }: (typeof lines)[number]) => (
+    <line key={second} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={color} />
+  );
+  const meters = depth && valueAt(depth, moment);
+  const depthNow = meters !== undefined && format(meters, "depth", units);
 
   const position = (event: PointerEvent<Element>) => {
     const { left, top, width } = event.currentTarget.getBoundingClientRect();
@@ -103,8 +104,10 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
 
   const angle = (moment / (end || 1)) * 360;
   const above = view.tilt < 20;
+  // While loading, as if there is one, since most dives from a watch have it and then nothing moves.
+  const hasRoute = loading || route.length > 0;
   return (
-    <div className="deep dial" inert={series === NOTHING}>
+    <div className="deep dial" inert={loading}>
       <svg
         viewBox="-100 -100 200 200"
         role="img"
@@ -115,21 +118,30 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
         }
         onPointerDown={(event) => {
           const at = position(event);
-          const edge = Math.hypot(at.x, at.y) > MIDDLE + 4;
-          if (!edge && route.length === 0) return;
+          const out = Math.hypot(at.x, at.y);
+          const onEdge = out > MIDDLE + 4;
+          // The corners are neither.
+          if (out > EDGE + 4 || (!onEdge && route.length === 0)) return;
           event.currentTarget.setPointerCapture(event.pointerId);
-          if (edge) seek(at);
-          held.current = edge ? "edge" : { ...at, view };
+          if (onEdge) seek(at);
+          held.current = { ...at, onEdge, view, moment };
         }}
         onPointerMove={(event) => {
           if (!held.current) return;
           const at = position(event);
-          if (held.current === "edge") return seek(at);
+          if (held.current.onEdge) return seek(at);
           const { x, y, view: before } = held.current;
           setView({
             turn: before.turn - (at.x - x),
             tilt: Math.min(90, Math.max(0, before.tilt - (at.y - y) * 0.8)),
           });
+        }}
+        onPointerCancel={() => {
+          // It was a swipe that scrolls the page.
+          if (!held.current) return;
+          setView(held.current.view);
+          if (held.current.onEdge) onMove(held.current.moment);
+          held.current = undefined;
         }}
         onLostPointerCapture={() => {
           held.current = undefined;
@@ -147,16 +159,24 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
               />
             ),
         )}
-        <line
-          className="dial-hand"
-          y1={LONGEST - EDGE - 3}
-          y2={-EDGE}
-          transform={`rotate(${angle})`}
-        />
+        {!loading && (
+          <line
+            className="dial-hand"
+            y1={LONGEST - EDGE - 3}
+            y2={-EDGE}
+            transform={`rotate(${angle})`}
+          />
+        )}
         <circle className="dial-middle" r={MIDDLE + 4} />
-        <g className="dial-route">{lines}</g>
+        <g className="dial-route">
+          <g className="dial-ahead">{lines.filter(({ second }) => second > moment).map(draw)}</g>
+          <g>{lines.filter(({ second }) => second <= moment).map(draw)}</g>
+        </g>
         {spot && <circle className="dial-here" cx={spot.x * scale} cy={spot.y * scale} r={4} />}
       </svg>
+      <p className="dial-now">
+        {loading ? "\u00a0" : [formatMoment(moment), depthNow].filter(Boolean).join(", ")}
+      </p>
       <div className="dial-buttons">
         <button
           type="button"
@@ -169,7 +189,7 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
         >
           {playing ? "Pause" : "Play the dive"}
         </button>
-        {route.length > 0 && (
+        {hasRoute && (
           <button type="button" className="button" onClick={() => setView(above ? SIDE : ABOVE)}>
             {above ? "See it from the side" : "See it from above"}
           </button>
@@ -177,8 +197,8 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
       </div>
       <p className="dial-about">
         Around the edge is the whole dive; longer marks are deeper.
-        {route.length > 0 &&
-          ` In the middle is your route${above ? ", with north at the top until you turn it" : ""}. Drag it to turn it. The watch estimates it from how you moved, so it can be tens of metres off.`}
+        {hasRoute &&
+          " In the middle is your route, at first with north at the top. Drag it to turn it. The watch estimates it from how you moved, so it can be well off."}
       </p>
     </div>
   );
