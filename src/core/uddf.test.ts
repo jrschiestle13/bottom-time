@@ -157,6 +157,7 @@ describe("UddfWriter", () => {
 
   it.each([
     [{ siteName: "KARPATA" }, 1],
+    [{ siteName: "Salt Pier" }, 2],
     [{ place: "Bonaire" }, 2],
     [{ country: "Bonaire" }, 2],
   ])("compares the names of a site: %j", (other, sites) => {
