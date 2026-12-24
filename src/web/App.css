@@ -33,8 +33,12 @@
   font-weight: 600;
 }
 
-/* Everything stays on one line on the narrowest phones. */
+/* Everything stays on one line on the narrowest phones. Only with larger text it takes two. */
 @media (max-width: 380px) {
+  .header {
+    flex-wrap: wrap;
+  }
+
   .header,
   .header nav {
     gap: var(--space-1);
