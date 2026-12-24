@@ -7,8 +7,14 @@ const CLOSE_ENOUGH = 9;
 
 interface Props {
   start: Unplaced["start"];
-  /** Hears where the pin is, or undefined while the map shows too much for it to mean anything. */
-  onMove: (position: Position | undefined) => void;
+  /** Hears where the pin is, or undefined while that says nothing. */
+  onMove: (spot: Spot | undefined) => void;
+}
+
+export interface Spot {
+  position: Position;
+  /** False while the map glides, when the pin isn't yet where it was sent. */
+  isStill: boolean;
 }
 
 /** A map that moves under a pin, which works the same with a finger, a mouse and the arrow keys. */
@@ -20,21 +26,33 @@ export default function Picker({ start, onMove }: Props) {
 
   useEffect(() => {
     if (!box.current) return;
-    const { position, exact } = first.current ?? {};
-    const map = createMap(box.current, position ?? [-40, 15], position && (exact ? 14 : 9.5));
-    const tell = () => {
+    const { position, from } = first.current ?? {};
+    const map = createMap(
+      box.current,
+      position ?? [-40, 15],
+      position && (from === "area" ? 9.5 : 14),
+    );
+    const middle = (): Position => {
       const { lng, lat } = map.getCenter().wrap();
       // About a metre.
-      const spot: Position = [Number(lng.toFixed(5)), Number(lat.toFixed(5))];
-      move.current(map.getZoom() >= CLOSE_ENOUGH ? spot : undefined);
+      return [Number(lng.toFixed(5)), Number(lat.toFixed(5))];
     };
-    map.on("moveend", tell);
+    // The middle of an area is only where to start looking.
+    const guess = from === "area" ? middle() : undefined;
+    const tell = (isStill: boolean) => {
+      const position = middle();
+      const isGuess = position[0] === guess?.[0] && position[1] === guess[1];
+      const says = map.getZoom() >= CLOSE_ENOUGH && !isGuess;
+      move.current(says ? { position, isStill } : undefined);
+    };
+    map.on("move", () => tell(false));
+    map.on("moveend", () => tell(true));
     map.on("click", ({ lngLat }) => {
       const zoom = Math.max(map.getZoom(), Math.min(map.getZoom() + 3, 12));
       map.easeTo({ center: lngLat, zoom, animate: !matchMedia(STILL).matches });
     });
     map.getCanvas().setAttribute("aria-label", "Map. Arrow keys move it, plus and minus zoom.");
-    tell();
+    tell(true);
     return () => map.remove();
   }, []);
 

@@ -104,7 +104,8 @@ an import can be previewed before anything is saved.
   everything can be reached from the list beside it when it can't be drawn.
 - **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see which
   part of the world is looked at. Choosing a place goes to its dives, so they can tell roughly where someone
-  dived, but not when, nor anything else about the dive. The browser also tells them the app's address (as
+  dived, but not when, nor anything else about the dive. Placing a dive by hand shows them where it was to
+  within a few kilometres. The browser also tells them the app's address (as
   `Origin`). Their credits are on the map.
 
 ## This repository uses SHA-256

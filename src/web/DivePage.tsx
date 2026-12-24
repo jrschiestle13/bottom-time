@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
+import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import "./DivePage.css";
 import { known, type Rows, sectionsOf } from "./facts";
@@ -126,7 +127,7 @@ function Details({ dive }: { dive: Dive }) {
         ))}
         <Section title="On the map">
           <Link href={`/dives/place?dive=${dive.id}`} className="button">
-            {dive.latitude === undefined ? "Put it on the map" : "Move it on the map"}
+            {positionOf(dive) ? "Move it on the map" : "Put it on the map"}
           </Link>
         </Section>
         <Origins dive={dive} />

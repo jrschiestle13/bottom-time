@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import type { DiveFields } from "./dive";
-import { fillIn, fromDraft, sameTrip, setNumber, setText, switchUnits, toDraft } from "./draft";
+import {
+  type Draft,
+  fillIn,
+  fromDraft,
+  pickSite,
+  sameTrip,
+  setNumber,
+  setText,
+  switchUnits,
+  toDraft,
+} from "./draft";
+import type { SiteFields } from "./places";
 
 const empty = () => toDraft({}, "metric");
 const fieldsOf = (result: ReturnType<typeof fromDraft>) => {
@@ -158,6 +169,28 @@ describe("the dive form", () => {
       place: "Saba",
       date: "2027",
     });
+  });
+
+  it("changes to another site without mixing the two", () => {
+    const belize = { siteName: "Blue Hole", country: "Belize", latitude: 17.3, longitude: -87.5 };
+    const palau = { siteName: "Blue Corner", place: "Koror", latitude: 7.1, longitude: 134.2 };
+    const pier = { siteName: "Pier" };
+    const pick = (draft: Draft, site: SiteFields, before?: SiteFields) =>
+      pickSite(draft, site, before, "metric");
+    const first = pick(empty(), belize);
+    expect(fieldsOf(fromDraft(first))).toEqual(belize);
+    expect(fieldsOf(fromDraft(pick(first, palau, belize)))).toEqual(palau);
+    expect(fieldsOf(fromDraft(pick(first, pier, belize)))).toEqual(pier);
+
+    // What was there already.
+    const typed = setText(setNumber(empty(), "latitude", "7", "metric"), "country", "Belize");
+    expect(fieldsOf(fromDraft(pick(typed, pier)))).toEqual({
+      ...pier,
+      country: "Belize",
+      latitude: 7,
+    });
+    const { place, siteName } = palau;
+    expect(fieldsOf(fromDraft(pick(typed, palau)))).toEqual({ place, siteName, latitude: 7 });
   });
 
   it("carries over what stays the same on a trip, and nothing about the dive itself", () => {

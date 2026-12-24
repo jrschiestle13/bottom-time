@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Dive, DiveFields } from "./dive";
-import { distanceKm, groupByPlace, knownSites, middleOf, toPlace, unplaced } from "./places";
+import { distanceKm, groupByPlace, knownSites, middleOf, toPlaceOne, unplaced } from "./places";
 
 const dive = (id: string, fields: DiveFields = {}) => ({ id, version: 1, ...fields }) as Dive;
 const at = (longitude: number, latitude: number) => ({ longitude, latitude });
@@ -115,7 +115,7 @@ describe("places", () => {
 
 describe("unplaced", () => {
   const groups = (dives: Dive[]) =>
-    unplaced(dives).map(({ dives, start }) => [dives.map(({ id }) => id).join(""), start?.exact]);
+    unplaced(dives).map(({ dives, start }) => [dives.map(({ id }) => id).join(""), start?.from]);
 
   it("takes the dives at one site together, and starts where the site or its area is known", () => {
     const dives = [
@@ -127,8 +127,8 @@ describe("unplaced", () => {
     ];
     expect(groups(dives)).toEqual([
       ["e", undefined],
-      ["d", false],
-      ["ca", true],
+      ["d", "area"],
+      ["ca", "site"],
     ]);
   });
 
@@ -138,18 +138,38 @@ describe("unplaced", () => {
     );
   });
 
-  it("can move one dive without moving the others that have a position", () => {
-    const site = { siteName: "Salt Pier" };
+  it("doesn't take the same name for the same site without knowing where", () => {
+    const reef = { siteName: "House Reef" };
+    expect(
+      groups([
+        dive("a", { ...reef, date: "2010" }),
+        dive("b", { ...reef, date: "2020" }),
+        dive("c", { ...reef, date: "2022", ...at(34, 27) }),
+        dive("d", { ...reef, place: "Santa Maria", country: "Portugal", date: "2006" }),
+        dive("e", { ...reef, place: "Santa Maria", country: "Cape Verde", date: "2005" }),
+        dive("f", { ...reef, place: "santa maria", country: "portugal", date: "2004" }),
+      ]),
+    ).toEqual([
+      ["b", undefined],
+      ["a", undefined],
+      ["df", undefined],
+      ["e", undefined],
+    ]);
+  });
+
+  it("places one dive without the others", () => {
+    const site = { siteName: "Salt Pier", place: "Bonaire" };
     const dives = [
       dive("a", { ...site, ...at(-68, 12) }),
-      dive("b", { ...site, ...at(-68, 12) }),
+      dive("b", { ...site, ...at(-68.1, 12) }),
       dive("c", site),
     ];
-    const [first] = dives;
-    expect(first && toPlace(first, dives)).toMatchObject({
-      dives: [{ id: "a" }, { id: "c" }],
-      start: { position: [-68, 12], exact: true },
+    expect(toPlaceOne("a", dives)).toMatchObject({
+      dives: [{ id: "a" }],
+      start: { position: [-68, 12], from: "dive" },
     });
+    expect(toPlaceOne("c", dives)).toMatchObject({ dives: [{ id: "c" }], start: { from: "site" } });
+    expect(toPlaceOne("z", dives)).toBeUndefined();
   });
 });
 

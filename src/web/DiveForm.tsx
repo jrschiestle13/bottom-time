@@ -11,6 +11,7 @@ import {
   fromDraft,
   NUMBERS,
   type NumberKey,
+  pickSite,
   sameTrip,
   setNumber,
   setText,
@@ -18,7 +19,7 @@ import {
   type TextKey,
   toDraft,
 } from "../core/draft";
-import { knownSites } from "../core/places";
+import { knownSites, type SiteFields } from "../core/places";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
@@ -151,6 +152,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
   const [naming, setNaming] = useState(false);
+  const [picked, setPicked] = useState<SiteFields>();
   const sites = naming ? knownSites(dives, draft.texts.siteName) : [];
   const sitesId = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -290,7 +292,16 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
       </div>
 
       <div className="fields">
-        {text("siteName", "Dive site", { className: "field-wide field-name", grows: true })}
+        {text("siteName", "Dive site", {
+          className: "field-wide field-name",
+          grows: true,
+          onChange: (value) => {
+            // Another name after all, so what came with the one that was picked goes again.
+            const next = picked && pickSite(draft, { siteName: value }, picked, units);
+            setPicked(undefined);
+            change(next ?? setText(draft, "siteName", value), "siteName");
+          },
+        })}
         {sites.length > 0 && (
           <div className="field-wide form-sites">
             <span id={sitesId}>Dived before:</span>
@@ -301,9 +312,13 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
                     type="button"
                     className="button"
                     onClick={() => {
-                      const { siteName = "" } = site;
-                      change(fillIn(setText(draft, "siteName", siteName), site, units), "siteName");
+                      const next = pickSite(draft, site, picked, units);
+                      change(next, "siteName");
+                      setPicked(site);
                       setNaming(false);
+                      // The position is in there.
+                      setOpen(open || usesMore(next));
+                      setFilled(true);
                       form.current?.querySelector("textarea")?.focus();
                     }}
                   >

@@ -1,0 +1,4 @@
+.no-map {
+  padding: var(--space-4) var(--gutter);
+  color: var(--muted);
+}

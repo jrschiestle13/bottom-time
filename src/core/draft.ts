@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { type Dive, type DiveFields, diveFieldsSchema } from "./dive";
+import type { SiteFields } from "./places";
 import { formatNumber, isAmbiguous, type Measure, parseNumber, type UnitSystem } from "./units";
 
 /**
@@ -241,6 +242,33 @@ export function fillIn(draft: Draft, from: DiveFields, units: UnitSystem): Draft
   return {
     numbers: fill(draft.numbers, other.numbers, ({ text }) => text) as Draft["numbers"],
     texts: fill(draft.texts, other.texts, (text) => text) as Draft["texts"],
+  };
+}
+
+/**
+ * Fills in a site that was dived before. Its place and country go together, so they replace what was
+ * there. A position that is already there stays, because a watch may have measured it, unless it came
+ * from the site that was picked before this one.
+ */
+export function pickSite(
+  draft: Draft,
+  site: SiteFields,
+  before: SiteFields | undefined,
+  units: UnitSystem,
+): Draft {
+  const { texts, numbers } = toDraft(site, units);
+  const last = toDraft(before ?? {}, units);
+  const isLeft = (["latitude", "longitude"] as const).every(
+    (key) => draft.numbers[key].text === last.numbers[key].text,
+  );
+  const wasPicked = (["place", "country"] as const).every(
+    (key) => draft.texts[key] === last.texts[key],
+  );
+  const { siteName, place, country } = texts;
+  const { latitude, longitude } = numbers;
+  return {
+    texts: { ...draft.texts, siteName, ...((place || country || wasPicked) && { place, country }) },
+    numbers: { ...draft.numbers, ...(isLeft && { latitude, longitude }) },
   };
 }
 

@@ -1,17 +1,18 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
-import { type Position, toPlace, type Unplaced, unplaced } from "../../core/places";
+import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
 import { NoMap } from "./NoMap";
+import type { Spot } from "./Picker";
 import "./PlacePage.css";
 
 const Picker = lazy(() => import("./Picker"));
 
-/** Gives dives a position by hand, a site at a time. Opened from a dive, only that one. */
+/** Gives dives a position by hand, a site at a time, or only the dive it was opened from. */
 export function PlacePage() {
   const { dives, update } = useLog();
   const [params] = useSearchParams();
@@ -19,30 +20,47 @@ export function PlacePage() {
   const [skipped, setSkipped] = useState<string[]>([]);
   const [status, setStatus] = useState<string>();
   const [failure, setFailure] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const [position, setPosition] = useState<Position>();
-  const heading = useRef<HTMLHeadingElement>(null);
+  // Stays on the page until all of its dives are saved, though each leaves the list as it is.
+  const [saving, setSaving] = useState<Unplaced>();
+  const busy = saving !== undefined;
+  const [spot, setSpot] = useState<Spot>();
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  const title = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
+  const [mapless, setMapless] = useState(false);
 
   const only = params.get("dive");
-  const chosen = dives?.find(({ id }) => id === only);
-  const groups = only
-    ? chosen && dives
-      ? [toPlace(chosen, dives)]
-      : []
-    : unplaced(dives ?? []).filter(({ dives: [dive] }) => !skipped.includes(dive?.id ?? ""));
-  const [group] = groups;
+  const groups = useMemo(
+    () => (only ? [toPlaceOne(only, dives ?? [])] : unplaced(dives ?? [])),
+    [only, dives],
+  );
+  const left = groups.filter((other) => other && !skipped.includes(other.dives[0]?.id ?? ""));
+  const group = saving ?? left[0];
   const first = group?.dives[0];
+
+  // Say what comes next, once it is on the page.
+  const [turns, setTurns] = useState(0);
+  useEffect(() => {
+    if (!turns) return;
+    window.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, [turns]);
 
   const next = (text?: string) => {
     setStatus(text);
     setFailure(undefined);
-    setPosition(undefined);
-    heading.current?.focus();
-    window.scrollTo(0, 0);
+    setSpot(undefined);
+    setTurns(turns + 1);
   };
 
-  const save = async (at: Position, { name, dives }: Unplaced) => {
-    setBusy(true);
+  const save = async (at: Position, group: Unplaced) => {
+    const { name, dives } = group;
+    setSaving(group);
     setFailure(undefined);
     const [longitude, latitude] = at;
     let done = 0;
@@ -51,6 +69,7 @@ export function PlacePage() {
         await update(dive, { ...fieldsOf(dive), latitude, longitude });
         done++;
       }
+      if (!shown.current) return;
       if (only) navigate(`/dives/${only}`, { replace: true });
       else next(`${name ?? "The dive"} is on the map.`);
     } catch (error) {
@@ -58,47 +77,68 @@ export function PlacePage() {
         `${done > 0 ? `Placed ${countDives(done)}, then it stopped. ` : ""}${messageOf(error)}`,
       );
     }
-    setBusy(false);
+    setSaving(undefined);
   };
 
   return (
     <>
       <title>Put on the map · Bottom Time</title>
-      <h1 className="heading" ref={heading} tabIndex={-1}>
-        Put on the map
-      </h1>
+      <h1 className="heading">Put on the map</h1>
       <LoadProblem />
-      <div role="status">{status && <p className="notice">{status}</p>}</div>
       {dives && !group && (
-        <p className="notice">
-          {only
-            ? "That dive isn't in your log."
-            : skipped.length > 0
-              ? "That was the last one."
-              : "Every dive is on the map."}
-          <Link href="/" className="button button-main">
-            Go to the globe
-          </Link>
-        </p>
+        <div className="notice">
+          <p ref={title} tabIndex={-1}>
+            {only
+              ? "That dive isn't in your log."
+              : dives.length === 0
+                ? "There are no dives to put on the map yet."
+                : skipped.length > 0
+                  ? "That was the last one."
+                  : "Every dive is on the map."}
+          </p>
+          {dives.length > 0 ? (
+            <Link href="/" className="button button-main">
+              Go to the globe
+            </Link>
+          ) : (
+            <Link href="/dives/new" className="button button-main">
+              Add a dive
+            </Link>
+          )}
+        </div>
       )}
       {group && first && (
         <>
           <div className="place-now">
             <div>
-              <h2>{group.name ?? "Site not recorded"}</h2>
+              {!only && (
+                <p role="status">
+                  {status} {left.length} to go.
+                </p>
+              )}
+              <h2 ref={title} tabIndex={-1}>
+                {group.name ?? "Site not recorded"}
+              </h2>
               <p>{aboutOf(group)}</p>
+              {!mapless && <p className="place-spot">{spotOf(group, spot)}</p>}
             </div>
             <div className="place-buttons">
-              <button
-                type="button"
-                className="button button-main"
-                aria-disabled={busy || !position}
-                onClick={() => {
-                  if (!busy && position) save(position, group);
-                }}
-              >
-                {group.dives.length > 1 ? `Place ${countDives(group.dives.length)}` : "Place it"}
-              </button>
+              {mapless ? (
+                <Link href={`/dives/${first.id}/edit`} className="button button-main">
+                  Type its position
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-main"
+                  aria-disabled={busy || !spot?.isStill}
+                  onClick={() => {
+                    if (!busy && spot?.isStill) save(spot.position, group);
+                  }}
+                >
+                  {group.dives.length > 1 ? `Place ${countDives(group.dives.length)}` : "Place it"}
+                </button>
+              )}
               {!only && (
                 <button
                   type="button"
@@ -121,30 +161,36 @@ export function PlacePage() {
             </p>
           )}
           <div className="place-map">
-            <NoMap>
+            <NoMap onFail={() => setMapless(true)}>
               <Suspense>
-                <Picker key={first.id} start={group.start} onMove={setPosition} />
+                <Picker key={first.id} start={group.start} onMove={setSpot} />
               </Suspense>
             </NoMap>
           </div>
-          <p className="place-spot">
-            {position
-              ? `${position[1]}, ${position[0]}`
-              : "Zoom in or tap until the pin is where you dived."}
-          </p>
         </>
       )}
     </>
   );
 }
 
-/** What helps to remember where it was, and why the map starts where it does. */
-function aboutOf({ place, dives, start }: Unplaced): string {
-  const [first] = dives;
-  const when =
-    dives.length > 1 ? countDives(dives.length) : first?.date ? formatDate(first.date) : "No date";
-  const where = start?.exact
-    ? "The pin is where it was placed before. Move the map to correct it."
-    : "Move the map until the pin is on the dive site.";
-  return `${[place, when].filter(Boolean).join(", ")}. ${where}`;
+/** What helps to remember where it was. */
+function aboutOf({ place, dives }: Unplaced): string {
+  const dates = dives.flatMap(({ date }) => (date ? formatDate(date) : []));
+  const [newest = "No date"] = dates;
+  const oldest = dates.at(-1);
+  const span = !oldest || oldest === newest ? newest : `${oldest} to ${newest}`;
+  const when = dives.length > 1 ? `${countDives(dives.length)}, ${span}` : span;
+  return `${[place, when].filter(Boolean).join(", ")}.`;
+}
+
+/** What the pin says, or what to do before it says anything. */
+function spotOf({ start }: Unplaced, spot: Spot | undefined): string {
+  if (!spot) return "Zoom in or tap until the pin is where you dived.";
+  const [longitude, latitude] = spot.position;
+  if (start && distanceKm(start.position, spot.position) < 0.002) {
+    return start.from === "dive"
+      ? "The pin is where it was before. Move the map to correct it."
+      : "The pin is where another dive at this site was. Move the map to correct it.";
+  }
+  return `The pin is at ${latitude}, ${longitude}.`;
 }

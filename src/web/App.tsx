@@ -106,7 +106,7 @@ function Header() {
         </Link>
       </nav>
       {/* These have a main button of their own, and there is only ever one. */}
-      {!adding && !editing && !importing && here !== "/dives/compare" && (
+      {!adding && !editing && !importing && !["/dives/compare", "/dives/place"].includes(here) && (
         <Link href="/dives/new" className="button button-main">
           Add dive
         </Link>

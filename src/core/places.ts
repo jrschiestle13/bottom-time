@@ -178,66 +178,84 @@ function sitesOf(dives: Dive[]): Site[] {
 export interface Unplaced {
   name: string | undefined;
   place: string | undefined;
+  /** Newest first. */
   dives: Dive[];
-  /** Where to start looking, and how sure that is: the site itself, or only the area. */
-  start: { position: Position; exact: boolean } | undefined;
+  /** Where to start looking, and whose position that is: the dive's own, its site's or only its area's. */
+  start: { position: Position; from: "dive" | "site" | "area" } | undefined;
 }
 
-const sameSite = (a: Dive, b: Dive) =>
-  a.siteName !== undefined &&
-  b.siteName !== undefined &&
-  plain(a.siteName) === plain(b.siteName) &&
-  placeOf(a) === placeOf(b);
-
-/** One dive with the others at its site that have no position either. */
-export function toPlace(dive: Dive, dives: Dive[]): Unplaced {
-  const others = dives.filter((other) => other.id !== dive.id);
-  const own = positionOf(dive);
-  const known = others.find((other) => sameSite(dive, other) && positionOf(other));
-  const position = own ?? (known && positionOf(known));
-  const place = placeOf(dive);
-  const area =
-    place === undefined
-      ? undefined
-      : middleOf(positionsOf(others.filter((other) => placeOf(other) === place)));
-  const start = position ? { position, exact: true } : area && { position: area, exact: false };
-  return {
-    name: dive.siteName,
-    place,
-    dives: [dive, ...others.filter((other) => sameSite(dive, other) && !positionOf(other))],
-    start,
-  };
+/** The dives at each named site. Without a place, the same name can still be another site. */
+function bySite(dives: Dive[]): Dive[][] {
+  const sites = new Map<string, Dive[][]>();
+  for (const dive of dives) {
+    if (dive.siteName === undefined) continue;
+    const key = `${plain(dive.siteName)}/${plain(placeOf(dive) ?? "")}`;
+    const alike = sites.get(key) ?? [];
+    sites.set(key, alike);
+    const site = alike.find((others) => sameCountry(dive, others));
+    if (site) site.push(dive);
+    else alike.push([dive]);
+  }
+  return [...sites.values()].flat();
 }
+
+/** What can be placed, a site at a time, and where to start looking for each. */
+function toPlace(dives: Dive[], isWanted: (dive: Dive) => boolean): Unplaced[] {
+  const newest = oldestFirst(dives).toReversed();
+  const siteOf = new Map(bySite(newest).flatMap((site) => site.map((dive) => [dive, site])));
+  const areaOf = new Map(
+    groupByPlace(dives).flatMap(({ dives, position }) => dives.map((dive) => [dive, position])),
+  );
+  const done = new Set<Dive>();
+  return newest.filter(isWanted).flatMap((dive) => {
+    if (done.has(dive)) return [];
+    const place = placeOf(dive);
+    const site = (place !== undefined && siteOf.get(dive)) || [dive];
+    const together = site.filter(isWanted);
+    for (const other of together) done.add(other);
+    const own = positionOf(dive);
+    const [known] = positionsOf(site);
+    const area = areaOf.get(dive);
+    const start = own
+      ? { position: own, from: "dive" as const }
+      : known
+        ? { position: known, from: "site" as const }
+        : area && { position: area, from: "area" as const };
+    return { name: dive.siteName, place, dives: together, start };
+  });
+}
+
+/** One dive, whether or not it is on the map. */
+export const toPlaceOne = (id: string, dives: Dive[]): Unplaced | undefined =>
+  toPlace(dives, (dive) => dive.id === id)[0];
 
 /** Everything that isn't on the map yet, a site at a time, the most recently dived first. */
-export function unplaced(dives: Dive[]): Unplaced[] {
-  const groups: Unplaced[] = [];
-  for (const dive of oldestFirst(dives).toReversed()) {
-    if (positionOf(dive) || groups.some((group) => group.dives.includes(dive))) continue;
-    groups.push(toPlace(dive, dives));
-  }
-  return groups;
-}
+export const unplaced = (dives: Dive[]): Unplaced[] => toPlace(dives, (dive) => !positionOf(dive));
 
-type SiteFields = Pick<DiveFields, "siteName" | "place" | "country" | "latitude" | "longitude">;
+/** Where a site is, as far as a dive there says. */
+export type SiteFields = Pick<
+  DiveFields,
+  "siteName" | "place" | "country" | "latitude" | "longitude"
+>;
 
 /** Sites dived before whose name has a word starting with what was typed, the latest first. */
 export function knownSites(dives: Dive[], typed: string): SiteFields[] {
   const query = plain(typed.trim());
   if (query.length < 2) return [];
-  const found: Dive[] = [];
-  for (const dive of oldestFirst(dives).toReversed()) {
-    if (dive.siteName === undefined || !` ${plain(dive.siteName)}`.includes(` ${query}`)) continue;
-    const same = found.findIndex((other) => sameSite(dive, other));
-    const other = found[same];
-    if (!other) found.push(dive);
-    // One that is on the map says more.
-    else if (!positionOf(other) && positionOf(dive)) found[same] = dive;
-  }
-  return found.slice(0, 4).map(({ siteName, place, country, latitude, longitude }) => ({
-    ...(siteName !== undefined && { siteName }),
-    ...(place !== undefined && { place }),
-    ...(country !== undefined && { country }),
-    ...(latitude !== undefined && longitude !== undefined && { latitude, longitude }),
-  }));
+  const found = oldestFirst(dives)
+    .toReversed()
+    .filter(({ siteName }) => siteName && ` ${plain(siteName)}`.includes(` ${query}`));
+  return bySite(found)
+    .slice(0, 4)
+    .map((site) => {
+      // One that is on the map says more.
+      const dive = site.find(positionOf) ?? site[0];
+      const { siteName, place, country, latitude, longitude } = dive ?? {};
+      return {
+        ...(siteName !== undefined && { siteName }),
+        ...(place !== undefined && { place }),
+        ...(country !== undefined && { country }),
+        ...(latitude !== undefined && longitude !== undefined && { latitude, longitude }),
+      };
+    });
 }
