@@ -47,11 +47,13 @@ Forks are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Thanks
 
+- [OpenDiving Commons](https://github.com/opendiving/opendiving-commons), for an open database of dive sites
 - [suunto-to-ssi-qr](https://github.com/shaevitz/suunto-to-ssi-qr), for working out what SSI's app reads
   from a code
 - [divessi-export](https://github.com/gerardpuig/divessi-export), for how to ask SSI for a logbook
 
 ## License
 
-[MIT](LICENSE), for the code. The satellite pictures on the map come from
+[MIT](LICENSE), for the code. The [dive sites](data/dive-sites/README.md) that are suggested are
+© OpenDiving Commons contributors and © OpenStreetMap contributors, under the Open Database License. The satellite pictures on the map come from
 [EOX](https://cloudless.eox.at) and are free for non-commercial use only.
