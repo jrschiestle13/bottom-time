@@ -25,6 +25,9 @@ npm ci
 npm run dev
 ```
 
+Cloudflare's tools, which the app is built with, report usage to Cloudflare under a random id. To stop that, set
+`DO_NOT_TRACK=1`.
+
 `npm run check` runs everything CI does: lint, typecheck, tests and build.
 
 ## Docs

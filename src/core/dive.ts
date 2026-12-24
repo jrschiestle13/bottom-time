@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** Wide enough for hot springs and ice. Catches unconverted kelvin, and Fahrenheit from warm water. */
+const temperature = z.number().min(-5).max(60);
+
 /**
  * What can be recorded about a dive. See docs/data-model.md for the full plan.
  *
@@ -17,8 +20,8 @@ export const diveFieldsSchema = z.strictObject({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
-  /** Offset from UTC at the dive site, when known. */
-  utcOffsetMinutes: z.number().int().optional(),
+  /** Offset from UTC at the dive site, when known. No place has ever been 16 hours away. */
+  utcOffsetMinutes: z.number().int().min(-960).max(960).optional(),
 
   siteName: z.string().optional(),
   latitude: z.number().min(-90).max(90).optional(),
@@ -27,8 +30,8 @@ export const diveFieldsSchema = z.strictObject({
   durationSeconds: z.number().nonnegative().optional(),
   maxDepthMeters: z.number().nonnegative().optional(),
   avgDepthMeters: z.number().nonnegative().optional(),
-  minWaterTempCelsius: z.number().optional(),
-  maxWaterTempCelsius: z.number().optional(),
+  minWaterTempCelsius: temperature.optional(),
+  maxWaterTempCelsius: temperature.optional(),
 
   rating: z.number().int().min(1).max(5).optional(),
   notes: z.string().optional(),
@@ -40,9 +43,4 @@ export type DiveFields = z.infer<typeof diveFieldsSchema>;
 export const versionSchema = z.number().int().positive();
 
 /** A dive as saved. */
-export const diveSchema = diveFieldsSchema.extend({
-  id: z.string().min(1),
-  version: versionSchema,
-});
-
-export type Dive = z.infer<typeof diveSchema>;
+export type Dive = DiveFields & { id: string; version: number };

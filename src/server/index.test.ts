@@ -64,6 +64,13 @@ const call = (method: string, path: string, body?: unknown) =>
 const create = async (fields: unknown) =>
   (await (await call("POST", "/api/dives", fields)).json()) as Dive;
 
+const addSource = (diveId: string, kind: string, externalId: string) =>
+  env.DB.prepare(
+    "INSERT INTO sources (id, dive_id, kind, external_id, data) VALUES (?, ?, ?, ?, '{}')",
+  )
+    .bind(crypto.randomUUID(), diveId, kind, externalId)
+    .run();
+
 describe("dive API", () => {
   it("saves and loads a dive with no details at all", async () => {
     const response = await call("POST", "/api/dives", {});
@@ -110,17 +117,18 @@ describe("dive API", () => {
 
   it("deletes a dive and the sources attached to it, and no others", async () => {
     const [gone, kept] = [await create({}), await create({})];
-    for (const { id } of [gone, kept]) {
-      await env.DB.prepare(
-        "INSERT INTO sources (id, dive_id, kind, external_id, data) VALUES (?1, ?1, 'suunto', ?1, '{}')",
-      )
-        .bind(id)
-        .run();
-    }
+    for (const { id } of [gone, kept]) await addSource(id, "suunto", id);
     expect((await call("DELETE", `/api/dives/${gone.id}`, { version: 1 })).status).toBe(204);
     expect((await call("GET", `/api/dives/${gone.id}`)).status).toBe(404);
     const { results } = await env.DB.prepare("SELECT dive_id FROM sources").all();
     expect(results).toEqual([{ dive_id: kept.id }]);
+  });
+
+  it("can't hold the same import twice", async () => {
+    const [one, two] = [await create({}), await create({})];
+    await addSource(one.id, "suunto", "same");
+    await expect(addSource(two.id, "suunto", "same")).rejects.toThrow("UNIQUE");
+    await addSource(two.id, "ssi", "same");
   });
 
   it("says when there is no such dive", async () => {

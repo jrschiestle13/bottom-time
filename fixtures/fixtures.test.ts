@@ -13,6 +13,8 @@ interface Sample {
   DiveRouteOrigin?: { Latitude: number; Longitude: number };
   DiveRoute?: { X: number; Y: number; Z: number };
   Latitude?: number;
+  Longitude?: number;
+  EHPE?: number;
 }
 
 describe("fixtures", () => {
@@ -38,6 +40,22 @@ describe("fixtures", () => {
       (text) => text.match(/"SerialNumber":"[^"]*"/g) ?? [],
     );
     expect(new Set(serials)).toEqual(new Set(['"SerialNumber":"SYNTHETIC-0001"']));
+  });
+
+  it("refuses to guess a full date for an SSI dive", () => {
+    expect(() => buildFiles([{ dive: { date: "2014" }, ssi: {} }])).toThrow("full date");
+  });
+
+  it("leaves out what SSI wasn't told, instead of writing 0", () => {
+    const { logbook_details } = JSON.parse(files.get("ssi/export.json") ?? "").responses
+      .get_divelog;
+    expect(logbook_details[0]).toMatchObject({
+      odin_user_log_date: "2013-08-17",
+      odin_user_log_entry_time: null,
+      odin_user_log_divetime: null,
+      odin_user_log_depth_m: null,
+      odin_user_log_watertemp_c: null,
+    });
   });
 
   describe("has the traps an importer has to survive", () => {
@@ -75,6 +93,14 @@ describe("fixtures", () => {
       expect(origin(plain)).toMatchObject({ Latitude: 0, Longitude: 0 });
       const fix = full.Samples.find((sample) => sample.Latitude !== undefined);
       expect(((fix?.Latitude ?? 0) * 180) / Math.PI).toBeCloseTo(12.1, 1);
+      expect(((fix?.Longitude ?? 0) * 180) / Math.PI).toBeCloseTo(-68.3, 1);
+    });
+
+    it("a poor first fix, and seconds with fractions", () => {
+      const errors = full.Samples.flatMap((sample) => sample.EHPE ?? []);
+      expect(errors[0]).toBeGreaterThan(20);
+      expect(errors.at(-1)).toBeLessThan(10);
+      expect(Number.isInteger(full.Header.DiveTime)).toBe(false);
     });
 
     it("a route in some files and not in others", () => {
