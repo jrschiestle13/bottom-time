@@ -1,6 +1,7 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { SavedDive } from "../core/backup";
 import type { DiveFields } from "../core/dive";
+import type { Regroup } from "../core/match";
 import {
   type SourceFiles,
   type SourceKind,
@@ -137,6 +138,67 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
   // All or nothing.
   await db.batch(statements);
   return diveRows.map(({ id }) => id);
+}
+
+/**
+ * Puts dives in place of others, moving their imports along, all or nothing. Returns their new version, or
+ * undefined if one of the
+ * old ones is gone or has changed, if a new one would replace another dive, or if an import would be lost
+ * or taken from another dive.
+ */
+export async function regroupDives(
+  db: D1Database,
+  { from, to }: Regroup,
+): Promise<number | undefined> {
+  const old = JSON.stringify(from);
+  const { results } = await db
+    .prepare(
+      "SELECT id FROM sources WHERE dive_id IN (SELECT value ->> 'id' FROM json_each(?)) ORDER BY id",
+    )
+    .bind(old)
+    .all<{ id: string }>();
+  const given = to.flatMap(({ sources }) => sources).sort();
+  if (JSON.stringify(results.map(({ id }) => id)) !== JSON.stringify(given)) return undefined;
+
+  // Higher than any before, so that an old copy of a dive that comes back is still refused.
+  const version = Math.max(...from.map((dive) => dive.version)) + 1;
+  const moves = to.flatMap(({ id, sources }) => sources.map((source) => ({ source, dive: id })));
+  const added = to.map(({ id }) => id).filter((id) => !from.some((dive) => dive.id === id));
+  const gone = from.filter(({ id }) => !to.some((dive) => dive.id === id));
+  try {
+    await db.batch([
+      // A batch has no "if". Text that isn't JSON makes this fail, and the whole batch with it.
+      db
+        .prepare(
+          `SELECT json(CASE WHEN
+             (SELECT count(*) FROM dives JOIN json_each(?1) ON dives.id = value ->> 'id'
+              AND version = value ->> 'version') = ?2
+             AND NOT EXISTS (SELECT 1 FROM dives JOIN json_each(?3) ON dives.id = value)
+           THEN '0' ELSE 'changed' END)`,
+        )
+        .bind(old, from.length, JSON.stringify(added)),
+      db
+        .prepare(
+          `INSERT INTO dives (id, version, data)
+           SELECT value ->> 'id', ?1, value -> 'fields' FROM json_each(?2) WHERE true
+           ON CONFLICT (id) DO UPDATE SET version = excluded.version, data = excluded.data`,
+        )
+        .bind(version, JSON.stringify(to)),
+      db
+        .prepare(
+          `UPDATE sources SET dive_id = value ->> 'dive' FROM json_each(?)
+           WHERE sources.id = value ->> 'source'`,
+        )
+        .bind(JSON.stringify(moves)),
+      db
+        .prepare("DELETE FROM dives WHERE id IN (SELECT value ->> 'id' FROM json_each(?))")
+        .bind(JSON.stringify(gone)),
+    ]);
+    return version;
+  } catch (error) {
+    if (String(error).includes("malformed JSON")) return undefined;
+    throw error;
+  }
 }
 
 /** The larger parts of one import, or nothing if there is no such import. */

@@ -27,9 +27,16 @@ pressure and SSI the size.
 
 ### Matching
 
-An imported dive that overlaps an existing one in time is offered as the same dive, for
-confirmation. Without a time, same date and similar depth and duration is a suggestion only. Nothing
-merges silently.
+Two dives on the same date are offered as one, side by side, when their times overlap, or when what is
+known of depth (within 1.5 m or 10%) and dive time (within 5 minutes or 10%) agrees. If both have times
+that don't overlap, depth and dive time both have to agree, which catches a clock left on home time.
+Times are compared as clocks at the dive site, since SSI has no offset. Two dives from the same kind of
+import are never offered. Nothing merges by itself.
+
+Combining moves the other dive's imports to the first, which keeps its id. What was typed for the first
+wins, and what was typed for the other fills the gaps. The other is kept under `combined`, with what it had
+and which fields it filled, so it can be taken out again; edits made in between stay with the first.
+Pairs that were turned down are kept under `differentFrom`.
 
 ## In the database
 

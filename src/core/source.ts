@@ -9,7 +9,7 @@ export type SourceKind = z.infer<typeof sourceKindSchema>;
  * Ids are made by whoever adds something, so that adding it again after a lost answer is safe. The
  * words refused are addresses of their own: a dive with one of them for an id couldn't be reached.
  */
-export const idSchema = z.string().regex(/^(?!(new|add)$)[\w-]{1,64}$/);
+export const idSchema = z.string().regex(/^(?!(new|add|compare|regroup)$)[\w-]{1,64}$/);
 
 /**
  * Limits what the fields take as text. A dive and its imports leave the database as one text, which D1
@@ -128,10 +128,28 @@ export function importedFields(sources: Source[]): DiveFields {
 
 const rank = ({ kind }: Source) => sourceKindSchema.options.indexOf(kind);
 
-/** What was typed in Bottom Time, which is all that an edit ever changes. */
-export const typedSchema = diveFieldsSchema.extend({
+const editedSchema = diveFieldsSchema.extend({
   /** Fields emptied on purpose, so that an import's value doesn't come back. */
   cleared: z.array(z.enum(FIELD_KEYS)).optional(),
+  /** Dives that look like this one, but were said not to be. */
+  differentFrom: z.array(idSchema).optional(),
+});
+
+/** A dive that turned out to be the same as another, kept so that this can be undone. */
+const combinedSchema = z.strictObject({
+  id: idSchema,
+  /** What had been typed for it. */
+  fields: editedSchema,
+  /** The imports it brought. */
+  sources: z.array(idSchema),
+  /** Which of its fields the other dive took over. */
+  filled: z.array(z.enum(FIELD_KEYS)),
+});
+export type Combined = z.infer<typeof combinedSchema>;
+
+/** What was typed in Bottom Time, which is all that an edit ever changes. */
+export const typedSchema = editedSchema.extend({
+  combined: z.array(combinedSchema).optional(),
 });
 export type Typed = z.infer<typeof typedSchema>;
 
@@ -143,22 +161,25 @@ export interface StoredDive {
   sources: Source[];
 }
 
-export const toDive = ({ id, version, fields, sources }: StoredDive): Dive => ({
-  ...shownFields(fields, sources),
-  id,
-  version,
-  sources,
+export const toDive = (stored: StoredDive): Dive => ({
+  ...shownFields(stored.fields, stored.sources),
+  id: stored.id,
+  version: stored.version,
+  stored,
 });
 
 /** The dive as it is shown: what was typed, then what the imports say. */
-export function shownFields({ cleared = [], ...typed }: Typed, sources: Source[]): DiveFields {
+export function shownFields(
+  { cleared = [], differentFrom: _, combined: __, ...typed }: Typed,
+  sources: Source[],
+): DiveFields {
   const imported = importedFields(sources);
   for (const key of cleared) delete imported[key];
   return { ...imported, ...typed };
 }
 
 /** The other way round: what has to be kept as typed for the dive to be shown like this. */
-export function typedFrom(fields: DiveFields, sources: Source[]): Typed {
+export function typedFrom(fields: DiveFields, { sources, fields: before }: StoredDive): Typed {
   const imported = importedFields(sources);
   const typed = Object.fromEntries(
     Object.entries(fields).filter(
@@ -168,7 +189,13 @@ export function typedFrom(fields: DiveFields, sources: Source[]): Typed {
   const cleared = FIELD_KEYS.filter(
     (key) => imported[key] !== undefined && fields[key] === undefined,
   );
-  return { ...typed, ...(cleared.length > 0 && { cleared }) };
+  const { differentFrom, combined } = before;
+  return {
+    ...typed,
+    ...(cleared.length > 0 && { cleared }),
+    ...(differentFrom && { differentFrom }),
+    ...(combined && { combined }),
+  };
 }
 
 /** Whether two values are equal, whatever order their keys are in. */

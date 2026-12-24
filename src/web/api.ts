@@ -1,5 +1,6 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
+import type { Regroup } from "../core/match";
 import { type SourceFiles, type StoredDive, typedFrom } from "../core/source";
 
 /** A problem with a message meant for the person using the app. */
@@ -38,14 +39,23 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
 export const listDives = () => send<StoredDive[]>("GET", "/dives");
 export const createDive = (fields: DiveFields) => send<StoredDive>("POST", "/dives", fields);
 /** Sends only what differs from the dive's imports, which an edit never changes. */
-export async function updateDive(
-  { id, version, sources }: Dive,
-  fields: DiveFields,
-): Promise<StoredDive> {
-  const typed = typedFrom(fields, sources);
+export async function updateDive({ stored }: Dive, fields: DiveFields): Promise<StoredDive> {
+  const { id, version } = stored;
+  const typed = typedFrom(fields, stored);
   const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
-  return { id, version: saved.version, fields: typed, sources };
+  return { ...stored, version: saved.version, fields: typed };
 }
+
+/** Remembers that two dives that look alike are not the same. */
+export async function markDifferent(dive: StoredDive, other: StoredDive): Promise<StoredDive> {
+  const { id, version, fields } = dive;
+  const typed = { ...fields, differentFrom: [...(fields.differentFrom ?? []), other.id] };
+  const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
+  return { ...dive, version: saved.version, fields: typed };
+}
+
+export const regroupDives = (change: Regroup) =>
+  send<{ version: number }>("POST", "/dives/regroup", change);
 export const deleteDive = ({ id, version }: Dive) =>
   send<void>("DELETE", `/dives/${id}`, { version });
 

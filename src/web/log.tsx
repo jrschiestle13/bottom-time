@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { Dive, DiveFields } from "../core/dive";
+import { type Regroup, regroup } from "../core/match";
 import { toDive } from "../core/source";
 import * as api from "./api";
 
@@ -20,6 +21,10 @@ interface Log {
   add: (fields: DiveFields) => Promise<Dive>;
   update: (dive: Dive, fields: DiveFields) => Promise<Dive>;
   remove: (dive: Dive) => Promise<void>;
+  /** Makes one dive of two, or two of one. */
+  regroup: (change: Regroup) => Promise<void>;
+  /** Remembers that two dives that look alike are not the same. */
+  markDifferent: (dive: Dive, other: Dive) => Promise<void>;
 }
 
 const LogContext = createContext<Log | undefined>(undefined);
@@ -75,6 +80,27 @@ export function LogProvider({ children }: { children: ReactNode }) {
       remove: async (dive) => {
         await change(() => api.deleteDive(dive));
         setDives((all) => all?.filter((other) => other.id !== dive.id));
+      },
+      regroup: async (plan) => {
+        const { version } = await change(() => api.regroupDives(plan));
+        setDives((all) => {
+          if (!all) return all;
+          const now = regroup(
+            all.map(({ stored }) => stored),
+            plan,
+            version,
+          ).map(toDive);
+          const gone = plan.from.filter(({ id }) => !now.some((dive) => dive.id === id));
+          const kept = all.filter(({ id }) => !gone.some((dive) => dive.id === id));
+          return [
+            ...kept.map((dive) => now.find(({ id }) => id === dive.id) ?? dive),
+            ...now.filter(({ id }) => !all.some((dive) => dive.id === id)),
+          ];
+        });
+      },
+      markDifferent: async (one, two) => {
+        const dive = toDive(await change(() => api.markDifferent(one.stored, two.stored)));
+        setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
       },
     }),
     [dives, problem, reload, change],

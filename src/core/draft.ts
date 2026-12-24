@@ -248,7 +248,7 @@ export function fillIn(draft: Draft, from: DiveFields, units: UnitSystem): Draft
 export function fieldsOf({
   id: _id,
   version: _version,
-  sources: _sources,
+  stored: _stored,
   ...fields
 }: Dive): DiveFields {
   return fields;
