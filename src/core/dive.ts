@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Source } from "./source";
+import type { StoredDive } from "./source";
 
 /** Wide enough for hot springs and ice. Catches unconverted kelvin, and Fahrenheit from warm water. */
 const temperature = z.number().min(-5).max(60);
@@ -74,13 +74,14 @@ export const diveFieldsSchema = z.strictObject({
 
 export type DiveFields = z.infer<typeof diveFieldsSchema>;
 
-export const FIELD_KEYS = Object.keys(diveFieldsSchema.shape) as (keyof DiveFields)[];
+export type DiveKey = keyof DiveFields;
+export const FIELD_KEYS = Object.keys(diveFieldsSchema.shape) as DiveKey[];
 
 /** Goes up by one each time a dive is saved, so that an edit made from an old copy is noticed. */
 export const versionSchema = z.number().int().positive().max(1_000_000_000);
 
 /** A dive as it is shown, with what its imports say filled in. */
-export type Dive = DiveFields & { id: string; version: number; sources: Source[] };
+export type Dive = DiveFields & { id: string; version: number; stored: StoredDive };
 
 /** "1 dive", "2 dives". */
 export const countDives = (dives: number) => `${dives} ${dives === 1 ? "dive" : "dives"}`;

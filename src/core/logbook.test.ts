@@ -6,7 +6,7 @@ import { oldestFirst, placesOf, search, totalsOf } from "./logbook";
 const dive = (id: string, fields: DiveFields = {}): Dive => ({
   id,
   version: 1,
-  sources: [],
+  stored: { id, version: 1, fields, sources: [] },
   ...fields,
 });
 const ids = (dives: Dive[]) => dives.map(({ id }) => id).join(" ");

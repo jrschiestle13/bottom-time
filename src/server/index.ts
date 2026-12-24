@@ -2,6 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { diveFieldsSchema, versionSchema } from "../core/dive";
+import { regroupSchema } from "../core/match";
 import { typedSchema } from "../core/source";
 import {
   addDives,
@@ -10,6 +11,7 @@ import {
   getSourceFiles,
   hasDive,
   listDives,
+  regroupDives,
   updateDive,
 } from "./dives";
 
@@ -96,6 +98,18 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method !== "POST") throw new HttpError(405, "That can't be done here.");
     const { dives } = await readBody(request, addSchema, MAX_ADD_BYTES);
     return json({ added: await addDives(env.DB, dives) });
+  }
+
+  if (pathname === "/api/dives/regroup") {
+    if (request.method !== "POST") throw new HttpError(405, "That can't be done here.");
+    const version = await regroupDives(env.DB, await readBody(request, regroupSchema));
+    if (version === undefined) {
+      throw new HttpError(
+        409,
+        "One of these dives was changed somewhere else, so nothing was done.",
+      );
+    }
+    return json({ version });
   }
 
   const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];

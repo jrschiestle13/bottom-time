@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importedFields, type Source, shownFields, typedFrom } from "./source";
+import { importedFields, type Source, type StoredDive, shownFields, typedFrom } from "./source";
 
 const watch: Source = {
   id: "1",
@@ -29,6 +29,8 @@ const ssi: Source = {
     notes: "from SSI",
   },
 };
+
+const bare: StoredDive = { id: "d", version: 1, fields: {}, sources: [] };
 
 describe("a dive and its imports", () => {
   it.each([[[watch, ssi]], [[ssi, watch]]])(
@@ -63,18 +65,19 @@ describe("a dive and its imports", () => {
 
   it("keeps only what an edit changed", () => {
     const sources = [watch, ssi];
+    const stored = { ...bare, sources };
     const shown = importedFields(sources);
-    expect(typedFrom(shown, sources)).toEqual({});
+    expect(typedFrom(shown, stored)).toEqual({});
 
     const { notes: _, ...rest } = shown;
     const edited = { ...rest, maxDepthMeters: 0, rating: 5 };
-    const typed = typedFrom(edited, sources);
+    const typed = typedFrom(edited, stored);
     expect(typed).toEqual({ maxDepthMeters: 0, rating: 5, cleared: ["notes"] });
     expect(shownFields(typed, sources)).toEqual(edited);
   });
 
   it("keeps everything typed when there are no imports", () => {
-    expect(typedFrom(ssi.fields, [])).toEqual(ssi.fields);
-    expect(typedFrom({}, [])).toEqual({});
+    expect(typedFrom(ssi.fields, bare)).toEqual(ssi.fields);
+    expect(typedFrom({}, bare)).toEqual({});
   });
 });

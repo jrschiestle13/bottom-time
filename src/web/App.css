@@ -38,6 +38,11 @@
   font-size: var(--text-heading);
 }
 
+/* It is as wide as the page, so a ring around it would run off the sides. */
+.heading:focus-visible {
+  outline-offset: calc(-1 * var(--space-1));
+}
+
 .notice {
   display: flex;
   flex-wrap: wrap;
