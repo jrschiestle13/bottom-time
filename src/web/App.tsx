@@ -95,7 +95,8 @@ function Header() {
   return (
     <header className="header">
       <Link href="/" className="header-name">
-        Bottom Time
+        <img src="/logo-small.svg" alt="" width="36" height="36" />
+        <span>Bottom Time</span>
       </Link>
       <nav>
         <Link href="/" className="header-link" aria-current={here === "/" && "page"}>
