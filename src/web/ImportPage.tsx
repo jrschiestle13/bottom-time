@@ -95,6 +95,7 @@ export function ImportPage() {
 
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
+    setFailure(undefined);
     // Chosen by hand, as the message asks.
     if (files.some(({ path }) => !path)) setWasTooMuch(false);
     const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
@@ -204,6 +205,7 @@ export function ImportPage() {
   const added = shown.filter(({ state }) => state === "added").length;
   const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
+  const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   let summary = "Nothing to add.";
   if (busy) summary = "Working…";
   else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
@@ -276,12 +278,12 @@ export function ImportPage() {
             <p role="status">{summary}</p>
             <UnitsSwitch />
           </div>
-          {failure && waiting.length > 0 && (!problem || isLoggedOut) && (
+          {isFailing && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
             </p>
           )}
-          {lost && !failure && (
+          {lost && !isFailing && (
             <p role="alert" className="import-line">
               The files also hold details that belong to no dive. Those were too large to keep. The
               app doesn't show such details anywhere yet.

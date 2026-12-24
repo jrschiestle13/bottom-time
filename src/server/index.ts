@@ -1,12 +1,11 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
-import { diveFieldsSchema, versionSchema } from "../core/dive";
+import { versionSchema } from "../core/dive";
 import { regroupSchema } from "../core/match";
 import { typedSchema } from "../core/source";
 import {
   addDives,
-  createDive,
   deleteDive,
   getSourceFiles,
   hasDive,
@@ -88,11 +87,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/dives") {
-    if (request.method === "GET") return jsonText(await listDives(env.DB));
-    if (request.method === "POST") {
-      return json(await createDive(env.DB, await readBody(request, diveFieldsSchema)), 201);
-    }
-    throw new HttpError(405, "That can't be done here.");
+    if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
+    return jsonText(await listDives(env.DB));
   }
 
   if (pathname === "/api/dives/add") {

@@ -116,8 +116,7 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | Request | Does |
 | --- | --- |
 | `GET /api/dives` | Every dive: what was typed, and what each of its imports says |
-| `POST /api/dives` | Saves a new dive from its fields. `{}` is a valid dive |
-| `POST /api/dives/add` | Adds whole dives with their imports and files, from a file or a backup. Skips what is already here |
+| `POST /api/dives/add` | Adds whole dives with their imports and files, from the form, a file or a backup. Skips what is already here, so that it can be sent again after a lost answer |
 | `POST /api/dives/regroup` | Makes one dive of two, or two of one, moving their imports along. Body: `{ from, to }` |
 | `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
 | `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
