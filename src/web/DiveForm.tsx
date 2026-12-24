@@ -9,6 +9,7 @@ import {
   fieldsOf,
   fillIn,
   fromDraft,
+  keepsPosition,
   NUMBERS,
   type NumberKey,
   type Pick,
@@ -21,8 +22,7 @@ import {
   toDraft,
   undoPick,
 } from "../core/draft";
-import { knownSites, type SiteFields } from "../core/places";
-import { importedFields } from "../core/source";
+import { knownSites, labelOf } from "../core/places";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
@@ -320,7 +320,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
                     className="button"
                     onClick={() => {
                       const before = picked ? undoPick(draft, picked) : draft;
-                      const next = pickSite(before, site, units, hasOwnPosition(before, dive));
+                      const next = pickSite(before, site, units, keepsPosition(before, site, dive));
                       change(next, "siteName");
                       setPicked({ before, after: next });
                       setNaming(false);
@@ -445,24 +445,6 @@ const CAN_BE_NEGATIVE: NumberKey[] = [
 ];
 
 /** Whether anything under "More details" is filled in. */
-/** With the country only where two would read the same. */
-function labelOf({ siteName, place, country }: SiteFields, sites: SiteFields[]): string {
-  const isTwin =
-    sites.filter((other) => other.siteName === siteName && other.place === place).length > 1;
-  return [siteName, place, (isTwin || !place) && country].filter(Boolean).join(", ");
-}
-
-/** Measured by a watch or typed just now, not left from the site the dive was at before. */
-function hasOwnPosition({ numbers }: Draft, dive: Dive | undefined): boolean {
-  const keys = ["latitude", "longitude"] as const;
-  if (keys.every((key) => numbers[key].text === "")) return false;
-  const imported = importedFields(dive?.stored.sources ?? []);
-  return keys.some(
-    (key) =>
-      dive?.[key] === undefined || dive[key] === imported[key] || numbers[key].value !== dive[key],
-  );
-}
-
 const usesMore = ({ texts, numbers }: Draft) =>
   [...Object.entries(texts), ...Object.entries(numbers).map(([key, { text }]) => [key, text])].some(
     ([key, text]) => text && !COMMON.includes(key as FieldKey),

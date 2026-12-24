@@ -35,7 +35,8 @@
 
 .heading {
   padding: var(--space-3) var(--gutter) var(--space-4);
-  font-size: var(--text-heading);
+  /* A little smaller on the narrowest phones, where "Where?" would otherwise break. */
+  font-size: min(var(--text-heading), 27vw);
 }
 
 /* It is as wide as the page, so a ring around it would run off the sides. */

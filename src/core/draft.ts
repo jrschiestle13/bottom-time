@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import { type Dive, type DiveFields, diveFieldsSchema } from "./dive";
+import { plain } from "./logbook";
 import type { SiteFields } from "./places";
+import { importedFields } from "./source";
 import { formatNumber, isAmbiguous, type Measure, parseNumber, type UnitSystem } from "./units";
 
 /**
@@ -246,21 +248,37 @@ export function fillIn(draft: Draft, from: DiveFields, units: UnitSystem): Draft
 }
 
 /**
+ * Whether the position in the form stays when `site` is picked for a saved dive: it was measured or typed
+ * just now, or the dive doesn't move to another site. Only the position of the site it leaves goes.
+ */
+export function keepsPosition({ numbers }: Draft, site: SiteFields, dive?: Dive): boolean {
+  const keys = ["latitude", "longitude"] as const;
+  if (keys.every((key) => numbers[key].text === "")) return false;
+  if (!dive || keys.some((key) => numbers[key].value !== dive[key])) return true;
+  // Also if it was corrected by hand: that was about this dive, not about its site.
+  if (importedFields(dive.stored.sources).latitude !== undefined) return true;
+  // A name or place that was left out says nothing against it.
+  const agrees = (key: "siteName" | "place" | "country") =>
+    !dive[key] || !site[key] || plain(dive[key]) === plain(site[key]);
+  return agrees("siteName") && agrees("place") && agrees("country");
+}
+
+/**
  * Fills in a site that was dived before. Its place and country go together, so they replace what was
- * there, and so does its position, unless the one that is there belongs to the dive itself.
+ * there, and so does its position, unless `keepsPosition` says so.
  */
 export function pickSite(
   draft: Draft,
   site: SiteFields,
   units: UnitSystem,
-  hasOwnPosition: boolean,
+  keepsPosition: boolean,
 ): Draft {
   const { texts, numbers } = toDraft(site, units);
   const { siteName, place, country } = texts;
   const { latitude, longitude } = numbers;
   return {
     texts: { ...draft.texts, siteName, ...((place || country) && { place, country }) },
-    numbers: { ...draft.numbers, ...(!hasOwnPosition && { latitude, longitude }) },
+    numbers: { ...draft.numbers, ...(!keepsPosition && { latitude, longitude }) },
   };
 }
 

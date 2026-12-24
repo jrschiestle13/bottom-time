@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
-import type { DiveFields } from "./dive";
+import type { Dive, DiveFields } from "./dive";
 import {
   type Draft,
   fillIn,
   fromDraft,
+  keepsPosition,
   pickSite,
   sameTrip,
   setNumber,
@@ -13,6 +14,7 @@ import {
   toDraft,
   undoPick,
 } from "./draft";
+import type { SiteFields } from "./places";
 
 const empty = () => toDraft({}, "metric");
 const fieldsOf = (result: ReturnType<typeof fromDraft>) => {
@@ -189,6 +191,35 @@ describe("the dive form", () => {
       siteName: "Pier",
       country: "Belize",
     });
+  });
+
+  it("only gives up a position that belongs to the site the dive leaves", () => {
+    const saved = (fields: DiveFields, imported?: DiveFields): Dive => {
+      const sources = imported
+        ? [{ id: "s", key: "s", kind: "suunto" as const, fields: imported }]
+        : [];
+      return { ...fields, id: "a", version: 1, stored: { id: "a", version: 1, fields, sources } };
+    };
+    const keeps = (
+      dive: Dive | undefined,
+      site: SiteFields,
+      draft = toDraft(dive ?? {}, "metric"),
+    ) => keepsPosition(draft, site, dive);
+    const { latitude, longitude } = belize;
+    const spot = { latitude, longitude };
+    expect(keeps(saved(belize), palau)).toBe(false);
+    expect(keeps(saved({ siteName: "Blue Hole" }), belize)).toBe(false);
+    // The same site, or none before.
+    expect(keeps(saved(belize), { siteName: "blue hole", place: "Lighthouse Reef" })).toBe(true);
+    expect(keeps(saved({ date: "2022", ...spot }), palau)).toBe(true);
+    expect(keeps(saved({ ...belize, country: "Malta" }), belize)).toBe(false);
+    // Measured, also if it was corrected since.
+    expect(keeps(saved(belize, spot), palau)).toBe(true);
+    expect(keeps(saved(belize, { latitude: 17, longitude: -87 }), palau)).toBe(true);
+    // Typed just now.
+    const typed = setNumber(toDraft(belize, "metric"), "latitude", "17.4", "metric");
+    expect(keeps(saved(belize), palau, typed)).toBe(true);
+    expect(keeps(undefined, palau, typed)).toBe(true);
   });
 
   it("puts back what was there before a site was picked", () => {

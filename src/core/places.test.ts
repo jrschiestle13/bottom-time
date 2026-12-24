@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Dive, DiveFields } from "./dive";
-import { distanceKm, groupByPlace, knownSites, middleOf, toPlaceOne, unplaced } from "./places";
+import {
+  distanceKm,
+  groupByPlace,
+  knownSites,
+  labelOf,
+  middleOf,
+  toPlaceOne,
+  unplaced,
+} from "./places";
 
 const dive = (id: string, fields: DiveFields = {}) => ({ id, version: 1, ...fields }) as Dive;
 const at = (longitude: number, latitude: number) => ({ longitude, latitude });
@@ -219,6 +227,27 @@ describe("known sites", () => {
     ];
     expect(knownSites(reefs, "house")).toEqual([{ siteName: "House Reef", country: "Egypt" }]);
     expect(knownSites(reefs.slice(0, 1), "house")[0]).toMatchObject({ latitude: 27 });
+  });
+
+  it("names each site once, and tells two of the same name apart", () => {
+    const maria = { siteName: "House reef", place: "Santa Maria" };
+    const found = knownSites(
+      [
+        dive("a", { ...maria, date: "2024" }),
+        dive("b", { ...maria, date: "2023", ...at(-25, 37) }),
+        dive("c", { ...maria, date: "2022", country: "Portugal" }),
+        dive("d", { ...maria, siteName: "House Reef", date: "2021", country: "Cape Verde" }),
+      ],
+      "house",
+    );
+    expect(found.map((site) => labelOf(site, found))).toEqual([
+      "House reef, Santa Maria",
+      "House reef, Santa Maria, Portugal",
+      "House Reef, Santa Maria, Cape Verde",
+    ]);
+    // It could be in either country.
+    expect(found[0]).toEqual(maria);
+    expect(labelOf(found[1] ?? {}, [])).toBe("House reef, Santa Maria");
   });
 
   it("stays quiet until there is enough to go on", () => {

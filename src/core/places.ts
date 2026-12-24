@@ -257,20 +257,28 @@ export function knownSites(dives: Dive[], typed: string): SiteFields[] {
   const found = oldestFirst(dives)
     .toReversed()
     .filter(({ siteName }) => siteName && ` ${plain(siteName)}`.includes(` ${query}`));
-  return bySite(found)
-    .slice(0, 4)
-    .map((site) => {
-      // One that is on the map says more.
-      const dive = site.find(positionOf) ?? site[0];
-      const { siteName, place, country, latitude, longitude } = dive ?? {};
-      return {
-        ...(siteName !== undefined && { siteName }),
-        ...(place !== undefined && { place }),
-        ...(country !== undefined && { country }),
-        // Without a place, dives with one name can still be at different sites.
-        ...((place !== undefined || site.length === 1) &&
-          latitude !== undefined &&
-          longitude !== undefined && { latitude, longitude }),
-      };
-    });
+  const sites = new Map<string, SiteFields>();
+  for (const site of bySite(found)) {
+    // One that is on the map says more.
+    const dive = site.find(positionOf) ?? site[0];
+    const { siteName, place, country, latitude, longitude } = dive ?? {};
+    const names = {
+      ...(siteName !== undefined && { siteName }),
+      ...(place !== undefined && { place }),
+      ...(country !== undefined && { country }),
+    };
+    const key = [siteName, place, country].map((name) => plain(name ?? "")).join("/");
+    // Without a place, or if they may be in two countries, dives with one name can be at different sites.
+    const isOne = !sites.has(key) && (place !== undefined || site.length === 1);
+    const position = isOne && latitude !== undefined && longitude !== undefined;
+    sites.set(key, { ...names, ...(position && { latitude, longitude }) });
+  }
+  return [...sites.values()].slice(0, 4);
+}
+
+/** With the country only where two would read the same. */
+export function labelOf({ siteName, place, country }: SiteFields, sites: SiteFields[]): string {
+  const read = (site: SiteFields) => plain(`${site.siteName}/${site.place}`);
+  const isTwin = sites.filter((other) => read(other) === read({ siteName, place })).length > 1;
+  return [siteName, place, (isTwin || !place) && country].filter(Boolean).join(", ");
 }
