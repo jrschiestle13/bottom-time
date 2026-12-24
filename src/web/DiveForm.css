@@ -149,8 +149,44 @@
 }
 
 .form-problem {
+  /* Clear of the bar at the foot of the screen when it scrolls into view. */
+  scroll-margin-block: calc(2 * var(--touch));
   margin-top: var(--space-4);
   font-weight: 600;
+}
+
+.form-top:has(+ .form-save) {
+  margin-bottom: 0;
+}
+
+.form-save {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--gutter)) var(--space-3);
+  padding: var(--space-1) var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.form-save > .button {
+  flex: none;
+  scroll-margin-block: calc(-3 * var(--touch)) 0;
+}
+
+.form-save > .form-problem {
+  margin: 0;
+  scroll-margin-block: calc(-3 * var(--touch)) 0;
+}
+
+/* What is scrolled to stops below the bar, and what is in the bar needs no scrolling. */
+:root:has(.form-save) {
+  scroll-padding-top: calc(3 * var(--touch));
 }
 
 .form-actions {
