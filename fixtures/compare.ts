@@ -5,7 +5,7 @@
 // Says where the two differ in shape, and looks for anything copied from a real file. Names fields, and prints no
 // values. What it can't find is in the README.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 
 /** How many changes in a row are the same only if one was copied from the other. */
 const RUN = 8;
@@ -53,19 +53,26 @@ function look(value: unknown, path: string, latest: Map<string, Step[]>, found: 
     return;
   }
   if (value && typeof value === "object") {
-    const keys = Object.keys(value);
-    found.shapes.add(`${path || "."} {${keys.toSorted().join(", ")}}`);
+    // Some objects have an id, a year or a month for a key.
+    const keys = Object.keys(value).map((key) => (/^\d+$/.test(key) ? "#" : key));
+    found.shapes.add(`${path || "."} {${[...new Set(keys)].toSorted().join(", ")}}`);
     const numberAt = (name: RegExp) =>
       Number(Object.entries(value).find(([key]) => name.test(key))?.[1]);
     const latitude = numberAt(/lat(itude)?$/i);
     const longitude = numberAt(/(lon|lng|long|longitude)$/i);
     if (latitude || longitude) found.positions.push({ path, latitude, longitude });
-    for (const [key, entry] of Object.entries(value)) look(entry, `${path}.${key}`, latest, found);
+    for (const [key, entry] of Object.entries(value)) {
+      look(entry, `${path}.${/^\d+$/.test(key) ? "#" : key}`, latest, found);
+    }
     return;
   }
   found.shapes.add(`${path}: ${value === null ? "null" : typeof value}`);
   if (typeof value === "string" && value.trim()) found.texts.set(value.trim(), path);
   if (typeof value !== "number") return;
+  // Of a dive, a site or a person. The lists of words and animals are the same for everyone.
+  if (/id$|phone/i.test(path) && !path.includes("wildlife") && value >= 1000) {
+    found.copies.set(`id ${value}`, path);
+  }
   // The route has thousands of 32-bit numbers. They look long, but a few are the same by chance.
   const isShort = Math.fround(value) === value;
   if (!isShort && String(Math.abs(value)).replace(/\D|0+$/g, "").length >= 8) {
@@ -136,16 +143,28 @@ list(
 );
 
 // Everything in the repository, since a real value could also be in the source of these files or in the docs.
-const everywhere = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"])
+const everywhere = execFileSync("git", [
+  "ls-files",
+  "-z",
+  "--cached",
+  "--others",
+  "--exclude-standard",
+])
   .toString()
-  .split("\n")
-  .filter((name) => existsSync(name))
+  .split("\0")
+  // Another repository in here is listed as a folder.
+  .filter((name) => statSync(name, { throwIfNoEntry: false })?.isFile())
+  // The public list of dive sites has most of the names there are.
+  .filter((name) => !name.startsWith("data/dive-sites/"))
   .map((name) => ({ name, content: readFileSync(name, "utf8") }));
 /** Texts with a number in them, such as a serial number. Of a time only the day, since every second is in there. */
 const telling = new Map(
   [...real.texts]
-    .filter(([text]) => text.length >= 5 && /\d/.test(text))
-    .map(([text, path]) => [/^\d{4}-\d\d-\d\d(?=T)/.exec(text)?.[0] ?? text, path]),
+    // A time of day or a row of two-digit codes is the same by chance, 0000-00-00 is no date, and the words for the
+    // animals are SSI's own.
+    .filter(([text]) => text.length >= 5 && /\d/.test(text) && !/^\d\d([:,]\d\d)+$/.test(text))
+    .filter(([text, path]) => !text.startsWith("0000") && !/wildlife|^\.exportedAt/.test(path))
+    .map(([text, path]) => [/^\d{4}-\d\d-\d\d(?=[T ])/.exec(text)?.[0] ?? text, path]),
 );
 const leaks = [
   ...[...real.copies].flatMap(([copy, path]) => (madeUp.copies.has(copy) ? path : [])),

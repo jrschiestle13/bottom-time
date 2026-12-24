@@ -35,6 +35,8 @@ describe("reading an SSI export", () => {
       expect(fields.diveCenter).toBe(ssi?.center);
       expect(fields.wildlife?.length).toBe(ssi?.animals?.length);
       expect(fields.notes).toBe(dive?.notes);
+      expect(fields.waterType).toBe(dive?.waterType ?? "salt");
+      expect(fields.buddies).toEqual(dive?.buddies && ["Made-up Buddy"]);
       expect(fields.tanks?.[0]?.oxygenPercent).toBe(ssi?.gas?.oxygenPercent);
       if (!ssi?.minutesLate) {
         expect([fields.date, fields.entryTime]).toEqual([dive?.date, dive?.entryTime]);
@@ -59,27 +61,34 @@ describe("reading an SSI export", () => {
       weight_kg: 5,
       var_tanktype_id: 20,
       tank_vol_l: 12,
-      ean: true,
+      ean: 1,
       ean_percent: 32,
       pressure_start_bar: 205,
       pressure_end_bar: 60,
       divecenter_confirmed_name: "Made Up Divers",
       comment: "Trucks and boots",
+      rating: 4,
       animal_ids: [9103],
     };
     expect(changed(all)?.source).toEqual({
       kind: "ssi",
-      key: "2016-09-18 08:45",
+      key: "9100002",
       fields: {
         diveNumber: 7,
         date: "2016-09-18",
         entryTime: "08:45",
         siteName: "SS Thistlegorm",
+        place: "Red Sea",
+        country: "Egypt",
+        latitude: expect.closeTo(27.8, 0),
+        longitude: expect.closeTo(33.9, 0),
         durationSeconds: 2640,
         maxDepthMeters: 29.6,
         avgDepthMeters: 15.2,
         minWaterTempCelsius: 26,
         maxWaterTempCelsius: 27,
+        waterType: "salt",
+        purpose: "fun",
         weightKilograms: 5,
         tanks: [
           {
@@ -92,6 +101,7 @@ describe("reading an SSI export", () => {
         ],
         diveCenter: "Made Up Divers",
         notes: "Trucks and boots",
+        rating: 4,
         wildlife: [{ name: expect.stringMatching(/^[A-Z]/) }],
       },
     });
@@ -294,7 +304,10 @@ describe("reading an SSI export", () => {
         comment: "  ",
         animal_ids: null,
         dive_sites_id: 0,
-        ean: true,
+        var_divetype_id: 0,
+        var_watertype_id: 0,
+        rating: 0,
+        ean: 1,
         ean_percent: 0,
       })?.source ?? {};
     expect(fields).toEqual({ diveNumber: 2 });
@@ -326,8 +339,15 @@ describe("reading an SSI export", () => {
       return JSON.parse(found[0]?.others ?? "null");
     };
 
-    it("is nothing in an export of the usual form", () => {
-      expect(others(() => {})).toBeNull();
+    /** Only what SSI adds up itself, and the groups that it sorts the animals into. */
+    const usual = others(() => {});
+
+    it("includes no dives, sites, buddies or animals", () => {
+      expect(usual).toMatchObject({ get_divelog: { logbook_stats: { info: "Made up." } } });
+      for (const list of ["logbook_details", "logbook_sites", "logbook_buddies"]) {
+        expect(usual.get_divelog).not.toHaveProperty(list);
+      }
+      expect(Object.keys(usual.get_wildlife_vars.wildlife)).toEqual(["group"]);
     });
 
     it("includes other lists, answers and entries", () => {
@@ -338,9 +358,10 @@ describe("reading an SSI export", () => {
         responses.get_wildlife_vars.wildlife.plant = [{ id: 5 }];
         responses.get_gear = { id: 6 };
       });
+      const { group } = usual.get_wildlife_vars.wildlife;
       expect(kept).toEqual({
-        get_divelog: { logbook_stats: { id: 4 }, logbook_details: ["odd"] },
-        get_wildlife_vars: { version: 3, wildlife: { plant: [{ id: 5 }] } },
+        get_divelog: { ...usual.get_divelog, logbook_stats: { id: 4 }, logbook_details: ["odd"] },
+        get_wildlife_vars: { version: 3, wildlife: { group, plant: [{ id: 5 }] } },
         get_gear: { id: 6 },
       });
     });
@@ -349,11 +370,11 @@ describe("reading an SSI export", () => {
       const sites = others(({ get_divelog }) => {
         get_divelog.logbook_sites = { 9004: "Thistlegorm" };
       });
-      expect(sites).toEqual({ get_divelog: { logbook_sites: { 9004: "Thistlegorm" } } });
+      expect(sites.get_divelog.logbook_sites).toEqual({ 9004: "Thistlegorm" });
       const animals = others(({ get_wildlife_vars }) => {
         get_wildlife_vars.wildlife = [{ id: 1 }];
       });
-      expect(animals).toEqual({ get_wildlife_vars: { wildlife: [{ id: 1 }] } });
+      expect(animals.get_wildlife_vars).toEqual({ wildlife: [{ id: 1 }] });
     });
 
     it("is saved once, with the smallest of the dives that are added", () => {
@@ -361,11 +382,11 @@ describe("reading an SSI export", () => {
       file.responses.get_divelog.logbook_stats = { id: 4 };
       const [, second, third] = read(JSON.stringify(file));
       if (!second || !third) throw new Error("Too few dives");
-      const large = { ...second, original: JSON.stringify({ notes: "x".repeat(10_000) }) };
+      const large = { ...second, original: JSON.stringify({ notes: "x".repeat(100_000) }) };
       expect(carriersOf([large, third])).toEqual([third]);
       expect(JSON.parse(withOthers(third))).toEqual({
         ...JSON.parse(third.original),
-        others: { get_divelog: { logbook_stats: { id: 4 } } },
+        others: { ...usual, get_divelog: { ...usual.get_divelog, logbook_stats: { id: 4 } } },
       });
     });
   });
