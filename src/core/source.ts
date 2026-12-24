@@ -55,32 +55,50 @@ export type SourceFiles = z.infer<typeof sourceFilesSchema>;
 /** One a second for two days. More would be too much to draw. */
 const MOST_READINGS = 200_000;
 
-const secondsSchema = z.array(z.number().nonnegative()).max(MOST_READINGS);
+/**
+ * A list of numbers. It stops at the first wrong one: Zod's own list keeps a complaint about each, which
+ * takes all the memory there is when there are millions.
+ */
+const listOf = (accepts: (value: number) => boolean) =>
+  z.custom<number[]>(
+    (list) =>
+      Array.isArray(list) &&
+      list.length <= MOST_READINGS &&
+      list.every((value) => Number.isFinite(value) && accepts(value)),
+  );
+const anyNumber = () => true;
+const secondsSchema = listOf((second) => second >= 0).refine((seconds) =>
+  seconds.every((second, index) => second >= (seconds[index - 1] ?? 0)),
+);
+
+const sameLength = (...lists: number[][]) => new Set(lists.map((list) => list.length)).size === 1;
 
 /** Readings over time. Both lists are equally long; seconds count from the start of the dive. */
-const readingsOf = (value: z.ZodNumber) =>
+const readingsOf = (accepts: (value: number) => boolean) =>
   z
-    .strictObject({ seconds: secondsSchema, values: z.array(value) })
-    .refine(({ seconds, values }) => seconds.length === values.length)
-    .refine(({ seconds }) => seconds.every((second, index) => second >= (seconds[index - 1] ?? 0)));
+    .strictObject({ seconds: secondsSchema, values: listOf(accepts) })
+    .refine(({ seconds, values }) => sameLength(seconds, values));
 export type Readings = z.infer<ReturnType<typeof readingsOf>>;
+
+/** Nobody has dived deeper than 332 m, and a sensor can read a little above the surface. */
+export const isDepth = (meters: number) => meters >= -10 && meters <= 500;
 
 /**
  * Every reading an import had, in the app's own units. Checked when it is shown, because it is stored
- * packed: a damaged backup or a broken sensor mustn't take the page down.
+ * packed: a damaged backup mustn't take the page down.
  */
 export const seriesSchema = z.strictObject({
-  // Nobody has dived deeper than 332 m.
-  depthMeters: readingsOf(z.number().min(-10).max(500)).optional(),
-  temperatureCelsius: readingsOf(z.number()).optional(),
+  depthMeters: readingsOf(isDepth).optional(),
+  temperatureCelsius: readingsOf(anyNumber).optional(),
   /** One for each tank with a transmitter, in the same order as the dive's tanks. */
-  tankBar: z.array(readingsOf(z.number())).max(20).optional(),
+  tankBar: z
+    .custom<unknown[]>((tanks) => Array.isArray(tanks) && tanks.length <= 20)
+    .pipe(z.array(readingsOf(anyNumber)))
+    .optional(),
   /** Metres from the dive's position, as estimated by the watch. */
   route: z
-    .strictObject({ seconds: secondsSchema, east: z.array(z.number()), north: z.array(z.number()) })
-    .refine(
-      ({ seconds, east, north }) => new Set([seconds, east, north].map((l) => l.length)).size === 1,
-    )
+    .strictObject({ seconds: secondsSchema, east: listOf(anyNumber), north: listOf(anyNumber) })
+    .refine(({ seconds, east, north }) => sameLength(seconds, east, north))
     .optional(),
 });
 export type Series = z.infer<typeof seriesSchema>;

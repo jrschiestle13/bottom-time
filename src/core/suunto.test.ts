@@ -119,6 +119,17 @@ describe("reading a Suunto file", () => {
     expect(source.fields.maxDepthMeters).toBe(30.1);
   });
 
+  it("drops an absurd depth without losing the profile", () => {
+    const { series } = read(
+      changed(({ Samples }) => {
+        const [first] = Samples as { TimeISO8601: string }[];
+        Samples.push({ TimeISO8601: first?.TimeISO8601, Depth: 655.35 });
+      }),
+    );
+    expect(series.depthMeters?.values.length).toBeGreaterThan(100);
+    expect(series.depthMeters?.values).not.toContain(655.35);
+  });
+
   it("falls back on the readings when the summary is missing", () => {
     const { source } = read(
       changed(({ Header }) => {

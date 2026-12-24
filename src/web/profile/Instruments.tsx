@@ -1,6 +1,6 @@
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import type { Dive } from "../../core/dive";
-import { formatMoment, peakOf, runsOf, valueAt } from "../../core/profile";
+import { formatMoment, hasLine, peakOf, until, valueAt } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
 import { fetchSeries, mayHaveSeries, withReadings } from "../api";
@@ -28,7 +28,7 @@ export function useSeries({ stored }: Dive): Loading {
     let left = false;
     setProblem(undefined);
     fetchSeries(stored).then(
-      (found) => left || setSeries((found?.depthMeters?.seconds.length ?? 0) > 1 ? found : null),
+      (found) => left || setSeries(found ?? null),
       (error) => left || setProblem(messageOf(error)),
     );
     return () => {
@@ -99,30 +99,37 @@ function Loaded({ series, depth }: { series: Series; depth: Readings }) {
   // The first and last reading are often a part of a second off a whole one.
   const [start, end] = [depth.seconds[0] ?? 0, depth.seconds.at(-1) ?? 0];
   const move = (to: number) => setMoment(Math.min(end, Math.max(start, Math.round(to))));
-  const { temperatureCelsius: temperature, tankBar = [] } = series;
-  const lines: Line[] = [
-    ...(temperature
-      ? [{ name: "Temperature", readings: temperature, measure: "temperature" as const }]
-      : []),
-    ...tankBar.map((readings, index) => ({
-      name: tankName(index, tankBar.length),
-      readings,
-      measure: "pressure" as const,
-    })),
-    // One reading here and there makes no line.
-  ].filter(({ readings }) => runsOf(readings).some((run) => run.length > 1));
+  const lines = useMemo((): Line[] => {
+    const { temperatureCelsius: temperature, tankBar = [] } = series;
+    return [
+      ...(temperature
+        ? [{ name: "Temperature", readings: temperature, measure: "temperature" as const }]
+        : []),
+      ...tankBar.map((readings, index) => ({
+        name: tankName(index, tankBar.length),
+        readings,
+        measure: "pressure" as const,
+      })),
+    ]
+      .map((line) => ({ ...line, readings: until(end, line.readings) }))
+      .filter(({ readings }) => hasLine(readings));
+  }, [series, end]);
+  // With more than one, each pressure stands beside its own tank's name.
+  const tanks = lines.filter(({ measure }) => measure === "pressure").length;
 
   const show = (readings: Readings, measure: Measure) => {
     const value = valueAt(readings, moment);
     return value === undefined ? undefined : format(value, measure, units);
   };
-  const others = lines
-    .map(({ name, readings, measure }) => {
-      const value = show(readings, measure);
-      const which = measure === "pressure" && tankBar.length > 1 ? `${name.toLowerCase()} ` : "";
-      return value && which + value;
-    })
-    .filter((text) => text !== undefined);
+  const now = lines.map((line) => ({
+    ...line,
+    value: show(line.readings, line.measure),
+    apart: tanks > 1 && line.measure === "pressure",
+  }));
+  const together = now.flatMap(({ value, apart }) => (apart || !value ? [] : value));
+  const spoken = now.flatMap(({ name, value, apart }) =>
+    value ? (apart ? `${name} at ${value}` : value) : [],
+  );
   const reading = show(depth, "depth");
   const time = formatMoment(moment);
   const shared = { end, moment, onMove: move };
@@ -132,13 +139,13 @@ function Loaded({ series, depth }: { series: Series; depth: Readings }) {
       <Profile readings={depth} {...shared} />
       <div className="reading">
         <p className="reading-depth">{reading ?? "–"}</p>
-        <p className="reading-line">{[`${time} into the dive`, ...others].join(", ")}</p>
+        <p className="reading-line">{[`${time} into the dive`, ...together].join(", ")}</p>
       </div>
       <input
         type="range"
         className="moment"
         aria-label="Moment in the dive"
-        aria-valuetext={[time, reading ?? "depth not recorded", ...others].join(", ")}
+        aria-valuetext={[time, reading ?? "depth not recorded", ...spoken].join(", ")}
         min={0}
         max={end}
         // Whole seconds; the last one may not be.
@@ -161,8 +168,8 @@ function Loaded({ series, depth }: { series: Series; depth: Readings }) {
         }}
         onChange={(event) => move(Number(event.target.value))}
       />
-      {lines.map((line) => (
-        <Strip key={line.name} {...line} {...shared} />
+      {now.map(({ value, apart, ...line }) => (
+        <Strip key={line.name} {...line} now={apart ? (value ?? "–") : undefined} {...shared} />
       ))}
     </section>
   );

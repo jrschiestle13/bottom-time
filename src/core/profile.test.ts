@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoment, middleOfWater, peakOf, runsOf, valueAt } from "./profile";
+import { formatMoment, hasLine, middleOfWater, peakOf, runsOf, until, valueAt } from "./profile";
 
 const readings = { seconds: [0, 10, 20, 500, 510], values: [0, 5, 3, 8, 6] };
 
@@ -36,6 +36,18 @@ describe("readings over time", () => {
     const steady = { seconds: [0, 100, 200, 300, 400], values: [0, 20, 20, 20, 5] };
     expect(middleOfWater(steady, 10)).toBe(200);
     expect(middleOfWater(steady, 20)).toBeUndefined();
+  });
+
+  it("knows when there is nothing to draw", () => {
+    expect(hasLine(readings)).toBe(true);
+    expect(hasLine({ seconds: [0, 600, 1200], values: [1, 2, 3] })).toBe(false);
+    expect(hasLine({ seconds: [5, 5], values: [1, 2] })).toBe(false);
+    expect(hasLine(undefined)).toBe(false);
+  });
+
+  it("leaves out what came later", () => {
+    expect(until(20, readings)).toEqual({ seconds: [0, 10, 20], values: [0, 5, 3] });
+    expect(until(900, readings)).toEqual(readings);
   });
 
   it("writes moments like a dive computer", () => {

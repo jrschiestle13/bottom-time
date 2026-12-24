@@ -95,9 +95,15 @@ export function Strip({
   readings,
   measure,
   end,
+  now,
   moment,
   onMove,
-}: Props & { name: string; measure: Measure }) {
+}: Props & {
+  name: string;
+  measure: Measure;
+  /** The value at the moment, if it isn't shown elsewhere. */
+  now: string | undefined;
+}) {
   const [units] = useUnits();
   const { symbol } = unitFor(measure, units);
   const [low, high] = [lowest(readings.values) ?? 0, highest(readings.values) ?? 0];
@@ -112,7 +118,7 @@ export function Strip({
   return (
     <div className="strip">
       <p>
-        {name}
+        {now === undefined ? name : `${name}, ${now}`}
         <span>
           {range[0] === range[1] ? range[0] : range.join(" to ")} {symbol}
         </span>

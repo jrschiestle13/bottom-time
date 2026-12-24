@@ -73,6 +73,18 @@ export function middleOfWater(readings: Readings, meters: number): number | unde
   return to - from > end * 0.15 ? (from + to) / 2 : undefined;
 }
 
+/** Whether there is anything to draw: a reading here and there makes no line. */
+export const hasLine = (readings: Readings | undefined): boolean =>
+  readings !== undefined &&
+  runsOf(readings).some((run) => (run.at(-1)?.[0] ?? 0) > (run[0]?.[0] ?? 0));
+
+/** Without what came after a moment. */
+export function until(end: number, { seconds, values }: Readings): Readings {
+  const after = seconds.findIndex((second) => second > end);
+  const count = after < 0 ? seconds.length : after;
+  return { seconds: seconds.slice(0, count), values: values.slice(0, count) };
+}
+
 /** Minutes and seconds into the dive: "7:05", "112:30". */
 export function formatMoment(seconds: number): string {
   const whole = Math.round(seconds);

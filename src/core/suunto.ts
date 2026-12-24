@@ -1,7 +1,7 @@
 import { pressure } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
 import { highest, lowest } from "./profile";
-import type { Readings, ReadResult, Series } from "./source";
+import { isDepth, type Readings, type ReadResult, type Series } from "./source";
 
 const SCUBA = 51;
 
@@ -27,7 +27,10 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
   const end = Math.max(duration ?? 0, lastUnderwater(samples));
   const during = samples.filter(({ seconds }) => seconds >= 0 && seconds <= end);
 
-  const depth = readings(during, ({ Depth }) => number(Depth));
+  const depth = readings(during, ({ Depth }) =>
+    // One absurd reading mustn't cost the whole profile.
+    isNumber(Depth) && isDepth(Depth) ? Depth : undefined,
+  );
   const temperature = readings(during, ({ Temperature }) => celsius(Temperature));
   const tanks = tankReadings(during);
   const route = readRoute(during);
@@ -105,7 +108,7 @@ function readSamples(value: unknown, start: number): Sample[] {
 
 /** Waves count for a little depth, so a swim back at the surface isn't under water. */
 const lastUnderwater = (samples: Sample[]) =>
-  samples.findLast(({ Depth }) => isNumber(Depth) && Depth > 1)?.seconds ?? 0;
+  samples.findLast(({ Depth }) => isNumber(Depth) && Depth > 1 && isDepth(Depth))?.seconds ?? 0;
 
 function readings(
   samples: Sample[],

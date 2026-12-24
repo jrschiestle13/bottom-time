@@ -59,7 +59,12 @@ export function formatNumber(value: number, measure: Measure, system: UnitSystem
 /** The same for reading rather than editing: fewer decimals, and depths line up, as in "18.0". */
 export function formatValue(value: number, measure: Measure, system: UnitSystem): string {
   const { fromMetric } = unitFor(measure, system);
-  if (measure === "depth") return fromMetric(value).toFixed(system === "metric" ? 1 : 0);
+  if (measure === "depth") {
+    // A sensor can read a little above the surface, and "-0.0" says nothing.
+    return fromMetric(value)
+      .toFixed(system === "metric" ? 1 : 0)
+      .replace(/^-(?=[0.]+$)/, "");
+  }
   if (WHOLE.includes(measure)) return String(Math.round(fromMetric(value)) + 0);
   return formatNumber(value, measure, system);
 }

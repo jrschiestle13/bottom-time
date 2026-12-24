@@ -98,7 +98,14 @@ describe("seriesSchema", () => {
     expect(accepts({ seconds: [0, 10] })).toBe(false);
     expect(accepts({ seconds: [0, 10], values: [0] })).toBe(false);
     expect(accepts({ seconds: [10, 0], values: [0, 1] })).toBe(false);
+    expect(accepts({ seconds: [0, 10], values: [0, null] })).toBe(false);
     const many = Array.from({ length: 200_001 }, () => 0);
     expect(accepts({ seconds: many, values: many })).toBe(false);
+    expect(seriesSchema.safeParse({ tankBar: many }).success).toBe(false);
+  });
+
+  it("stops at the first wrong one, however many there are", () => {
+    const wrong = { seconds: [0], values: Array.from({ length: 200_000 }, () => []) };
+    expect(seriesSchema.safeParse({ depthMeters: wrong }).error?.issues).toHaveLength(1);
   });
 });
