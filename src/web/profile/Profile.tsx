@@ -27,6 +27,9 @@ const follow = (end: number, onMove: (moment: number) => void) => {
   return { onPointerMove: move, onPointerDown: move };
 };
 
+/** How much of the width the words about a stop take on a narrow phone, with the margin beside them. */
+const WORDS = 0.27;
+
 /** Water above the seabed, coloured by depth. */
 export function Profile({
   readings,
@@ -94,8 +97,8 @@ export function Profile({
       )}
       {stops.map(({ from, to }) => {
         const { left, top } = place(from, deepestBetween(readings, from, to));
-        // As much of the dive as the words reach over on a phone.
-        const clear = place(to, deepestBetween(readings, Math.min(from, end * 0.73), to)).top;
+        const start = Math.min(from, end * (1 - WORDS));
+        const clear = place(to, deepestBetween(readings, start, start + end * WORDS)).top;
         const width = `${((to - from) / (end || 1)) * 100}%`;
         return (
           <div
@@ -107,7 +110,8 @@ export function Profile({
           >
             <i />
             <p>
-              Safety stop <span>{format(to - from, "duration", units)}</span>
+              Safety stop{" "}
+              <span>{to - from < 60 ? "under 1 min" : format(to - from, "duration", units)}</span>
             </p>
           </div>
         );

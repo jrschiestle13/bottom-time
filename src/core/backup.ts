@@ -15,12 +15,12 @@ export const savedDiveSchema = z.strictObject({
 export type SavedDive = z.infer<typeof savedDiveSchema>;
 
 const FORMAT = "bottom-time-backup";
-/** 2 since `removedFromTanks`. Everything in 1 still reads as it is. */
-const VERSION = 2;
+/** 2 since `removedFromTanks`, 3 since safety stops. Everything in the earlier ones still reads as it is. */
+const VERSION = 3;
 
 const backupSchema = z.strictObject({
   format: z.literal(FORMAT),
-  version: z.literal([1, VERSION]),
+  version: z.literal([1, 2, VERSION]),
   exportedAt: z.string(),
   dives: z.array(savedDiveSchema),
 });

@@ -90,6 +90,12 @@ describe("a dive and its imports", () => {
 });
 
 describe("seriesSchema", () => {
+  it("drops a safety stop that ends before it begins, and keeps the rest", () => {
+    const depthMeters = { seconds: [0, 10], values: [1, 2] };
+    const read = seriesSchema.parse({ depthMeters, safetyStops: [{ from: 100, to: 5 }] });
+    expect(read).toEqual({ depthMeters, safetyStops: undefined });
+  });
+
   it("still shows the depth when only the route is impossible", () => {
     const depthMeters = { seconds: [0, 1], values: [0, 1] };
     const route = { seconds: [0], east: [30_000], north: [0] };

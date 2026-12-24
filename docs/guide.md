@@ -43,7 +43,7 @@ dates, notes, people and wildlife, and the names above the columns show one plac
 ## One dive
 
 With a file from a dive computer you get the whole dive. Drag the line, or press **Play the dive**, to see the depth,
-temperature, tank pressure and no-deco time at each moment. A safety stop is marked on the depth line.
+temperature, tank pressure and no-deco time at each moment. A safety stop is marked under the water.
 
 ![The depth of a dive over time, with temperature and tank pressure](guide/dive.webp)
 

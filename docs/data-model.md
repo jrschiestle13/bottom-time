@@ -88,7 +88,7 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `2`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, and can still be read |
+| `version` | `3`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, and `2` no safety stops, no-deco time and length of the route. Both can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 

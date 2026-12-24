@@ -139,7 +139,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 - **Water columns:** each dive hangs from the surface, as deep as it went.
 - **Profile:** water coloured by depth above a black seabed, full width, with the live depth under it, where
-  it never hides the water. A safety stop is a line on the seabed under it. Its name also stands on the seabed, on a phone lower down.
+  it never hides the water. A safety stop is a line on the seabed under it. Its name is under the line. On a phone it hangs lower, clear of the water.
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned

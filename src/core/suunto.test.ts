@@ -82,6 +82,38 @@ describe("reading a Suunto file", () => {
     expect(series.safetyStops).toBeUndefined();
   });
 
+  it("takes a stop for done only when the watch says so, and not when it stops saying so", () => {
+    const { series } = read(
+      changed(({ Samples }) => {
+        const at = Samples.findLast(
+          // biome-ignore lint/suspicious/noExplicitAny: as above
+          ({ DiveEvents }: any) => DiveEvents?.State?.Type === "At Safety Stop",
+        );
+        Samples.push({
+          TimeISO8601: at.TimeISO8601,
+          DiveEvents: { Notify: { Active: false, Type: "Stop done" } },
+        });
+      }),
+    );
+    expect(series.safetyStops).toEqual(
+      read(text("bonaire-1-tank-and-route.json")).series.safetyStops,
+    );
+  });
+
+  it("doesn't join a stop that was left to the next one", () => {
+    const whole = read(text("bonaire-1-tank-and-route.json")).series.safetyStops;
+    const { series } = read(
+      changed(({ Samples }) => {
+        const early = Samples[Math.floor(Samples.length / 4)].TimeISO8601;
+        Samples.push({
+          TimeISO8601: early,
+          DiveEvents: { State: { Active: true, Type: "At Safety Stop" } },
+        });
+      }),
+    );
+    expect(series.safetyStops).toEqual(whole);
+  });
+
   it("has no length for a route that isn't there", () => {
     const { series } = read(text("silfra-no-tank-no-route.json"));
     expect(series.route).toBeUndefined();

@@ -121,7 +121,11 @@ export const seriesSchema = z.strictObject({
     .catch(undefined),
   /** When safety stops began and ended, in seconds from the start of the dive. */
   safetyStops: z
-    .array(z.strictObject({ from: z.number().nonnegative(), to: z.number().nonnegative() }))
+    .array(
+      z
+        .strictObject({ from: z.number().nonnegative(), to: z.number().nonnegative() })
+        .refine(({ from, to }) => to > from),
+    )
     .max(20)
     .optional()
     .catch(undefined),
