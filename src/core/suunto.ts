@@ -1,4 +1,4 @@
-import { type DiveFields, diveFieldsSchema } from "./dive";
+import { type DiveFields, diveFieldsSchema, pressure } from "./dive";
 import type { Readings, ReadResult, Series } from "./source";
 
 type Loose = Record<string, unknown>;
@@ -26,8 +26,9 @@ export function readSuunto(text: string): ReadResult {
 
   const samples = readSamples(log.Samples, start.instant);
   const duration = positive(header.DiveTime);
-  // Recording goes on after surfacing, and the tank is often emptied then.
-  const end = duration ?? lastUnderwater(samples);
+  // Recording goes on after surfacing, and the tank is often emptied then. The dive time alone doesn't
+  // say when that was: it counts from the water, and recording starts a little before.
+  const end = Math.max(duration ?? 0, lastUnderwater(samples));
   const during = samples.filter(({ seconds }) => seconds >= 0 && seconds <= end);
 
   const depth = readings(during, ({ Depth }) => number(Depth));
@@ -99,6 +100,7 @@ function readTime(value: unknown) {
   if (Number.isNaN(clock)) return undefined;
   return {
     instant: clock - offset * 60_000,
+    // Adding 0 turns the -0 of "-00:00" into 0.
     fields: { date, entryTime, utcOffsetMinutes: zone ? offset + 0 : undefined },
   };
 }
@@ -117,8 +119,9 @@ function readSamples(value: unknown, start: number): Sample[] {
     .sort((a, b) => a.seconds - b.seconds);
 }
 
+/** Waves count for a little depth, so a swim back at the surface isn't under water. */
 const lastUnderwater = (samples: Sample[]) =>
-  samples.findLast(({ Depth }) => isNumber(Depth) && Depth > 0)?.seconds ?? 0;
+  samples.findLast(({ Depth }) => isNumber(Depth) && Depth > 1)?.seconds ?? 0;
 
 function readings(
   samples: Sample[],
@@ -144,10 +147,14 @@ function tankReadings(samples: Sample[]): Readings[] {
   return [...numbers]
     .filter(isNumber)
     .sort((a, b) => a - b)
+    .slice(0, 10)
     .flatMap((wanted) => {
-      const found = readings(samples, (sample) =>
-        bar(positive(listed(sample).find(({ GasNumber }) => GasNumber === wanted)?.Pressure)),
-      );
+      const found = readings(samples, (sample) => {
+        const value = bar(
+          positive(listed(sample).find(({ GasNumber }) => GasNumber === wanted)?.Pressure),
+        );
+        return pressure.safeParse(value).success ? value : undefined;
+      });
       return found ?? [];
     });
 }

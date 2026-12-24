@@ -9,6 +9,7 @@
 
 .import-over {
   outline: 2px solid var(--signal);
+  outline-offset: calc(var(--gutter) / 2);
 }
 
 .import-line {
@@ -48,6 +49,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
+}
+
+.import-extras {
+  color: var(--muted);
+}
+
+.import-rows .import-extras,
+.import-rows .import-outcome {
+  flex-basis: 100%;
 }
 
 .import-skipped {

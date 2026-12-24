@@ -1,13 +1,15 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
-import type { SavedDive } from "../core/backup";
+import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
+import { countDives } from "../core/dive";
 import { type Found, sourceName } from "../core/source";
 import { readSuunto } from "../core/suunto";
 import { format } from "../core/units";
 import { addDives } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
+import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import { UnitsSwitch, useUnits } from "./units";
 
@@ -22,7 +24,8 @@ interface Item {
   message?: string;
 }
 
-const count = (dives: number) => `${dives} ${dives === 1 ? "dive" : "dives"}`;
+/** Many times the longest dive. Reading something larger could freeze the page. */
+const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
 
 export function ImportPage() {
@@ -32,6 +35,17 @@ export function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
+
+  // A file dropped beside the box would open in place of the app.
+  useEffect(() => {
+    const stay = (event: DragEvent) => event.preventDefault();
+    window.addEventListener("dragover", stay);
+    window.addEventListener("drop", stay);
+    return () => {
+      window.removeEventListener("dragover", stay);
+      window.removeEventListener("drop", stay);
+    };
+  }, []);
 
   const logged = new Set(dives?.flatMap(({ sources }) => sources.map(sourceName)));
   // Checked while showing, because the log may arrive after the files.
@@ -48,9 +62,12 @@ export function ImportPage() {
     const read: Item[] = [];
     const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
     for (const file of files) {
-      const result = await file.text().then(readSuunto, () => ({
-        problem: "This file couldn't be opened.",
-      }));
+      const result =
+        file.size > MAX_FILE_BYTES
+          ? { problem: "This file is too large to be a dive." }
+          : await file.text().then(readSuunto, () => ({
+              problem: "This file couldn't be opened.",
+            }));
       const item = () => ({ id: crypto.randomUUID(), fileName: file.name });
       if ("problem" in result) {
         read.push({ ...item(), state: "skipped", message: result.problem });
@@ -70,12 +87,21 @@ export function ImportPage() {
     setBusy(false);
   };
 
+  const mark = (id: string, change: Partial<Item>) =>
+    setItems((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)));
+
   const add = async () => {
     setBusy(true);
     setFailure(undefined);
     try {
       const packed: SavedDive[] = [];
-      for (const { id, found } of waiting) if (found) packed.push(await packDive(id, found));
+      for (const { id, found } of waiting) {
+        if (!found) continue;
+        const dive = await packDive(id, found);
+        // The server would refuse it, and the others with it.
+        if (savedDiveSchema.safeParse(dive).success) packed.push(dive);
+        else mark(id, { state: "skipped", message: "There is too much in this dive to add it." });
+      }
       await addDives(packed, (sent, added) =>
         setItems((all) =>
           all.map((item) => {
@@ -93,11 +119,19 @@ export function ImportPage() {
   };
 
   const added = shown.filter(({ state }) => state === "added").length;
+  const left = shown.filter(({ state }) => state === "skipped").length;
+  const skipped = left > 0 ? `, ${left} skipped` : "";
+  let summary = `Nothing to add from ${left === 1 ? "this file" : "these files"}.`;
+  if (busy) summary = "Working…";
+  else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
+  else if (waiting.length > 0) summary = `${countDives(waiting.length)} to add${skipped}.`;
+  else if (added > 0) summary = `Added ${countDives(added)}${skipped}.`;
 
   return (
     <>
       <title>Import · Bottom Time</title>
       <h1 className="heading">Import</h1>
+      <LoadProblem />
       {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is extra; the button does the same */}
       <div
         className={`import-choose ${over ? "import-over" : ""}`}
@@ -105,7 +139,10 @@ export function ImportPage() {
           event.preventDefault();
           setOver(true);
         }}
-        onDragLeave={() => setOver(false)}
+        onDragLeave={(event) => {
+          // Moving over the text inside is not leaving.
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+        }}
         onDrop={(event) => {
           event.preventDefault();
           setOver(false);
@@ -141,22 +178,10 @@ export function ImportPage() {
       {shown.length > 0 && (
         <>
           <div className="import-line">
-            <p role="status">
-              {waiting.length > 0
-                ? `${count(waiting.length)} to add.`
-                : added > 0
-                  ? `Added ${count(added)}.`
-                  : "Nothing new in these files."}
-            </p>
+            <p role="status">{summary}</p>
             <UnitsSwitch />
           </div>
-          {/* The log has to be known first, to say which dives are already in it. */}
-          {problem && (
-            <p role="alert" className="import-line">
-              {problem}
-            </p>
-          )}
-          {failure && (
+          {failure && !problem && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
             </p>
@@ -171,10 +196,17 @@ export function ImportPage() {
                   if (!busy && dives) add();
                 }}
               >
-                Add {count(waiting.length)}
+                Add {countDives(waiting.length)}
               </button>
             ) : (
-              <Link href="/dives" className="button button-main">
+              <Link
+                href="/dives"
+                className="button button-main"
+                // Takes the place of the button that was just pressed, and so its focus.
+                ref={(link: HTMLAnchorElement | null) => {
+                  if (added > 0 && document.activeElement === document.body) link?.focus();
+                }}
+              >
                 Go to your dives
               </Link>
             )}
@@ -195,6 +227,10 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
   const { minWaterTempCelsius: cold } = fields ?? {};
+  const extras = [
+    found?.series.tankBar && "tank pressure",
+    found?.series.route && "the route you swam",
+  ].filter(Boolean);
   return (
     <li className={state === "skipped" ? "import-skipped" : ""}>
       <h2>{date ? [formatDate(date), entryTime].filter(Boolean).join(", ") : fileName}</h2>
@@ -205,11 +241,10 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
             {duration === undefined ? "No dive time" : format(duration, "duration", units)}
           </span>
           {cold !== undefined && <span>{format(cold, "temperature", units)}</span>}
-          {found.series.tankBar && <span>Tank pressure</span>}
-          {found.series.route && <span>Route</span>}
         </p>
       )}
-      {(message || state === "added") && <p>{message ?? "Added."}</p>}
+      {extras.length > 0 && <p className="import-extras">With {extras.join(" and ")}.</p>}
+      {(message || state === "added") && <p className="import-outcome">{message ?? "Added."}</p>}
     </li>
   );
 }

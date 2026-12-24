@@ -19,8 +19,8 @@ export interface Env {
 
 /** Far more than any typed dive needs. */
 const MAX_DIVE_BYTES = 256 * 1024;
-/** Room for one imported dive with its files. A backup is sent back in pieces. */
-const MAX_ADD_BYTES = 10 * 1024 * 1024;
+/** Room for one imported dive with both its files as long as they may be. A backup is sent back in pieces. */
+const MAX_ADD_BYTES = 13_000_000;
 
 class HttpError extends Error {
   constructor(

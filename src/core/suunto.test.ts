@@ -54,9 +54,35 @@ describe("reading a Suunto file", () => {
     expect(fields.notes).toBeUndefined();
   });
 
-  it("puts the readings in order", () => {
-    const { seconds } = read(text("bonaire-1-tank-and-route.json")).series.temperatureCelsius ?? {};
-    expect(seconds).toEqual([...(seconds ?? [])].sort((a, b) => a - b));
+  it("reads the same dive from readings in any order", () => {
+    const { source, series } = read(text("bonaire-1-tank-and-route.json"));
+    const reversed = read(changed(({ Samples }) => Samples.reverse()));
+    expect(reversed.source.fields).toEqual(source.fields);
+    expect(reversed.series).toEqual(series);
+  });
+
+  it("keeps the end of a dive that was recorded from before it started", () => {
+    const { source } = read(text("bonaire-1-tank-and-route.json"));
+    const early = read(
+      changed(({ Header }) => {
+        Header.DateTime = Header.DateTime.replace("T10:05", "T10:04");
+      }),
+    );
+    expect(early.series.depthMeters?.values.at(-1)).toBeLessThan(2);
+    expect(early.source.fields.tanks?.[0]?.endBar).toBeCloseTo(
+      source.fields.tanks?.[0]?.endBar ?? 0,
+      0,
+    );
+  });
+
+  it("drops an impossible pressure without losing the tank", () => {
+    const { source } = read(
+      changed(({ Samples }) => {
+        const first = Samples.find((sample: { Cylinders?: unknown }) => sample.Cylinders);
+        if (first?.Cylinders) first.Cylinders[0].Pressure = 90_000_000;
+      }),
+    );
+    expect(source.fields.tanks).toEqual([{ startBar: expect.closeTo(207.8, 0), endBar: 74 }]);
   });
 
   it.each([

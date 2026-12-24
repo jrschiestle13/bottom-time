@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
-import { inPieces, readBackup, type SavedDive, writeBackup } from "./backup";
+import { inPieces, readBackup, type SavedDive, savedDiveSchema, writeBackup } from "./backup";
 import { FIELD_KEYS } from "./dive";
 
 const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
@@ -85,5 +85,20 @@ describe("backup", () => {
     expect(pieces.filter((piece) => JSON.stringify(piece).length > 25_000)).toEqual([[long]]);
     expect(pieces.length).toBeLessThan(10);
     expect(inPieces([])).toEqual([]);
+  });
+
+  it("refuses what would keep the log from opening, or a backup from being made", () => {
+    const source = { id: "s", kind: "ssi", key: "k", fields: {}, files: { original: "H4sI" } };
+    const dive = { id: "d", version: 1, fields: {}, sources: [source] };
+    const long = { notes: "x".repeat(300_000) };
+    expect(savedDiveSchema.safeParse(dive).success).toBe(true);
+    for (const wrong of [
+      { ...dive, fields: long },
+      { ...dive, sources: [{ ...source, fields: long }] },
+      { ...dive, sources: [{ ...source, files: { original: "" } }] },
+      { ...dive, sources: Array(6).fill(source) },
+    ]) {
+      expect(savedDiveSchema.safeParse(wrong).success).toBe(false);
+    }
   });
 });

@@ -5,7 +5,7 @@ import type { Source } from "./source";
 const temperature = z.number().min(-5).max(60);
 
 const text = z.string().trim().min(1);
-const pressure = z.number().min(0).max(400);
+export const pressure = z.number().min(0).max(400);
 
 const tankSchema = z.strictObject({
   volumeLiters: z.number().positive().max(50).optional(),
@@ -79,6 +79,8 @@ export const FIELD_KEYS = Object.keys(diveFieldsSchema.shape) as (keyof DiveFiel
 /** Goes up by one each time a dive is saved, so that an edit made from an old copy is noticed. */
 export const versionSchema = z.number().int().positive().max(1_000_000_000);
 
-/** A dive as saved. */
 /** A dive as it is shown, with what its imports say filled in. */
 export type Dive = DiveFields & { id: string; version: number; sources: Source[] };
+
+/** "1 dive", "2 dives". */
+export const countDives = (dives: number) => `${dives} ${dives === 1 ? "dive" : "dives"}`;

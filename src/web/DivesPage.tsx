@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
-import type { Dive } from "../core/dive";
+import { countDives, type Dive } from "../core/dive";
 import { oldestFirst, placeOf, placesOf, search, totalsOf } from "../core/logbook";
 import { format, formatDuration, formatValue } from "../core/units";
 import "./DivesPage.css";
@@ -35,7 +35,7 @@ export function DivesPage() {
     <>
       <title>Dives · Bottom Time</title>
       <h1 className="heading" aria-live="polite">
-        {dives ? countOf(shown.length) : "Dives"}
+        {dives ? countDives(shown.length) : "Dives"}
       </h1>
       <LoadProblem />
       {dives?.length === 0 && (
@@ -111,8 +111,6 @@ function showChosen(box: HTMLFieldSetElement | null) {
     box.scrollLeft = chosen.offsetLeft - (box.clientWidth - chosen.offsetWidth) / 2;
 }
 
-const countOf = (count: number) => `${count} ${count === 1 ? "dive" : "dives"}`;
-
 /** Height of the deepest column. */
 const TALLEST = 230;
 /** The least the scale runs to, so that a few shallow dives still look shallow. */
@@ -156,7 +154,7 @@ function Columns({ dives }: { dives: Dive[] }) {
 function TotalsLine({ dives }: { dives: Dive[] }) {
   const [units] = useUnits();
   const { durationSeconds, timed, maxDepthMeters, countries } = totalsOf(dives);
-  const some = timed < dives.length ? `, over ${timed} of ${countOf(dives.length)}` : "";
+  const some = timed < dives.length ? `, over ${timed} of ${countDives(dives.length)}` : "";
   return (
     <dl className="totals">
       {durationSeconds !== undefined && (

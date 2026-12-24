@@ -9,7 +9,17 @@ export type SourceKind = z.infer<typeof sourceKindSchema>;
  * Ids are made by whoever adds something, so that adding it again after a lost answer is safe. The
  * words refused are addresses of their own: a dive with one of them for an id couldn't be reached.
  */
-export const idSchema = z.string().regex(/^(?!(new|compare|add|regroup)$)[\w-]{1,64}$/);
+export const idSchema = z.string().regex(/^(?!(new|add)$)[\w-]{1,64}$/);
+
+/**
+ * Limits what the fields take as text. A dive and its imports leave the database as one text, which D1
+ * limits to 2 MB: one dive over that would keep the whole log from opening.
+ */
+export const shorterThan = (characters: number) =>
+  [
+    (fields: object) => JSON.stringify(fields).length <= characters,
+    "There is too much text in this dive.",
+  ] as const;
 
 /** One import attached to a dive, without its files. */
 export const sourceSchema = z.strictObject({
@@ -17,7 +27,7 @@ export const sourceSchema = z.strictObject({
   kind: sourceKindSchema,
   /** The same for the same dive every time it is imported. */
   key: z.string().min(1).max(200),
-  fields: diveFieldsSchema,
+  fields: diveFieldsSchema.refine(...shorterThan(64_000)),
 });
 export type Source = z.infer<typeof sourceSchema>;
 /** What an importer reads. It gets its id when it is added to the log. */
@@ -29,6 +39,7 @@ export const sourceName = ({ kind, key }: Pick<Source, "kind" | "key">) => `${ki
 /** Compressed with gzip and written as base64, which is how the database keeps it. */
 const packedSchema = z
   .string()
+  .min(1)
   .max(6_000_000)
   .regex(/^[A-Za-z0-9+/]*={0,2}$/);
 
@@ -138,15 +149,15 @@ export function shownFields({ cleared = [], ...typed }: Typed, sources: Source[]
 export function typedFrom(fields: DiveFields, sources: Source[]): Typed {
   const imported = importedFields(sources);
   const typed = Object.fromEntries(
-    Object.entries(fields).filter(([key, value]) => !same(value, imported[key as FieldName])),
+    Object.entries(fields).filter(
+      ([key, value]) => !same(value, imported[key as keyof DiveFields]),
+    ),
   );
   const cleared = FIELD_KEYS.filter(
     (key) => imported[key] !== undefined && fields[key] === undefined,
   );
   return { ...typed, ...(cleared.length > 0 && { cleared }) };
 }
-
-type FieldName = keyof DiveFields;
 
 /** Whether two values are equal, whatever order their keys are in. */
 function same(a: unknown, b: unknown): boolean {

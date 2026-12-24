@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { versionSchema } from "./dive";
-import { idSchema, sourceFilesSchema, sourceSchema, typedSchema } from "./source";
+import { idSchema, shorterThan, sourceFilesSchema, sourceSchema, typedSchema } from "./source";
 
 /** A dive with everything the database holds about it. The format is described in docs/data-model.md. */
 export const savedDiveSchema = z.strictObject({
   id: idSchema,
   // Far under the limit for a saved dive, so that it can still be edited after restoring.
   version: versionSchema.max(1_000_000),
-  fields: typedSchema,
-  sources: z.array(sourceSchema.extend({ files: sourceFilesSchema })),
+  // As much as can be typed: the server takes no larger request for one dive.
+  fields: typedSchema.refine(...shorterThan(256 * 1024)),
+  sources: z.array(sourceSchema.extend({ files: sourceFilesSchema })).max(5),
 });
 
 export type SavedDive = z.infer<typeof savedDiveSchema>;
