@@ -163,7 +163,7 @@ function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings 
   const reading = show(depth, "depth");
   const time = formatMoment(moment);
   const noDeco = series.noDecoSeconds && valueAt(series.noDecoSeconds, moment);
-  const left = noDeco === undefined ? undefined : formatNoDeco(noDeco).replaceAll(" ", "\u00a0");
+  const left = noDeco === undefined ? undefined : formatNoDeco(noDeco);
 
   return (
     <section className="deep instruments" aria-label="The dive over time">
@@ -172,7 +172,9 @@ function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings 
         <p className="reading-depth">{reading ?? "–"}</p>
         <p className="reading-line">{[`${time} into the dive`, ...together].join(", ")}</p>
         {series.noDecoSeconds && (
-          <p className="reading-line">{left ? `No-deco time ${left}` : "\u00a0"}</p>
+          <p className="reading-line">
+            {left ? `No-deco time ${left.replaceAll(" ", "\u00a0")}` : "\u00a0"}
+          </p>
         )}
       </div>
       <input
