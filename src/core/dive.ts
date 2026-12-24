@@ -38,7 +38,7 @@ export const diveFieldsSchema = z.strictObject({
   /** The diver's own count. Data, not an id: it can be missing, repeated or changed. */
   diveNumber: z.number().int().positive().optional(),
 
-  siteName: z.string().optional(),
+  siteName: text.optional(),
   /** The island, town or area, such as Bonaire. */
   place: text.optional(),
   country: text.optional(),
@@ -68,7 +68,7 @@ export const diveFieldsSchema = z.strictObject({
   wildlife: z.array(z.strictObject({ name: text })).optional(),
 
   rating: z.number().int().min(1).max(5).optional(),
-  notes: z.string().optional(),
+  notes: text.optional(),
 });
 
 export type DiveFields = z.infer<typeof diveFieldsSchema>;

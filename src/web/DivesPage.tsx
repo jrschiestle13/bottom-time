@@ -1,15 +1,16 @@
 import { Link } from "wouter";
+import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 
 /** A plain list for now. Issue #6 builds the real one. */
 export function DivesPage() {
-  const { dives, problem } = useLog();
-  if (problem && !dives) return <h1 className="heading">Dives</h1>;
+  const { dives } = useLog();
   return (
     <>
       <h1 className="heading">
         {dives ? `${dives.length} ${dives.length === 1 ? "dive" : "dives"}` : "Dives"}
       </h1>
+      <LoadProblem />
       {dives?.length === 0 && (
         <p className="notice">
           Add your first dive. Nothing is required, so start with an old one.

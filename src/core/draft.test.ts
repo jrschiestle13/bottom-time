@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import type { DiveFields } from "./dive";
-import { fromDraft, sameTrip, setNumber, setText, switchUnits, toDraft } from "./draft";
+import { fillIn, fromDraft, sameTrip, setNumber, setText, switchUnits, toDraft } from "./draft";
 
 const empty = () => toDraft({}, "metric");
 const fieldsOf = (result: ReturnType<typeof fromDraft>) => {
@@ -96,6 +96,19 @@ describe("the dive form", () => {
     expect(fieldsOf(fromDraft(draft))).toEqual({ durationSeconds: 3060, maxDepthMeters: 18.3 });
   });
 
+  it("asks when a comma could mean thousands", () => {
+    const draft = setNumber(empty(), "startBar", "3,000", "imperial");
+    expect(errorsOf(fromDraft(draft)).startBar).toContain("comma");
+    const plain = setNumber(empty(), "startBar", "3000", "imperial");
+    expect(fieldsOf(fromDraft(plain)).tanks?.[0]?.startBar).toBeGreaterThan(200);
+  });
+
+  it("shows decimals as they were typed when a dive is opened again", () => {
+    const { numbers } = toDraft({ minWaterTempCelsius: 26.4, durationSeconds: 2670 }, "metric");
+    expect(numbers.minWaterTempCelsius.text).toBe("26.4");
+    expect(numbers.durationSeconds.text).toBe("44.5");
+  });
+
   it.each([
     ["2014", "", "", "2014"],
     ["2014", "06", "", "2014-06"],
@@ -115,17 +128,41 @@ describe("the dive form", () => {
     expect(date("", "06", "")).toHaveProperty("year");
     expect(date("2014", "", "3")).toHaveProperty("month");
     expect(date("2014", "02", "30")).toHaveProperty("day");
-    const number = (key: "maxDepthMeters" | "startBar", text: string) =>
+    const number = (key: "maxDepthMeters" | "startBar" | "diveNumber", text: string) =>
       errorsOf(fromDraft(setNumber(empty(), key, text, "metric")));
     expect(number("maxDepthMeters", "deep")).toHaveProperty("maxDepthMeters");
     expect(number("maxDepthMeters", "-3").maxDepthMeters).toContain("below zero");
     expect(number("startBar", "3000").startBar).toContain("unit");
+    expect(number("diveNumber", "0").diveNumber).toContain("above zero");
+    expect(number("diveNumber", "1.5").diveNumber).toContain("whole");
+  });
+
+  it("reports every mistake at once", () => {
+    let draft = setNumber(empty(), "maxDepthMeters", "abc", "metric");
+    draft = setNumber(draft, "durationSeconds", "-5", "metric");
+    draft = setText(draft, "day", "40");
+    expect(Object.keys(errorsOf(fromDraft(draft))).sort()).toEqual([
+      "day",
+      "durationSeconds",
+      "maxDepthMeters",
+      "month",
+      "year",
+    ]);
+  });
+
+  it("fills in the same trip without touching what was typed", () => {
+    let draft = setText(empty(), "place", "Saba");
+    draft = setText(draft, "year", "2027");
+    expect(fieldsOf(fromDraft(fillIn(draft, sameTrip(FULL), "metric")))).toEqual({
+      ...sameTrip(FULL),
+      place: "Saba",
+      date: "2027",
+    });
   });
 
   it("carries over what stays the same on a trip, and nothing about the dive itself", () => {
     expect(sameTrip(FULL)).toEqual({
       date: FULL.date,
-      utcOffsetMinutes: FULL.utcOffsetMinutes,
       place: FULL.place,
       country: FULL.country,
       waterType: FULL.waterType,

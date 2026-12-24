@@ -1,7 +1,15 @@
 import type { Dive, DiveFields } from "../core/dive";
 
 /** A problem with a message meant for the person using the app. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** Set when the server refused, and not when it couldn't be reached. */
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -19,7 +27,8 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   if (response.status === 204) return undefined as T;
   const answer = await response.json().catch(() => undefined);
   if (!response.ok || answer === undefined) {
-    throw new ApiError(answer?.error ?? "The log didn't answer properly. Try again in a moment.");
+    const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
+    throw new ApiError(message, response.status);
   }
   return answer as T;
 }

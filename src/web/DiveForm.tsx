@@ -6,6 +6,7 @@ import {
   type Errors,
   type FieldKey,
   fieldsOf,
+  fillIn,
   fromDraft,
   NUMBERS,
   type NumberKey,
@@ -17,9 +18,10 @@ import {
   toDraft,
 } from "../core/draft";
 import { unitFor } from "../core/units";
-import { NotFound } from "./App";
 import "./DiveForm.css";
+import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
+import { NotFound } from "./NotFound";
 import { UnitsSwitch, useUnits } from "./units";
 
 interface PageProps {
@@ -29,13 +31,12 @@ interface PageProps {
 export function AddDivePage({ setUnsaved }: PageProps) {
   const { dives, add } = useLog();
   const [, navigate] = useLocation();
-  // A new key gives a new form: filled in from the last dive, or emptied after saving one.
+  // A new key gives a new form after saving one.
   const [start, setStart] = useState<{ key: number; fields: DiveFields; saved?: string }>({
     key: 0,
     fields: {},
   });
   const last = dives?.at(-1);
-  const trip = last && sameTrip(fieldsOf(last));
 
   return (
     <>
@@ -45,20 +46,7 @@ export function AddDivePage({ setUnsaved }: PageProps) {
         initial={start.fields}
         setUnsaved={setUnsaved}
         status={start.saved}
-        intro={(untouched) =>
-          untouched &&
-          !start.saved &&
-          trip &&
-          Object.keys(trip).length > 0 && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => setStart(({ key }) => ({ key: key + 1, fields: trip }))}
-            >
-              Same trip as the last one
-            </button>
-          )
-        }
+        trip={start.saved || !last ? undefined : sameTrip(fieldsOf(last))}
         onSave={async (fields, another) => {
           await add(fields);
           setUnsaved(false);
@@ -82,25 +70,33 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
   const [dive, setDive] = useState<Dive>();
   const loaded = dives?.find((other) => other.id === id);
   if (!dive && loaded) setDive(loaded);
-  if (!dive) return dives ? <NotFound /> : <h1 className="heading">Edit dive</h1>;
+  if (!dive && dives) return <NotFound />;
 
   return (
     <>
       <h1 className="heading">Edit dive</h1>
-      <DiveForm
-        initial={fieldsOf(dive)}
-        setUnsaved={setUnsaved}
-        onSave={async (fields) => {
-          await update(dive, fields);
-          setUnsaved(false);
-          navigate("/dives");
-        }}
-        onDelete={async () => {
-          await remove(dive);
-          setUnsaved(false);
-          navigate("/dives");
-        }}
-      />
+      <LoadProblem />
+      {dive ? (
+        <DiveForm
+          initial={fieldsOf(dive)}
+          setUnsaved={setUnsaved}
+          onSave={async (fields) => {
+            await update(dive, fields);
+            setUnsaved(false);
+            navigate("/dives");
+          }}
+          onDelete={async () => {
+            await remove(dive);
+            setUnsaved(false);
+            navigate("/dives");
+          }}
+        />
+      ) : (
+        // The empty page while the dive loads.
+        <div inert>
+          <DiveForm initial={{}} setUnsaved={setUnsaved} onSave={async () => {}} />
+        </div>
+      )}
     </>
   );
 }
@@ -109,7 +105,8 @@ interface FormProps extends PageProps {
   initial: DiveFields;
   /** Said at the top, such as that the last dive was saved. */
   status?: string | undefined;
-  intro?: (untouched: boolean) => ReactNode;
+  /** What can be copied from the last dive. */
+  trip?: DiveFields | undefined;
   onSave: (fields: DiveFields, another: boolean) => Promise<void>;
   /** Given when the dive already exists. */
   onDelete?: () => Promise<void>;
@@ -135,11 +132,12 @@ const COMMON: FieldKey[] = [
   "notes",
 ];
 
-function DiveForm({ initial, status, intro, setUnsaved, onSave, onDelete }: FormProps) {
+function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormProps) {
   const [units] = useUnits();
   const [draft, setDraft] = useState(() => toDraft(initial, units));
   const [shownUnits, setShownUnits] = useState(units);
   const [touched, setTouched] = useState(false);
+  const [filled, setFilled] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -150,6 +148,9 @@ function DiveForm({ initial, status, intro, setUnsaved, onSave, onDelete }: Form
     setShownUnits(units);
     setDraft(switchUnits(draft, units));
   }
+
+  // However the form is left, including with the browser's back button.
+  useEffect(() => () => setUnsaved(false), [setUnsaved]);
 
   const change = (next: Draft, key: FieldKey) => {
     setDraft(next);
@@ -173,7 +174,7 @@ function DiveForm({ initial, status, intro, setUnsaved, onSave, onDelete }: Form
 
   // After "Save and add the next", carry on typing.
   useEffect(() => {
-    if (status) form.current?.querySelector("input")?.focus({ preventScroll: true });
+    if (status) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
   }, [status]);
 
   const attempt = async (work: () => Promise<void>) => {
@@ -189,11 +190,15 @@ function DiveForm({ initial, status, intro, setUnsaved, onSave, onDelete }: Form
 
   const save = (another: boolean) => {
     const result = fromDraft(draft, initial);
-    if ("errors" in result) {
-      setErrors(result.errors);
+    // A half-typed time reads as empty, so only the browser knows it is there.
+    const time = form.current?.querySelector<HTMLInputElement>('input[type="time"]');
+    const errors: Errors = "errors" in result ? result.errors : {};
+    if (time?.validity.badInput) errors.entryTime = "Finish the time, or clear it.";
+    if ("errors" in result || errors.entryTime) {
+      setErrors(errors);
       setRefusals((count) => count + 1);
       setProblem("Not saved yet. Fix the fields marked above.");
-      if (Object.keys(result.errors).some((key) => !COMMON.includes(key as FieldKey))) {
+      if (Object.keys(errors).some((key) => !COMMON.includes(key as FieldKey))) {
         setOpen(true);
       }
       return;
@@ -243,18 +248,38 @@ function DiveForm({ initial, status, intro, setUnsaved, onSave, onDelete }: Form
       }}
     >
       <div className="form-top">
-        <p role="status">{status ?? "Fill in what you know. Everything can be left empty."}</p>
-        {intro?.(!touched)}
+        <p role="status">
+          {filled
+            ? "Filled in from your last dive. Change what's different."
+            : (status ?? "Fill in what you know. Everything can be left empty.")}
+        </p>
+        {trip && Object.keys(trip).length > 0 && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              const next = fillIn(draft, trip, units);
+              setDraft(next);
+              setOpen(open || usesMore(next));
+              setFilled(true);
+            }}
+          >
+            Same trip as the last one
+          </button>
+        )}
         <UnitsSwitch />
       </div>
 
       <div className="fields">
-        {text("siteName", "Dive site", { className: "field-wide field-name" })}
+        {text("siteName", "Dive site", { className: "field-wide field-name", grows: true })}
         {text("place", "Island, town or area")}
         {text("country", "Country")}
-        {text("year", "Year", { inputMode: "numeric" })}
-        {choice("month", "Month", MONTHS)}
-        {text("day", "Day", { inputMode: "numeric" })}
+        <fieldset className="field-date">
+          <legend className="visually-hidden">Date</legend>
+          {text("year", "Year", { inputMode: "numeric" })}
+          {choice("month", "Month", MONTHS)}
+          {text("day", "Day", { inputMode: "numeric" })}
+        </fieldset>
         {text("entryTime", "Time in, at the dive site", { type: "time" })}
         {number("maxDepthMeters", "Deepest")}
         {number("durationSeconds", "Dive time")}
@@ -420,13 +445,36 @@ interface TextProps extends FieldProps {
   inputMode?: "text" | "numeric" | "decimal";
   /** More than one line. */
   rows?: number;
+  /** One line of text that wraps instead of being cut off. */
+  grows?: boolean;
 }
 
-function TextField({ value, onChange, type = "text", inputMode, rows, ...field }: TextProps) {
+function TextField({
+  value,
+  onChange,
+  type = "text",
+  inputMode,
+  rows,
+  grows,
+  ...field
+}: TextProps) {
   return (
     <Field {...field}>
       {(props) =>
-        rows ? (
+        grows ? (
+          <textarea
+            {...props}
+            rows={1}
+            className="grows"
+            value={value}
+            onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, " "))}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }}
+          />
+        ) : rows ? (
           <textarea
             {...props}
             rows={rows}
@@ -457,14 +505,16 @@ function SelectField({
   return (
     <Field {...field}>
       {(props) => (
-        <select {...props} value={value} onChange={(event) => onChange(event.target.value)}>
-          <option value="">–</option>
-          {options.map(([option, name]) => (
-            <option key={option} value={option}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <div className="select">
+          <select {...props} value={value} onChange={(event) => onChange(event.target.value)}>
+            <option value="">–</option>
+            {options.map(([option, name]) => (
+              <option key={option} value={option}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
     </Field>
   );

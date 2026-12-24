@@ -3,7 +3,8 @@ import { Link, Redirect, Route, Router, Switch, useRoute } from "wouter";
 import "./App.css";
 import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivesPage } from "./DivesPage";
-import { LogProvider, useLog } from "./log";
+import { LogProvider } from "./log";
+import { NotFound } from "./NotFound";
 import { UnitsProvider } from "./units";
 
 export function App() {
@@ -19,13 +20,14 @@ export function App() {
         if (unsaved.current && !window.confirm("Leave without saving this dive?")) return;
         unsaved.current = false;
         navigate(to, options);
+        // Going back restores the place by itself.
+        if (!options?.replace) window.scrollTo(0, 0);
       }}
     >
       <UnitsProvider>
         <LogProvider>
           <Header />
           <main>
-            <LoadProblem />
             <Switch>
               <Route path="/dives/new">
                 <AddDivePage setUnsaved={setUnsaved} />
@@ -66,29 +68,5 @@ function Header() {
         </Link>
       )}
     </header>
-  );
-}
-
-function LoadProblem() {
-  const { problem, reload } = useLog();
-  if (!problem) return null;
-  return (
-    <div role="alert" className="notice">
-      <p>{problem}</p>
-      <button type="button" className="button" onClick={reload}>
-        Try again
-      </button>
-    </div>
-  );
-}
-
-export function NotFound() {
-  return (
-    <>
-      <h1 className="heading">Nothing here</h1>
-      <p className="notice">
-        <Link href="/dives">Go to your dives</Link>
-      </p>
-    </>
   );
 }

@@ -28,6 +28,17 @@
 
 .field label {
   display: block;
+  padding-bottom: var(--space-1);
+}
+
+.field-date {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .field-unit,
@@ -68,11 +79,34 @@
   resize: vertical;
 }
 
+.field .grows {
+  field-sizing: content;
+  resize: none;
+}
+
+.select {
+  position: relative;
+}
+
+.select select {
+  padding-right: var(--space-3);
+  appearance: none;
+}
+
+.select::after {
+  content: "▾";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
 .field [aria-invalid="true"] {
   border-bottom: 3px solid var(--ink);
 }
 
-.field-name input {
+.field-name textarea {
   font-size: var(--text-name);
   font-weight: 600;
   letter-spacing: var(--track-name);

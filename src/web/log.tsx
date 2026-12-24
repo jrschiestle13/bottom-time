@@ -41,6 +41,21 @@ export function LogProvider({ children }: { children: ReactNode }) {
     reload();
   }, [reload]);
 
+  /** If the dive has changed or gone, fetches the log again, so that opening it shows what's there. */
+  const change = useCallback(
+    async <T,>(work: () => Promise<T>): Promise<T> => {
+      try {
+        return await work();
+      } catch (error) {
+        if (error instanceof api.ApiError && (error.status === 409 || error.status === 404)) {
+          await reload();
+        }
+        throw error;
+      }
+    },
+    [reload],
+  );
+
   const log = useMemo<Log>(
     () => ({
       dives,
@@ -52,16 +67,16 @@ export function LogProvider({ children }: { children: ReactNode }) {
         return dive;
       },
       update: async (old, fields) => {
-        const dive = await api.updateDive(old, fields);
+        const dive = await change(() => api.updateDive(old, fields));
         setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
         return dive;
       },
       remove: async (dive) => {
-        await api.deleteDive(dive);
+        await change(() => api.deleteDive(dive));
         setDives((all) => all?.filter((other) => other.id !== dive.id));
       },
     }),
-    [dives, problem, reload],
+    [dives, problem, reload, change],
   );
 
   return <LogContext value={log}>{children}</LogContext>;
