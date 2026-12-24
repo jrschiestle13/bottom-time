@@ -55,17 +55,6 @@ export function DivesPage() {
         </p>
       )}
 
-      {pairs > 0 && (
-        <p className="notice">
-          {pairs === 1
-            ? "One dive looks like it was logged twice."
-            : `${pairs} dives look like they were logged twice.`}
-          <Link href="/dives/compare" className="button">
-            Compare
-          </Link>
-        </p>
-      )}
-
       {(all.length > 0 || (!dives && !problem)) && (
         <div className="dives-tools">
           <label className="dives-search">
@@ -95,6 +84,17 @@ export function DivesPage() {
             </fieldset>
           )}
         </div>
+      )}
+
+      {pairs > 0 && (
+        <p className="notice">
+          {pairs === 1
+            ? "One dive looks like it was logged twice."
+            : "Some dives look like they were logged more than once."}
+          <Link href="/dives/compare" className="button">
+            Compare
+          </Link>
+        </p>
       )}
 
       {all.length > 0 && shown.length === 0 && filtered && (

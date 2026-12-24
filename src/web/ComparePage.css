@@ -30,6 +30,10 @@
   font-weight: 600;
 }
 
+.compare-failure {
+  padding: var(--space-2) var(--gutter) 0;
+}
+
 .compare-actions {
   display: flex;
   flex-wrap: wrap;

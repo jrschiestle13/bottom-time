@@ -61,13 +61,18 @@ export async function updateDive(
 
 /**
  * Adds whole dives with their imports, from a backup or a watch. What is already here is left alone,
- * so this can be repeated and never overwrites anything: neither a dive with the same id, nor a dive
- * whose imports are all in the log already. Returns the ids of those that were added.
+ * so this can be repeated and never overwrites anything: neither a dive with the same id, on its own or
+ * combined with another, nor a dive whose imports are all in the log already. Returns the ids of those that were added.
  */
 export async function addDives(db: D1Database, dives: SavedDive[]): Promise<string[]> {
   const [ids, keys] = await db.batch<{ id: string } | { kind: SourceKind; key: string }>([
     db
-      .prepare("SELECT id FROM dives WHERE id IN (SELECT value FROM json_each(?))")
+      .prepare(
+        // Also those that are now part of another dive.
+        `SELECT value AS id FROM json_each(?1) WHERE value IN (SELECT id FROM dives
+           UNION SELECT part.value FROM dives, json_tree(data, '$.combined') AS part
+           WHERE part.key = 'id')`,
+      )
       .bind(JSON.stringify(dives.map(({ id }) => id))),
     db
       .prepare(
@@ -141,10 +146,9 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
 }
 
 /**
- * Puts dives in place of others, moving their imports along, all or nothing. Returns their new version, or
- * undefined if one of the
- * old ones is gone or has changed, if a new one would replace another dive, or if an import would be lost
- * or taken from another dive.
+ * Puts dives in place of others, moving their imports along, all or nothing. Returns their new version,
+ * or undefined if one of the old ones is gone or has changed, if a new one would replace another dive, or
+ * if an import would be lost or taken from another dive.
  */
 export async function regroupDives(
   db: D1Database,

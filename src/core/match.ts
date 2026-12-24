@@ -1,11 +1,13 @@
 import { z } from "zod";
-import { type Dive, FIELD_KEYS, versionSchema } from "./dive";
+import { type DiveFields, FIELD_KEYS, type FieldKey, versionSchema } from "./dive";
 import {
   type Combined,
   idSchema,
-  importedFields,
+  isPosition,
+  POSITION,
   type Source,
   type StoredDive,
+  same,
   shownFields,
   type Typed,
   typedSchema,
@@ -14,19 +16,27 @@ import {
 /** Used only where a dive has no length of its own. Most dives are longer. */
 const SHORT_DIVE = 30 * 60;
 
+/** More dives than anyone makes in a day. Comparing thousands with each other would freeze the page. */
+const BUSIEST_DAY = 50;
+
 /** Pairs that look like one dive logged twice, and that nobody has called different yet. */
 export function likelyPairs(dives: StoredDive[]): [StoredDive, StoredDive][] {
-  const days = new Map<string, { dive: StoredDive; shown: ReturnType<typeof shownFields> }[]>();
+  const days = new Map<number, { dive: StoredDive; shown: DiveFields }[]>();
   for (const dive of dives) {
     const shown = shownFields(dive.fields, dive.sources);
-    // A year or a month is not enough to go on.
-    if (shown.date?.length !== 10) continue;
-    days.set(shown.date, [...(days.get(shown.date) ?? []), { dive, shown }]);
+    const day = dayOf(shown);
+    if (day === undefined) continue;
+    const others = days.get(day);
+    if (others) others.push({ dive, shown });
+    else days.set(day, [{ dive, shown }]);
   }
   const pairs: [StoredDive, StoredDive][] = [];
-  for (const day of days.values()) {
-    day.forEach((a, index) => {
-      for (const b of day.slice(index + 1)) {
+  for (const [day, today] of days) {
+    // The next day too, for a dive around midnight.
+    const tomorrow = days.get(day + 1) ?? [];
+    if (today.length + tomorrow.length > BUSIEST_DAY) continue;
+    today.forEach((a, index) => {
+      for (const b of [...today.slice(index + 1), ...tomorrow]) {
         if (!canBeSame(a.dive, b.dive)) continue;
         if (overlap(a.shown, b.shown) || similar(a.shown, b.shown)) pairs.push([a.dive, b.dive]);
       }
@@ -37,40 +47,61 @@ export function likelyPairs(dives: StoredDive[]): [StoredDive, StoredDive][] {
 
 /** Every other dive of that day that could be this one, likely or not. */
 export function sameDay(dive: StoredDive, dives: StoredDive[]): StoredDive[] {
-  const { date } = shownFields(dive.fields, dive.sources);
-  return dives.filter(
-    (other) =>
-      other.id !== dive.id &&
-      date !== undefined &&
-      shownFields(other.fields, other.sources).date === date &&
-      !shareKind(dive, other),
-  );
+  const shown = shownFields(dive.fields, dive.sources);
+  return dives.filter((other) => {
+    if (other.id === dive.id || shareKind(dive, other)) return false;
+    const theirs = shownFields(other.fields, other.sources);
+    return (shown.date !== undefined && shown.date === theirs.date) || overlap(shown, theirs);
+  });
 }
 
 /** One watch, or one SSI account, doesn't log the same dive twice. */
 const shareKind = (a: StoredDive, b: StoredDive) =>
   a.sources.some(({ kind }) => b.sources.some((other) => other.kind === kind));
 
-function canBeSame(a: StoredDive, b: StoredDive) {
-  if (a.fields.differentFrom?.includes(b.id) || b.fields.differentFrom?.includes(a.id))
-    return false;
-  return !shareKind(a, b);
+/** Every dive that is in this one, and every dive that one of those was said not to be. */
+function answersOf({ id, fields }: Pick<StoredDive, "id" | "fields">): {
+  ids: string[];
+  differentFrom: string[];
+} {
+  const parts = (fields.combined ?? []).map(answersOf);
+  return {
+    ids: [id, ...parts.flatMap(({ ids }) => ids)],
+    differentFrom: [
+      ...(fields.differentFrom ?? []),
+      ...parts.flatMap(({ differentFrom }) => differentFrom),
+    ],
+  };
 }
 
-type Shown = Pick<Dive, "entryTime" | "durationSeconds" | "maxDepthMeters">;
+function canBeSame(a: StoredDive, b: StoredDive) {
+  const [one, two] = [answersOf(a), answersOf(b)];
+  const turnedDown =
+    one.differentFrom.some((id) => two.ids.includes(id)) ||
+    two.differentFrom.some((id) => one.ids.includes(id));
+  return !turnedDown && !shareKind(a, b);
+}
 
-const secondsOf = (time: string) => {
-  const [hours, minutes] = time.split(":").map(Number);
-  return ((hours ?? 0) * 60 + (minutes ?? 0)) * 60;
-};
+type Shown = Pick<DiveFields, "date" | "entryTime" | "durationSeconds" | "maxDepthMeters">;
 
-/** Compares clocks at the dive site, which is all that SSI has. */
+/** Days since 1970. A year or a month is not enough to go on. */
+const dayOf = ({ date }: Shown) =>
+  date?.length === 10 ? Date.parse(date) / 86_400_000 : undefined;
+
+/** The start in seconds, by the clock at the dive site. That is all that SSI has. */
+function startOf(dive: Shown): number | undefined {
+  const day = dayOf(dive);
+  if (day === undefined || !dive.entryTime) return undefined;
+  const [hours = 0, minutes = 0] = dive.entryTime.split(":").map(Number);
+  return ((day * 24 + hours) * 60 + minutes) * 60;
+}
+
 function overlap(a: Shown, b: Shown): boolean {
-  if (!a.entryTime || !b.entryTime) return false;
-  const [startA, startB] = [secondsOf(a.entryTime), secondsOf(b.entryTime)];
+  const [startA, startB] = [startOf(a), startOf(b)];
+  if (startA === undefined || startB === undefined) return false;
   return (
-    startA < startB + (b.durationSeconds ?? SHORT_DIVE) &&
-    startB < startA + (a.durationSeconds ?? SHORT_DIVE)
+    startA < startB + (b.durationSeconds || SHORT_DIVE) &&
+    startB < startA + (a.durationSeconds || SHORT_DIVE)
   );
 }
 
@@ -79,6 +110,7 @@ function overlap(a: Shown, b: Shown): boolean {
  * still set to home.
  */
 function similar(a: Shown, b: Shown): boolean {
+  if (a.date !== b.date) return false;
   const near = (x: number | undefined, y: number | undefined, least: number) =>
     x === undefined || y === undefined ? undefined : Math.abs(x - y) <= Math.max(least, x * 0.1);
   const checks = [
@@ -116,31 +148,33 @@ export function regroup(dives: StoredDive[], { from, to }: Regroup, version: num
   }));
 }
 
-/** Makes one dive of two. What was typed for the first wins, and the second fills the gaps. */
-export function combine(first: StoredDive, second: StoredDive): Regroup {
-  const { combined: earlier = [], cleared = [], ...typed } = first.fields;
-  const { combined: others = [], ...added } = second.fields;
-  const { cleared: alsoCleared = [], differentFrom: _, ...values } = added;
+/** Whether somebody typed or emptied a field. A position counts as one, so that it is never half of each. */
+const isEdited = (key: FieldKey, { cleared, ...typed }: Typed) =>
+  (isPosition(key) ? POSITION : [key]).some(
+    (one) => typed[one] !== undefined || cleared?.includes(one),
+  );
 
-  const imported = importedFields(first.sources);
-  const isOpen = (key: (typeof FIELD_KEYS)[number]) =>
-    typed[key] === undefined && imported[key] === undefined && !cleared.includes(key);
-  const filled = FIELD_KEYS.filter((key) => values[key] !== undefined && isOpen(key));
-  const emptied = alsoCleared.filter(isOpen);
+/**
+ * Makes one dive of two. What was typed for the first wins, then what was typed for the second, and then
+ * what the imports say.
+ */
+export function combine(first: StoredDive, second: StoredDive): Regroup {
+  const { combined = [], cleared = [], ...typed } = first.fields;
+  const filled = FIELD_KEYS.filter(
+    (key) => isEdited(key, second.fields) && !isEdited(key, first.fields),
+  );
+  const theirs = shownFields(second.fields, second.sources);
+  const emptied = [...cleared, ...filled.filter((key) => theirs[key] === undefined)];
 
   const fields: Typed = {
     ...typed,
-    ...Object.fromEntries(filled.map((key) => [key, values[key]])),
-    ...(cleared.length + emptied.length > 0 && { cleared: [...cleared, ...emptied] }),
+    ...Object.fromEntries(
+      filled.filter((key) => theirs[key] !== undefined).map((key) => [key, theirs[key]]),
+    ),
+    ...(emptied.length > 0 && { cleared: emptied }),
     combined: [
-      ...earlier,
-      ...others,
-      {
-        id: second.id,
-        fields: added,
-        sources: idsOf(second.sources),
-        filled: [...filled, ...emptied],
-      },
+      ...combined,
+      { id: second.id, fields: second.fields, sources: idsOf(second.sources), filled },
     ],
   };
   return {
@@ -151,32 +185,30 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
 
 /** Undoes that. What was changed since stays with the first dive. */
 export function separate(dive: StoredDive, part: Combined): Regroup {
-  const { combined = [], cleared: allCleared = [], ...typed } = dive.fields;
-  // A field that was taken over without a value is one that had been emptied.
-  const cleared = allCleared.filter(
-    (key) => !part.filled.includes(key) || part.fields[key] !== undefined,
+  const { combined = [], cleared = [], differentFrom = [], ...typed } = dive.fields;
+  const [left, taken] = [false, true].map((isTheirs) =>
+    dive.sources.filter(({ id }) => part.sources.includes(id) === isTheirs),
   );
+  const theirs = shownFields(part.fields, taken ?? []);
+  const isTheirs = (key: FieldKey) => part.filled.includes(key) && same(typed[key], theirs[key]);
   const rest = combined.filter(({ id }) => id !== part.id);
-  const taken = part.filled.filter(
-    (key) => JSON.stringify(typed[key]) === JSON.stringify(part.fields[key]),
-  );
-  const kept = Object.fromEntries(
-    Object.entries(typed).filter(([key]) => !(taken as string[]).includes(key)),
-  ) as Typed;
-  const apart = [...new Set([...(kept.differentFrom ?? []), part.id])];
+  const emptied = cleared.filter((key) => !isTheirs(key));
+
+  const fields: Typed = {
+    ...Object.fromEntries(
+      FIELD_KEYS.filter((key) => typed[key] !== undefined && !isTheirs(key)).map((key) => [
+        key,
+        typed[key],
+      ]),
+    ),
+    ...(emptied.length > 0 && { cleared: emptied }),
+    differentFrom: [...new Set([...differentFrom, part.id])],
+    ...(rest.length > 0 && { combined: rest }),
+  };
   return {
     from: [versionOf(dive)],
     to: [
-      {
-        id: dive.id,
-        fields: {
-          ...kept,
-          ...(cleared.length > 0 && { cleared }),
-          differentFrom: apart,
-          ...(rest.length > 0 && { combined: rest }),
-        },
-        sources: idsOf(dive.sources).filter((id) => !part.sources.includes(id)),
-      },
+      { id: dive.id, fields, sources: idsOf(left ?? []) },
       { id: part.id, fields: part.fields, sources: part.sources },
     ],
   };

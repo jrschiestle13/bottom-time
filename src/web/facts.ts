@@ -12,7 +12,11 @@ export const known = (rows: [string, string | false | undefined][]) =>
 const capital = (text: string | undefined) => text && text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What a dive has beyond its headline numbers, sorted under headings. */
-export function sectionsOf(dive: DiveFields, units: UnitSystem): [title: string, rows: Rows][] {
+export function sectionsOf(
+  dive: DiveFields,
+  units: UnitSystem,
+  numberTanks = (dive.tanks?.length ?? 0) > 1,
+): [title: string, rows: Rows][] {
   const { minWaterTempCelsius: cold, maxWaterTempCelsius: warm, tanks = [] } = dive;
   const show = (value: number | undefined, measure: Measure) =>
     value !== undefined && format(value, measure, units);
@@ -41,7 +45,7 @@ export function sectionsOf(dive: DiveFields, units: UnitSystem): [title: string,
       "Gear",
       known([
         ...tanks.flatMap((tank, index): [string, string | false | undefined][] => {
-          const which = tanks.length > 1 ? ` ${index + 1}` : "";
+          const which = numberTanks ? ` ${index + 1}` : "";
           return [
             [`Gas${which}`, tank.oxygenPercent !== undefined && gasName(tank.oxygenPercent)],
             [
@@ -83,7 +87,7 @@ function pressures(
 }
 
 /** Everything a dive has, as one list. */
-export function allFacts(dive: DiveFields, units: UnitSystem): Rows {
+export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boolean): Rows {
   const show = (value: number | undefined, measure: Measure) =>
     value !== undefined && format(value, measure, units);
   return [
@@ -99,7 +103,7 @@ export function allFacts(dive: DiveFields, units: UnitSystem): Rows {
       ["Seen", dive.wildlife?.map(({ name }) => name).join(", ")],
       ["Notes", dive.notes],
     ]),
-    ...sectionsOf(dive, units).flatMap(([, rows]) => rows),
+    ...sectionsOf(dive, units, numberTanks).flatMap(([, rows]) => rows),
   ];
 }
 

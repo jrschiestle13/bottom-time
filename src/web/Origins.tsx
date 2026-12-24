@@ -1,18 +1,25 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { Dive } from "../core/dive";
 import { sameDay, separate } from "../core/match";
 import type { Combined } from "../core/source";
-import { Section } from "./DivePage";
 import { KINDS } from "./facts";
 import { messageOf, useLog } from "./log";
 import "./Origins.css";
+import { Section } from "./Section";
 
 /** Where a dive's values came from, and the way to join it with another one or take it apart. */
 export function Origins({ dive }: { dive: Dive }) {
   const { dives = [], regroup } = useLog();
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
+  /** The dive that was just taken out of this one. */
+  const [apart, setApart] = useState<string>();
+  const status = useRef<HTMLParagraphElement>(null);
+  // The button that was pressed is gone, and keyboard focus with it.
+  useEffect(() => {
+    if (apart) status.current?.focus();
+  }, [apart]);
   const { sources, fields } = dive.stored;
   const { combined = [] } = fields;
 
@@ -28,7 +35,7 @@ export function Origins({ dive }: { dive: Dive }) {
     dive.stored,
     dives.map(({ stored }) => stored),
   );
-  if (sources.length === 0 && combined.length === 0 && others.length === 0) return null;
+  if (sources.length === 0 && combined.length === 0 && others.length === 0 && !apart) return null;
 
   const takeApart = async (part: Combined) => {
     if (busy) return;
@@ -36,6 +43,7 @@ export function Origins({ dive }: { dive: Dive }) {
     setFailure(undefined);
     try {
       await regroup(separate(dive.stored, part));
+      setApart(part.id);
     } catch (error) {
       setFailure(messageOf(error));
     }
@@ -44,6 +52,14 @@ export function Origins({ dive }: { dive: Dive }) {
 
   return (
     <Section title="Logged in">
+      {apart && (
+        <p className="origins-apart" ref={status} tabIndex={-1}>
+          Now two dives again.
+          <Link href={`/dives/${apart}`} className="button">
+            Open the other one
+          </Link>
+        </p>
+      )}
       <ul className="plain-list origins">
         <li>{nameOf(own)}</li>
         {combined.map((part) => (

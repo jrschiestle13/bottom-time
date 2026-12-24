@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
@@ -9,6 +8,7 @@ import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { Origins } from "./Origins";
+import { Section } from "./Section";
 import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 
@@ -122,15 +122,6 @@ function Details({ dive }: { dive: Dive }) {
         <Origins dive={dive} />
       </div>
     </>
-  );
-}
-
-export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2>{title}</h2>
-      {children}
-    </section>
   );
 }
 

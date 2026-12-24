@@ -9,7 +9,7 @@ import {
 } from "react";
 import type { Dive, DiveFields } from "../core/dive";
 import { type Regroup, regroup } from "../core/match";
-import { toDive } from "../core/source";
+import { type StoredDive, toDive } from "../core/source";
 import * as api from "./api";
 
 interface Log {
@@ -24,7 +24,7 @@ interface Log {
   /** Makes one dive of two, or two of one. */
   regroup: (change: Regroup) => Promise<void>;
   /** Remembers that two dives that look alike are not the same. */
-  markDifferent: (dive: Dive, other: Dive) => Promise<void>;
+  markDifferent: (dive: StoredDive, other: StoredDive) => Promise<void>;
 }
 
 const LogContext = createContext<Log | undefined>(undefined);
@@ -99,7 +99,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         });
       },
       markDifferent: async (one, two) => {
-        const dive = toDive(await change(() => api.markDifferent(one.stored, two.stored)));
+        const dive = toDive(await change(() => api.markDifferent(one, two)));
         setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
       },
     }),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Dive, type DiveFields, diveFieldsSchema, FIELD_KEYS } from "./dive";
+import { type Dive, type DiveFields, diveFieldsSchema, FIELD_KEYS, type FieldKey } from "./dive";
 
 /** Where a dive can be imported from. */
 export const sourceKindSchema = z.enum(["suunto", "ssi"]);
@@ -93,22 +93,23 @@ export type ReadResult = { found: Found[] } | { problem: string };
 
 /** Taken together from one source: half a time from each of two would be a time nobody recorded. */
 const TIME = ["date", "entryTime", "utcOffsetMinutes"] as const;
-const POSITION = ["latitude", "longitude"] as const;
+export const POSITION = ["latitude", "longitude"] as const;
+export const isPosition = (key: FieldKey) => key === "latitude" || key === "longitude";
 const MEASURED = [
   "durationSeconds",
   "maxDepthMeters",
   "avgDepthMeters",
   "minWaterTempCelsius",
   "maxWaterTempCelsius",
-] as const satisfies (keyof DiveFields)[];
-const TOGETHER: (keyof DiveFields)[][] = [[...TIME], [...POSITION]];
-const FROM_THE_WATCH = new Set<keyof DiveFields>([...TIME, ...POSITION, ...MEASURED]);
+] as const satisfies FieldKey[];
+const TOGETHER: FieldKey[][] = [[...TIME], [...POSITION]];
+const FROM_THE_WATCH = new Set<FieldKey>([...TIME, ...POSITION, ...MEASURED]);
 
 /** What the imports say about a dive: measurements from the watch first, the rest from SSI first. */
 export function importedFields(sources: Source[]): DiveFields {
   const watchFirst = [...sources].sort((a, b) => rank(a) - rank(b)).map(({ fields }) => fields);
   const ssiFirst = [...sources].sort((a, b) => rank(b) - rank(a)).map(({ fields }) => fields);
-  const result: Partial<Record<keyof DiveFields, unknown>> = {};
+  const result: Partial<Record<FieldKey, unknown>> = {};
   for (const key of FIELD_KEYS) {
     const order = FROM_THE_WATCH.has(key) ? watchFirst : ssiFirst;
     const group = TOGETHER.find((keys) => keys.includes(key)) ?? [key];
@@ -138,8 +139,10 @@ const editedSchema = diveFieldsSchema.extend({
 /** A dive that turned out to be the same as another, kept so that this can be undone. */
 const combinedSchema = z.strictObject({
   id: idSchema,
-  /** What had been typed for it. */
-  fields: editedSchema,
+  /** What had been typed for it. It may have been combined with others itself. */
+  get fields() {
+    return typedSchema;
+  },
   /** The imports it brought. */
   sources: z.array(idSchema),
   /** Which of its fields the other dive took over. */
@@ -149,7 +152,9 @@ export type Combined = z.infer<typeof combinedSchema>;
 
 /** What was typed in Bottom Time, which is all that an edit ever changes. */
 export const typedSchema = editedSchema.extend({
-  combined: z.array(combinedSchema).optional(),
+  get combined() {
+    return z.array(combinedSchema).optional();
+  },
 });
 export type Typed = z.infer<typeof typedSchema>;
 
@@ -181,15 +186,18 @@ export function shownFields(
 /** The other way round: what has to be kept as typed for the dive to be shown like this. */
 export function typedFrom(fields: DiveFields, { sources, fields: before }: StoredDive): Typed {
   const imported = importedFields(sources);
+  const { differentFrom, combined, cleared: emptied = [] } = before;
+  // The import may have come with another dive and leave with it again, so what was typed stays then.
+  const stays = (key: FieldKey) =>
+    combined !== undefined && (before[key] !== undefined || emptied.includes(key));
   const typed = Object.fromEntries(
-    Object.entries(fields).filter(
-      ([key, value]) => !same(value, imported[key as keyof DiveFields]),
-    ),
+    FIELD_KEYS.filter(
+      (key) => fields[key] !== undefined && (stays(key) || !same(fields[key], imported[key])),
+    ).map((key) => [key, fields[key]]),
   );
   const cleared = FIELD_KEYS.filter(
     (key) => imported[key] !== undefined && fields[key] === undefined,
   );
-  const { differentFrom, combined } = before;
   return {
     ...typed,
     ...(cleared.length > 0 && { cleared }),
@@ -199,7 +207,7 @@ export function typedFrom(fields: DiveFields, { sources, fields: before }: Store
 }
 
 /** Whether two values are equal, whatever order their keys are in. */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
   const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];

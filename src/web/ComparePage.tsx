@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Link, useSearchParams } from "wouter";
-import type { Dive } from "../core/dive";
+import { type Dive, FIELD_KEYS } from "../core/dive";
 import { combine, likelyPairs, regroup, sameDay } from "../core/match";
 import { type StoredDive, toDive } from "../core/source";
 import "./ComparePage.css";
@@ -12,7 +12,7 @@ import { UnitsSwitch, useUnits } from "./units";
 /** Two dives that may be one, side by side. One pair at a time, and nothing joins by itself. */
 export function ComparePage() {
   const { dives, ...log } = useLog();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [turnedDown, setTurnedDown] = useState<string[]>([]);
   const [status, setStatus] = useState<{ text: string; id?: string }>();
   const [failure, setFailure] = useState<string>();
@@ -65,6 +65,12 @@ export function ComparePage() {
           </p>
         )}
       </div>
+      {!dives && !log.problem && (
+        <div className="compare-line">
+          <p>{INTRO}</p>
+          <UnitsSwitch />
+        </div>
+      )}
       {dives && !pair && (
         <p className="notice">
           Nothing left to compare.
@@ -83,13 +89,15 @@ export function ComparePage() {
           onSame={(first, second) =>
             answer(async () => {
               await log.regroup(combine(first, second));
+              // The dive this was opened from may be the one that is now part of the other.
+              if (only) setParams({ dive: first.id }, { replace: true });
               return { text: "Now one dive. Its page can undo that.", id: first.id };
             })
           }
           onDifferent={(first, second) =>
             answer(async () => {
-              await log.markDifferent(toDive(first), toDive(second));
-              setTurnedDown([...turnedDown, second.id]);
+              await log.markDifferent(first, second);
+              setTurnedDown([...turnedDown, first.id, second.id]);
               return { text: "Kept as two dives." };
             })
           }
@@ -98,6 +106,8 @@ export function ComparePage() {
     </>
   );
 }
+
+const INTRO = "If it is one dive, the values in bold are shown and the rest is kept.";
 
 type Answer = (first: StoredDive, second: StoredDive) => void;
 
@@ -118,11 +128,13 @@ function Pair({
 }) {
   const [units] = useUnits();
   // What was typed for the first one wins, so that is the one with more of it.
-  const typed = (dive: StoredDive) => Object.keys(dive.fields).length;
+  const typed = ({ fields }: StoredDive) =>
+    FIELD_KEYS.filter((key) => fields[key] !== undefined).length;
   const [first, second] = typed(pair[1]) > typed(pair[0]) ? [pair[1], pair[0]] : pair;
   const [together] = regroup(pair, combine(first, second), 1);
 
-  const facts = (dive: Dive | undefined) => new Map(dive && allFacts(dive, units));
+  const numberTanks = [first, second].some((dive) => (toDive(dive).tanks?.length ?? 0) > 1);
+  const facts = (dive: Dive | undefined) => new Map(dive && allFacts(dive, units, numberTanks));
   const columns = [facts(toDive(first)), facts(toDive(second))];
   const result = facts(together && toDive(together));
   const labels = [...new Set([result, ...columns].flatMap((column) => [...column.keys()]))];
@@ -133,8 +145,8 @@ function Pair({
     <>
       <div className="compare-line">
         <p>
-          {left > 1 && `${left} to go. `}If it is one dive, the values in bold are shown and the
-          rest is kept.
+          {left > 1 && `${left} pairs to go. `}
+          {INTRO}
         </p>
         <UnitsSwitch />
       </div>
@@ -147,33 +159,44 @@ function Pair({
           </tr>
         </thead>
         <tbody>
-          {labels.map((label) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              {columns.map((column, index) => {
-                const value = column.get(label);
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: always the same two
-                  <td key={index}>
-                    {value === undefined ? (
-                      <>
-                        <span aria-hidden="true">–</span>
-                        <span className="visually-hidden">Not recorded</span>
-                      </>
-                    ) : value === result.get(label) ? (
+          {labels.map((label) => {
+            const value = result.get(label);
+            const values = columns.map((column) => column.get(label));
+            return (
+              <Fragment key={label}>
+                <tr>
+                  <th scope="row">{label}</th>
+                  {values.map((own, index) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: always the same two
+                    <td key={index}>
+                      {own === undefined ? (
+                        <>
+                          <span aria-hidden="true">–</span>
+                          <span className="visually-hidden">Not recorded</span>
+                        </>
+                      ) : own === value ? (
+                        <strong>{own}</strong>
+                      ) : (
+                        own
+                      )}
+                    </td>
+                  ))}
+                </tr>
+                {value !== undefined && !values.includes(value) && (
+                  <tr>
+                    <th scope="row">Together</th>
+                    <td colSpan={2}>
                       <strong>{value}</strong>
-                    ) : (
-                      value
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
       {failure && (
-        <p role="alert" className="compare-line">
+        <p role="alert" className="compare-line compare-failure">
           {failure}
         </p>
       )}

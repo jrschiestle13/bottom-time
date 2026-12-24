@@ -4,7 +4,7 @@ import { logbook } from "../../fixtures/logbook";
 import type { DiveFields } from "./dive";
 import { combine, likelyPairs, type Regroup, regroup, sameDay, separate } from "./match";
 import { readFile } from "./read";
-import { type SourceKind, type StoredDive, shownFields, type Typed } from "./source";
+import { type SourceKind, type StoredDive, shownFields, type Typed, typedFrom } from "./source";
 
 const dive = (id: string, imported: DiveFields, kind?: SourceKind, typed: Typed = {}) =>
   ({
@@ -16,6 +16,7 @@ const dive = (id: string, imported: DiveFields, kind?: SourceKind, typed: Typed 
 
 const pairs = (...dives: StoredDive[]) => likelyPairs(dives).map(([a, b]) => `${a.id}${b.id}`);
 const DAY = "2026-03-12";
+const at = (latitude: number, longitude: number) => ({ latitude, longitude });
 
 describe("finding the same dive twice", () => {
   it("finds the made-up dives that are in both files, and no others", () => {
@@ -44,6 +45,10 @@ describe("finding the same dive twice", () => {
     expect(pairs(watch, ssi("10:00"))).toEqual(["ab"]);
     expect(pairs(watch, ssi("10:49"))).toEqual(["ab"]);
     expect(pairs(watch, ssi("11:30"))).toEqual([]);
+    const late = dive("a", { date: "2026-02-28", entryTime: "23:58" }, "suunto");
+    const early = dive("b", { date: "2026-03-01", entryTime: "00:02", durationSeconds: 0 }, "ssi");
+    expect(pairs(late, early)).toEqual(["ab"]);
+    expect(sameDay(early, [late]).map(({ id }) => id)).toEqual(["a"]);
   });
 
   it("goes by depth and dive time when there is no time, or the clock was wrong", () => {
@@ -82,6 +87,13 @@ describe("finding the same dive twice", () => {
     expect(pairs(dive("a", same, "suunto"), turnedDown)).toEqual([]);
     expect(pairs(turnedDown, dive("a", same, "suunto"))).toEqual([]);
   });
+});
+
+it("isn't stopped by a day with thousands of dives", () => {
+  const many = Array.from({ length: 5000 }, (_, index) =>
+    dive(`${index}`, { date: DAY, entryTime: "10:00" }),
+  );
+  expect(likelyPairs(many)).toEqual([]);
 });
 
 describe("combining two dives", () => {
@@ -123,6 +135,18 @@ describe("combining two dives", () => {
     expect(b?.fields.rating).toBe(4);
   });
 
+  it("gives back what was typed after an edit, even if an import says the same", () => {
+    const hand = dive("h", { date: DAY, siteName: "Salt Pier", rating: 4 });
+    const [both] = regroup([hand, watch], combine(hand, watch), 2);
+    const [part] = both?.fields.combined ?? [];
+    if (!both || !part) throw new Error("nothing to undo");
+    const shown = shownFields(both.fields, both.sources);
+    const edited = { ...both, fields: typedFrom({ ...shown, suit: "3 mm" }, both) };
+    const [a, b] = regroup([edited], separate(edited, part), 3);
+    expect(a?.fields).toEqual({ ...hand.fields, suit: "3 mm", differentFrom: ["b"] });
+    expect(b?.fields).toEqual(watch.fields);
+  });
+
   it("can take in a third dive, and let go of either", () => {
     const ssi = dive("c", { date: DAY, siteName: "SALT PIER" }, "ssi");
     const all = [typed, watch, ssi];
@@ -133,5 +157,48 @@ describe("combining two dives", () => {
     const [a] = apply(separate(three, part), [three]);
     expect(a?.sources.map(({ kind }) => kind)).toEqual(["ssi"]);
     expect(a?.fields.combined?.map(({ id }) => id)).toEqual(["c"]);
+  });
+
+  it("can take in a dive that was combined itself, and undo both", () => {
+    const mine = dive("x", { siteName: "Salt Pier", suit: "3 mm", rating: 5 });
+    const [all] = regroup([mine, one], combine(mine, one), 3);
+    if (!all) throw new Error("nothing left");
+    expect(shownFields(all.fields, all.sources)).toMatchObject({ rating: 5, notes: "Mine" });
+    const [part] = all.fields.combined ?? [];
+    if (!part) throw new Error("nothing to undo");
+    const [a, b] = regroup([all], separate(all, part), 4);
+    expect(a).toEqual({ ...mine, version: 4, fields: { ...mine.fields, differentFrom: ["a"] } });
+    expect(b).toEqual({ ...one, version: 4 });
+    const [inner] = b?.fields.combined ?? [];
+    if (!b || !inner) throw new Error("nothing to undo");
+    expect(regroup([b], separate(b, inner), 5).map(({ sources }) => sources.length)).toEqual([
+      0, 1,
+    ]);
+  });
+
+  it("puts what was typed for either above what was imported for either", () => {
+    const suunto = dive("s", { date: DAY, maxDepthMeters: 30, ...at(12, -68) }, "suunto");
+    const hand = dive("h", { date: DAY, entryTime: "10:00", maxDepthMeters: 31 });
+    const [both] = regroup([suunto, hand], combine(suunto, hand), 2);
+    expect(both && shownFields(both.fields, both.sources)).toMatchObject({
+      maxDepthMeters: 31,
+      entryTime: "10:00",
+      ...at(12, -68),
+    });
+    const moved = dive("m", at(12.1, -68.1), "ssi", { latitude: 12.2 });
+    const [placed] = regroup([suunto, moved], combine(suunto, moved), 2);
+    expect(placed && shownFields(placed.fields, placed.sources)).toMatchObject(at(12.2, -68.1));
+  });
+
+  it("isn't offered a dive that one of its parts was said not to be", () => {
+    const other = dive("z", { date: DAY, maxDepthMeters: 30 });
+    const again = (typed: Typed) => {
+      const second = { ...watch, fields: { ...watch.fields, ...typed } };
+      return apply(combine(dive("a", {}), second))[0] as StoredDive;
+    };
+    expect(pairs(again({}), other)).toEqual(["az"]);
+    expect(pairs(again({ differentFrom: ["z"] }), other)).toEqual([]);
+    const turnedDown = { ...other, fields: { ...other.fields, differentFrom: ["b"] } };
+    expect(pairs(again({}), turnedDown)).toEqual([]);
   });
 });

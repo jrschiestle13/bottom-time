@@ -27,6 +27,16 @@ const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
 }));
 
 describe("backup", () => {
+  it("refuses dives combined with each other without end", () => {
+    const [before, after] = ['{"combined":[{"id":"a","fields":', ',"sources":[],"filled":[]}]}'];
+    const fields = `${before.repeat(3000)}{}${after.repeat(3000)}`;
+    const file = writeBackup([], new Date(0)).replace(
+      '"dives": []',
+      `"dives": [{"id":"a","version":1,"fields":${fields},"sources":[]}]`,
+    );
+    expect(readBackup(file)).toHaveProperty("problem");
+  });
+
   it("reads back exactly what it wrote", () => {
     const covered = new Set(dives.flatMap(({ fields }) => Object.keys(fields)));
     expect(FIELD_KEYS.filter((key) => !covered.has(key))).toEqual([]);

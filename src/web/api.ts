@@ -49,7 +49,10 @@ export async function updateDive({ stored }: Dive, fields: DiveFields): Promise<
 /** Remembers that two dives that look alike are not the same. */
 export async function markDifferent(dive: StoredDive, other: StoredDive): Promise<StoredDive> {
   const { id, version, fields } = dive;
-  const typed = { ...fields, differentFrom: [...(fields.differentFrom ?? []), other.id] };
+  const typed = {
+    ...fields,
+    differentFrom: [...new Set([...(fields.differentFrom ?? []), other.id])],
+  };
   const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
   return { ...dive, version: saved.version, fields: typed };
 }

@@ -191,17 +191,25 @@ describe("dive API", () => {
     expect((await call("GET", "/api/sources/2")).status).toBe(200);
     expect((await regroup(one)).status).toBe(409);
 
+    // An older backup doesn't bring back a dive that is now part of another.
+    const inside = { id: "old", fields: {}, sources: [], filled: [] };
+    const part = { id: "b", fields: { combined: [inside] }, sources: ["2"], filled: [] };
+    const fields = { notes: "both", combined: [part] };
+    await call("PUT", "/api/dives/a", { version: 2, fields });
+    await add(saved("b"), saved("old"));
+    expect((await list()).map(({ id }) => id)).toEqual(["a", "c"]);
+
     const two: Regroup = {
-      from: [{ id: "a", version: 2 }],
+      from: [{ id: "a", version: 3 }],
       to: [
         { id: "a", fields: {}, sources: ["1"] },
         { id: "b", fields: { rating: 3 }, sources: ["2"] },
       ],
     };
-    expect(await (await regroup(two)).json()).toEqual({ version: 3 });
+    expect(await (await regroup(two)).json()).toEqual({ version: 4 });
     const after = await list();
     expect(after.find(({ id }) => id === "a")?.sources.map(({ id }) => id)).toEqual(["1"]);
-    expect(after.find(({ id }) => id === "b")).toMatchObject({ version: 3, fields: { rating: 3 } });
+    expect(after.find(({ id }) => id === "b")).toMatchObject({ version: 4, fields: { rating: 3 } });
   });
 
   it("does nothing when a dive has changed or an import would be lost", async () => {
