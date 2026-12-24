@@ -631,6 +631,13 @@ describe("combining two dives", () => {
     const { fields } = only(regroup([fun, training], combine(fun, training), 2)[0]);
     expect(fields).toMatchObject({ purpose: "fun" });
     expect(fields).not.toHaveProperty("course");
+
+    const open = dive("c", { notes: "Cold" });
+    const both = only(regroup([open, training], combine(open, training), 2)[0]);
+    const part = only(both.fields.combined?.[0]);
+    const corrected = { ...both, fields: { ...both.fields, course: "Advanced" } };
+    const [first] = regroup([corrected], separate(corrected, part), 3);
+    expect(first?.fields).toMatchObject({ purpose: "training", course: "Advanced" });
   });
 
   it("never puts together half of two times or positions", () => {

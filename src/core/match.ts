@@ -288,10 +288,10 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   const left = dive.sources.filter((source) => !leaving.includes(source));
 
   const theirs = givenBy(part.fields, sourcesOf(part.sources));
-  // If half of a position was changed since, neither half leaves.
+  // If half of what belongs together was changed since, neither half leaves.
   const leaves = (key: DiveKey) =>
     part.filled.includes(key) &&
-    ([POSITION, TIME].find((group) => isOneOf(group, key)) ?? [key])
+    ([POSITION, TIME, PURPOSE].find((group) => isOneOf(group, key)) ?? [key])
       .filter((one) => part.filled.includes(one))
       .every((one) => same(typed[one], theirs[one])) &&
     (key !== "tanks" || same(typed.removedFromTanks, part.fields.removedFromTanks));

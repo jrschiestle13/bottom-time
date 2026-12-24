@@ -231,7 +231,7 @@ function Row({ dive }: { dive: Dive }) {
       <Link href={`/dives/${dive.id}`} className="row">
         <span className="row-number">{diveNumber}</span>
         <span className="row-name">
-          {siteName ?? "Site not recorded"}
+          <span className="row-site">{siteName ?? "Site not recorded"}</span>
           {dive.purpose === "training" && <span className="row-training">{purposeOf(dive)}</span>}
         </span>
         <span className="row-place">{placeOf(dive)}</span>

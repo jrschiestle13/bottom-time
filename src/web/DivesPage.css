@@ -137,9 +137,7 @@
 }
 
 .row-training {
-  /* Unlike a block, this isn't underlined with the name. */
-  display: inline-block;
-  width: 100%;
+  display: block;
   margin-top: var(--space-1);
   font-size: var(--text-small);
   font-weight: 500;
@@ -152,7 +150,7 @@
 }
 
 @media (hover: hover) {
-  .row:hover .row-name {
+  .row:hover .row-site {
     text-decoration: underline;
     text-decoration-thickness: 2px;
   }
