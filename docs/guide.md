@@ -11,6 +11,7 @@ empty.
 - [One dive](#one-dive)
 - [Add a dive](#add-a-dive)
 - [Import from Suunto and SSI](#import-from-suunto-and-ssi)
+- [On your phone](#on-your-phone)
 - [Put old dives on the map](#put-old-dives-on-the-map)
 - [Wildlife](#wildlife)
 - [Send a dive to SSI](#send-a-dive-to-ssi)
@@ -73,7 +74,7 @@ list of dives can show only those. Leave it open if you don't know: that isn't t
 ## Import from Suunto and SSI
 
 **Import**, at the bottom of every page, takes several files at once and shows what is in them before it adds
-anything. Choosing the same file twice does no harm.
+anything. Choosing the same file twice does no harm, and **Leave out** keeps a dive from being added.
 
 - **Suunto:** in the Suunto app, export a dive as JSON. That file has the depth, temperature, tank pressure and route.
 - **SSI:** a script gets your logbook out of SSI. [How to run it](../tools/README.md) says what to know first.
@@ -87,6 +88,19 @@ If a dive is in both, Bottom Time asks whether they are the same one. Then you g
 the notes from SSI in one dive, and nothing is lost: you can always take them apart again.
 
 ![Two records of one dive, side by side](guide/compare.webp)
+
+## On your phone
+
+On Android, open your copy in Chrome and choose **Install app** or **Add to Home screen** in its menu. Open it once
+from your home screen, with a connection. Then:
+
+- **Share a dive from the Suunto app:** export it as JSON, and choose Bottom Time where Android asks what to share it with. You see
+  what is in it before you add it. Without a connection it waits there, for a day. An SSI export, a file of more than 5 MB, or one that made
+  the page stop has to be chosen under **Import** instead.
+- **Read your log without a connection.** It says how old it is. The depth over time is there for your newest 20 dives and
+  others you opened before. The close-up map and the photos need a connection, and so does saving anything.
+
+This hasn't been tried with the real Suunto app yet. If Bottom Time isn't offered there, save the file and choose it under **Import**.
 
 ## Put old dives on the map
 
@@ -136,6 +150,10 @@ Your dives are in your own database, at Cloudflare. Some things come from elsewh
 EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
 The dive sites come with the app, so what you type as a dive's site goes nowhere.
+
+**The installed app keeps a copy of your log on that device**, for reading offline. Whoever can unlock the device can read it, even
+once your login has run out. To remove it, uninstall the app and clear the data of its site in Chrome. In an ordinary browser window, no
+dives are kept.
 
 ## Credits for the pictures
 

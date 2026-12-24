@@ -83,15 +83,35 @@ updates on merge.
 
 ## Phone
 
-Start with an installable web app (PWA). On Android an installed PWA can appear in the system share
-sheet and accept files, so the intended flow is: Suunto app → share the dive's JSON → Bottom Time.
-That may be all the phone app that's needed. If not, the same code can be wrapped for Android.
+An installable web app (PWA). On Android an installed PWA appears in the system share sheet and accepts
+files, so the flow is: Suunto app → share the dive's JSON → Bottom Time. That may be all the phone app
+that's needed. If not, the same code can be wrapped for Android. Not yet tried on a phone.
+
+- **The service worker** (`src/web/worker.ts`) is our own and small, and only an installed app has one. `tools/service-worker.ts` builds it with the
+  list of the app's files. Pages come from the network first, so that the login can ask, and from the
+  device after 3 seconds or without a connection. It never touches `/api` or the login's `/cdn-cgi`. A new version
+  takes over once no page uses the old one. `npm run dev` has none, since it would show old code.
+- **Waiting for the log** (`src/web/api.ts`), in every browser: loading gives up after 30 seconds in which nothing came, and
+  a change after 20 seconds or more, depending on how much is sent.
+- **What a device keeps.** Only an installed app keeps anything: every file of the app, the log as it last was, and the
+  readings of the newest 20 dives and of any others it has loaded, such as by opening one or by exporting them all
+  (`src/web/offline.ts`). So a borrowed computer keeps no dives. The copy isn't encrypted by us, and stays until the app's data is cleared.
+- **Offline is for reading.** The app says how old the copy is, and refuses to save. Edits aren't queued:
+  they could clash with changes made elsewhere, and a dive waiting on a phone is easily lost.
+- **A login that has run out** is told apart from no connection, because the login redirects and our server never does.
+  It asks to log in again, in a window of its own so that nothing typed is lost, and doesn't bring up the copy. A copy
+  that is already on the screen stays.
+- **Shared files** arrive as a POST to `/share`, which only the service worker answers. It holds them on the device until
+  they are added or left out, also through a login. Another website could send files there too, so nothing is added
+  before the owner says so, any of them can be left out, and at most 50 files and 20 MB wait, the newest ones. One larger than 5 MB
+  isn't taken this way, nor an SSI export, since a small one can unfold into more than a browser can hold. One that the page didn't get through isn't tried again. After a day they are
+  dropped the next time the app opens.
 
 ## Shape of the code
 
 `src/server` is the Worker: a small JSON API and nothing else. `cloudflare.config.ts` describes it, and
 `migrations/` holds the database changes, applied in order and never edited once live. `tools/` holds what
-is run by hand, apart from the app, and `data/` what ships with it but isn't ours.
+is run by hand or by the build, apart from the app, and `data/` what ships with it but isn't ours.
 
 | Request | Does |
 | --- | --- |

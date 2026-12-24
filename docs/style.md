@@ -4,7 +4,7 @@
 instrument, not a beach shop.
 
 Values live in `src/web/tokens.css`. Components use those variables for every colour, size and space,
-never raw values. (`index.html` repeats the two page colours for the browser's own bar.)
+never raw values. (`index.html` repeats the two page colours for the browser's own bar, and `manifest.webmanifest` the dark one.)
 
 ## Reference screens
 
@@ -99,7 +99,8 @@ The dial of a dive: 24 spaced ticks, one of them yellow, that stop short of a B 
 the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks below 48 px.
 
 - Header: logo and name, or the logo alone on a phone. Browser tab: the small logo.
-- Home screen: `apple-touch-icon.png`, the large logo at 180 px. Render it again when that changes.
+- Home screen: `apple-touch-icon.png`, the large logo at 180 px. `icon-192.png` and
+  `icon-512.png` are the same, and `icon-maskable.png` has room around it for Android to cut. Render them again when it changes.
 - Page titles and running text: the name alone.
 - Always on its own dark square, in light and dark. Never redraw it in other colours.
 
@@ -128,6 +129,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   with nothing in it isn't shown.
 - **Loading:** the page's rules and headings at once, with the values left blank. No spinner.
 - **Error:** said in words, next to what caused it, with what to do. There is no error red.
+- **The log can't be reached, or the login has run out:** a bar at the foot of the screen on every page, so
+  that it moves nothing while someone reads or types. The enlarged map covers it until it is closed.
 
 ## Forms
 

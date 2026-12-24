@@ -10,6 +10,7 @@ import {
   seriesSchema,
   typedFrom,
 } from "../core/source";
+import { keepReadings, readReadings } from "./offline";
 import { unpack } from "./pack";
 
 /** A problem with a message meant for the person using the app. */
@@ -23,26 +24,80 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent to the window when the login has run out, so that every page can offer it, whatever was asked for. */
+export const LOGGED_OUT = "logged-out";
+export const LOGIN_RAN_OUT = "Your login has run out.";
+
+/** Nobody answered. */
+export class Unreachable extends ApiError {
+  constructor() {
+    super("Can't reach the log. Check your connection.");
+  }
+}
+
 /** Trying again doesn't help. */
 export class DamagedReadings extends ApiError {}
 
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let response: Response;
+/**
+ * How long to wait while nothing comes, in milliseconds. A connection can be there and still bring nothing. A change
+ * gets as long as a slow connection needs to send it.
+ */
+const patience = (body?: string) => (body === undefined ? 30_000 : 20_000 + body.length / 20);
+
+/** Fetches a whole answer. What comes slowly isn't cut off, only what has stopped coming. */
+async function fetchText(
+  path: string,
+  init: RequestInit & { body?: string },
+  signal?: AbortSignal,
+) {
+  const stop = new AbortController();
+  const giveUp = () => stop.abort();
+  signal?.addEventListener("abort", giveUp);
+  let timer = setTimeout(giveUp, patience(init.body));
   try {
-    response = await fetch(`/api${path}`, {
-      method,
-      ...(body !== undefined && {
-        body: JSON.stringify(body),
-        headers: { "Content-Type": "application/json" },
-      }),
-    });
+    const response = await fetch(path, { ...init, signal: stop.signal });
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
+      text += decoder.decode(part.value, { stream: true });
+      clearTimeout(timer);
+      timer = setTimeout(giveUp, patience());
+    }
+    return { response, text: text + decoder.decode() };
   } catch {
-    throw new ApiError(
-      "Can't reach the log. Check your connection, or reload the page to log in again.",
-    );
+    throw new Unreachable();
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", giveUp);
+  }
+}
+
+async function send<T>(
+  method: string,
+  path: string,
+  content?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const init = {
+    method,
+    // Our own server never sends anyone elsewhere. The login in front does.
+    redirect: "manual" as const,
+    ...(content !== undefined && {
+      body: JSON.stringify(content),
+      headers: { "Content-Type": "application/json" },
+    }),
+  };
+  const { response, text } = await fetchText(`/api${path}`, init, signal);
+  const answer = parse(text);
+  // A 403 that isn't from our own server says nothing about the login.
+  const wasOurs = response.status === 403 && answer?.error;
+  if (response.type === "opaqueredirect" || response.status === 401 || wasOurs) {
+    // Only opening a page brings up the login.
+    window.dispatchEvent(new Event(LOGGED_OUT));
+    throw new ApiError(LOGIN_RAN_OUT);
   }
   if (response.status === 204) return undefined as T;
-  const answer = await response.json().catch(() => undefined);
   if (!response.ok || answer === undefined) {
     const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
     throw new ApiError(message, response.status);
@@ -50,7 +105,16 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return answer as T;
 }
 
-export const listDives = () => send<StoredDive[]>("GET", "/dives");
+function parse(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+export const listDives = (signal?: AbortSignal) =>
+  send<StoredDive[]>("GET", "/dives", undefined, signal);
 export const createDive = (fields: DiveFields) => send<StoredDive>("POST", "/dives", fields);
 /** Sends only what differs from the dive's imports, which an edit never changes. */
 export async function updateDive({ stored }: Dive, fields: DiveFields): Promise<StoredDive> {
@@ -100,11 +164,25 @@ export const mayHaveSeries = (dive: StoredDive) => withReadings(dive).length > 0
 /** Unpacked. Far more than a dive has: this is a stop for files made to fill the memory. */
 const MOST_CHARACTERS = 20_000_000;
 
+/** From the copy on this device if it has one, since they never change. */
+async function packedSeries(id: string): Promise<string | undefined> {
+  const kept = await readReadings(id);
+  if (kept) return kept.series;
+  const { series } = await send<SourceFiles>("GET", `/sources/${id}`);
+  await keepReadings(id, series);
+  return series;
+}
+
+/** Copies the readings of a dive to this device. */
+export async function keepOffline(dive: StoredDive): Promise<void> {
+  for (const { id } of withReadings(dive)) await packedSeries(id);
+}
+
 /** The readings of the first import that has a profile. */
 export async function fetchSeries(dive: StoredDive): Promise<Series | undefined> {
   let damaged = false;
   for (const { id } of withReadings(dive)) {
-    const { series } = await send<SourceFiles>("GET", `/sources/${id}`);
+    const series = await packedSeries(id);
     if (!series) continue;
     const data = await unpack(series, MOST_CHARACTERS)
       .then((text) => seriesSchema.parse(JSON.parse(text)))

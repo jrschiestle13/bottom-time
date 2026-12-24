@@ -28,8 +28,9 @@ import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
+import { Unreachable } from "./api";
 import { LoadProblem } from "./LoadProblem";
-import { messageOf, useLog } from "./log";
+import { messageOf, useClearOnceBack, useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
@@ -161,6 +162,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const [filled, setFilled] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string>();
+  useClearOnceBack(setProblem);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
@@ -224,7 +226,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     if (status) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
   }, [status]);
 
-  const attempt = async (work: () => Promise<() => void>) => {
+  const attempt = async (what: "saved" | "deleted", work: () => Promise<() => void>) => {
     // Enter in a text field can come again before the buttons are switched off.
     if (running.current) return;
     running.current = true;
@@ -236,7 +238,12 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
       setUnsaved(false);
       next();
     } catch (error) {
-      setProblem(messageOf(error));
+      setProblem(
+        error instanceof Unreachable
+          ? // It may have arrived, with only the answer lost.
+            `Can't reach the log, so this may not be ${what} yet. Check your connection.`
+          : `Not ${what} yet. ${messageOf(error)}`,
+      );
       setBusy(false);
       running.current = false;
     }
@@ -257,7 +264,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
       }
       return;
     }
-    attempt(() => onSave(result.fields, another));
+    attempt("saved", () => onSave(result.fields, another));
   };
 
   const text = (key: TextKey, label: string, props: Partial<TextProps> = {}) => (
@@ -450,7 +457,8 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
             aria-disabled={busy}
             onClick={() => {
               // Asking during a save would be for nothing.
-              if (!busy && window.confirm("Delete this dive for good?")) attempt(onDelete);
+              if (!busy && window.confirm("Delete this dive for good?"))
+                attempt("deleted", onDelete);
             }}
           >
             Delete dive
