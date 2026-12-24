@@ -59,7 +59,8 @@
   gap: var(--space-3);
 }
 
-.import-extras {
+.import-rows .import-extras {
+  margin-top: var(--space-1);
   color: var(--muted);
 }
 

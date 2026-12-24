@@ -65,6 +65,8 @@ export function ImportPage() {
   useClearOnceBack(setFailure);
   /** Whether something in the files that belongs to no dive was too large to keep. */
   const [lost, setLost] = useState(false);
+  /** Whether some of what was shared couldn't be taken. */
+  const [wasTooMuch, setWasTooMuch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
@@ -93,6 +95,8 @@ export function ImportPage() {
 
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
+    // Chosen by hand, as the message asks.
+    if (files.some(({ path }) => !path)) setWasTooMuch(false);
     const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
     for (const { file, path } of files) {
       const show = async () => {
@@ -109,7 +113,6 @@ export function ImportPage() {
   // From another app's share menu, by way of the service worker. Also what is left from before.
   const [params, setParams] = useSearchParams();
   const [nothingCame, setNothingCame] = useState(false);
-  const [wasTooMuch, setWasTooMuch] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the page opens
   useEffect(() => {
     let isGone = false;
@@ -145,6 +148,8 @@ export function ImportPage() {
   const toggle = (id: string) => {
     const isOut = items.find((item) => item.id === id)?.state === "left out";
     mark(id, { state: isOut ? "new" : "left out" });
+    // With nothing left to add, why adding failed no longer matters.
+    if (!isOut && waiting.length === 1) setFailure(undefined);
   };
 
   const add = async () => {
@@ -271,7 +276,7 @@ export function ImportPage() {
             <p role="status">{summary}</p>
             <UnitsSwitch />
           </div>
-          {failure && waiting.length > 0 && (!problem || isLoggedOut) && (
+          {failure && (!problem || isLoggedOut) && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
             </p>

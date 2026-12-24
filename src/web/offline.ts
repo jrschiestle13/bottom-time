@@ -102,10 +102,10 @@ const READING = "reading-shared";
  * Remembers which file is being read until that is done. One that crashes the page, or takes so long that someone
  * closes it, would do so every time, so it doesn't get a second chance.
  */
-export async function readOnce<T>(path: string, read: () => Promise<T>): Promise<T> {
+export async function readOnce(path: string, read: () => Promise<void>): Promise<void> {
   await attempt(async () => localStorage.setItem(READING, path));
   try {
-    return await read();
+    await read();
   } finally {
     await attempt(async () => localStorage.removeItem(READING));
   }

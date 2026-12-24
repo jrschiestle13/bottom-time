@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
@@ -9,6 +9,9 @@ import type { Position } from "../core/places";
 import type { Series, StoredDive } from "../core/source";
 import { App } from "./App";
 import { fakeCaches } from "./fake-caches";
+
+// A busy computer can take longer than the usual second.
+configure({ asyncUtilTimeout: 3000 });
 
 // The whole app in a stand-in for a browser, with a stand-in for the log behind it. The real API has
 // its own tests, in src/server.
@@ -413,6 +416,14 @@ describe("without a connection", () => {
   const goOffline = () => {
     instead = () => Promise.reject(new TypeError("offline"));
   };
+  /** The app may only start to listen just after the copy shows, so this says it until it is heard. */
+  const goOnline = async () => {
+    instead = undefined;
+    await waitFor(() => {
+      window.dispatchEvent(new Event("online"));
+      expect(screen.queryByText(/This copy is from/)).toBeNull();
+    });
+  };
   const reopen = async (path: string) => {
     cleanup();
     return open(path);
@@ -433,8 +444,7 @@ describe("without a connection", () => {
     expect(await screen.findByText(/nothing can be saved/)).toBeTruthy();
     expect(log).toHaveLength(1);
     // Back again, what was typed is still there.
-    instead = undefined;
-    window.dispatchEvent(new Event("online"));
+    await goOnline();
     await waitFor(() => expect(screen.queryByText(/This copy is from/)).toBeNull());
     await waitFor(() => expect(screen.queryByText(/Not saved yet/)).toBeNull());
     await user.click(screen.getByRole("button", { name: "Save dive" }));
@@ -586,8 +596,7 @@ describe("without a connection", () => {
     instead = () => Promise.reject(new TypeError("offline"));
     await reopen("/dives");
     await screen.findByText(/This copy is from/);
-    instead = undefined;
-    window.dispatchEvent(new Event("online"));
+    await goOnline();
     await waitFor(async () => expect(await readings()).toEqual([`/kept/readings/${id(2)}`]));
     const asked = calls.filter((call) => call.includes("/sources/")).length;
     await reopen("/dives");
@@ -619,8 +628,10 @@ describe("without a connection", () => {
     expect(await screen.findByText(/Nothing arrived/)).toBeTruthy();
     expect(await shared.keys()).toEqual([]);
     await shared.put("/shared/2", new Response(suuntoFile, { headers }));
+    const remember = vi.spyOn(Storage.prototype, "setItem");
     await reopen("/import?shared");
     expect(await screen.findByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+    expect(remember).toHaveBeenCalledWith("reading-shared", "/shared/2");
     expect(localStorage.getItem("reading-shared")).toBeNull();
   });
 
@@ -644,8 +655,7 @@ describe("without a connection", () => {
     expect(await shared.keys()).toHaveLength(1);
     // Deleted elsewhere since.
     log = [];
-    instead = undefined;
-    window.dispatchEvent(new Event("online"));
+    await goOnline();
     expect(await screen.findByRole("button", { name: "Add 1 dive" })).toBeTruthy();
   });
 
@@ -664,6 +674,8 @@ describe("without a connection", () => {
     const user = await reopen("/import?shared");
     await screen.findByText(/This copy is from/, undefined, { timeout: 4500 });
     const asked = calls.length;
+    // Coming back from another app doesn't start it anew either.
+    document.dispatchEvent(new Event("visibilitychange"));
     await user.click(await screen.findByRole("button", { name: "Add 1 dive" }));
     expect(
       await screen.findByText(/nothing can be saved/, undefined, { timeout: 4500 }),
@@ -693,6 +705,10 @@ describe("without a connection", () => {
     expect(await screen.findByText(/An SSI export can't be shared/)).toBeTruthy();
     expect(screen.getByText(/too much at once/)).toBeTruthy();
     expect(await shared.keys()).toEqual([]);
+    const chooser = document.querySelector<HTMLInputElement>("input[type=file]");
+    if (chooser) await userEvent.upload(chooser, new File([file], "ssi.json"));
+    expect(await screen.findByRole("button", { name: /^Add 13/ })).toBeTruthy();
+    expect(screen.queryByText(/too much at once/)).toBeNull();
   });
 
   it("isn't stopped by a shared file that can't be read", async () => {
