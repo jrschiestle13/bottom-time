@@ -24,8 +24,7 @@ underwater routes from a dive computer, and QR codes for sharing dives with budd
 The [user guide](docs/guide.md) shows everything it does. All the dives in the
 pictures are made up.
 
-**Status:** early. Importing works with real files from a Suunto Ocean. The SSI import and the QR codes work with made-up
-dives, but haven't been tried with a real SSI logbook or today's SSI app. What is still planned is in the [roadmap](docs/roadmap.md) and the
+**Status:** early. Importing works with real files from a Suunto Ocean and a real SSI logbook, and the SSI app reads the QR codes. What is still planned is in the [roadmap](docs/roadmap.md) and the
 [issues](https://github.com/jrschiestle13/bottom-time/issues).
 
 ## Use it yourself
