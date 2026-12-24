@@ -449,6 +449,15 @@ describe("editing a dive", () => {
     const field = year.closest(".field");
     expect(field?.querySelector(".field-error")).toBeTruthy();
     expect(scrolled.slice(1)).toEqual([field]);
+    // Put right by another field, it no longer counts as a mistake.
+    await user.clear(year);
+    await user.type(year, "2026");
+    await user.selectOptions(screen.getByLabelText("Month"), "February");
+    await user.type(screen.getByLabelText("Day"), "31{Enter}");
+    await screen.findByText(/Fix the marked fields/);
+    await user.selectOptions(screen.getByLabelText("Month"), "March");
+    await user.type(screen.getByLabelText("Country"), "{Enter}");
+    await waitFor(() => expect(scrolled.at(-1)?.textContent).toContain("Can't reach the log"));
   });
 
   const warnsOnClosing = () => {
