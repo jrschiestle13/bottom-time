@@ -918,11 +918,11 @@ describe("choosing a file whose dive is in the log", () => {
     const user = open("/import");
     await choose();
     await screen.findByText(/lacks some of what is there now/);
-    expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
-    await user.click(screen.getByRole("button", { name: /^Put back/ }));
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Update anyway/ }));
     expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Leave out/ }));
-    expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
   });
 
   it("says so when the readings can't be compared", async () => {
@@ -931,6 +931,35 @@ describe("choosing a file whose dive is in the log", () => {
     open("/import");
     await choose();
     expect(await screen.findByText(/couldn't be compared/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Add|Update) \d/ })).toBeNull();
+    // Trying again takes the place of the first try.
+    keepsReadings();
+    await choose();
+    expect(await screen.findByText("Already in your log.")).toBeTruthy();
+    expect(screen.queryByText(/couldn't be compared/)).toBeNull();
+  });
+
+  it("doesn't offer an update as harmless when the readings can't be compared", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog(less);
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));
+    open("/import");
+    await choose();
+    await screen.findByText(/couldn't be compared/);
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Update anyway/ })).toBeTruthy();
+  });
+
+  it("warns when the file has a shorter profile", async () => {
+    inLog();
+    const { found } = readFile(suuntoFile) as { found: Found[] };
+    const series = JSON.parse(JSON.stringify(found[0]?.series));
+    const [name] = Object.keys(series).filter((key) => Array.isArray(series[key]));
+    series[name as string].push(series[name as string].at(-1));
+    vi.spyOn(packing, "unpack").mockResolvedValue(JSON.stringify(series));
+    open("/import");
+    await choose();
+    expect(await screen.findByText(/lacks some of what is there now/)).toBeTruthy();
   });
 });
 

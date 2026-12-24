@@ -2,9 +2,11 @@ import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
 import { hasLine } from "../core/profile";
+import { lacks } from "../core/reimport";
 import {
   alsoDifferent,
   type Series,
+  type Source,
   type SourceFiles,
   type StoredDive,
   same,
@@ -181,8 +183,9 @@ export async function fetchEverything(): Promise<SavedDive[]> {
 }
 
 /** Nothing is read from SSI's series yet. */
-export const withReadings = ({ sources }: StoredDive) =>
-  sources.filter(({ kind }) => kind !== "ssi");
+export const hasReadings = ({ kind }: Pick<Source, "kind">) => kind !== "ssi";
+
+export const withReadings = ({ sources }: StoredDive) => sources.filter(hasReadings);
 
 export const mayHaveSeries = (dive: StoredDive) => withReadings(dive).length > 0;
 
@@ -236,7 +239,7 @@ export async function compareReadings(
   const stored = packed ? JSON.parse(await unpack(packed, MOST_CHARACTERS)) : {};
   const given = JSON.parse(JSON.stringify(series));
   if (same(stored, given)) return "same";
-  return Object.keys(stored).some((name) => !(name in given)) ? "lacking" : "other";
+  return lacks(stored, given) ? "lacking" : "other";
 }
 
 /**

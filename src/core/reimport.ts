@@ -1,5 +1,5 @@
 import type { DiveFields } from "./dive";
-import { type Found, type Source, same } from "./source";
+import { type Found, type Source, same, sourceName } from "./source";
 
 // What a file means for the dives that are in the log already.
 
@@ -11,7 +11,15 @@ export const countedKey = (key: string, count: number) =>
 const withoutCount = (key: string) => key.split(AGAIN)[0] ?? key;
 
 /** The import of the same dive. "Unsure" if it could be any of several, or of none. */
-export type Match = { before: Source; isCurrent: boolean; lacksSome: boolean } | "unsure";
+export type Match =
+  | {
+      before: Source;
+      isCurrent: boolean;
+      /** Only the time says that it is the same dive, and what else is known differs. */
+      isDoubtful: boolean;
+      lacksSome: boolean;
+    }
+  | "unsure";
 
 /**
  * Finds the import in the log for each dive in the files. By the key that an earlier version of the app gave it only if
@@ -20,17 +28,20 @@ export type Match = { before: Source; isCurrent: boolean; lacksSome: boolean } |
 export function matchImports<T extends Found>(files: T[], imports: Source[]): Map<T, Match> {
   const matches = new Map<T, Match>();
   const match = (found: T, before: Source) => {
-    const { key, fields } = found.source;
+    const { kind, key, fields } = found.source;
+    // SSI's key is the time if a dive has no id there.
+    const isByTime = before.key !== key || (kind === "ssi" && !found.formerKey);
     matches.set(found, {
       before,
       isCurrent: before.key === key && same(before.fields, fields),
+      isDoubtful: isByTime && traits(before.fields) !== traits(fields),
       lacksSome: lacks(before.fields, fields),
     });
   };
-  const byKey = new Map(imports.map((one) => [`${one.kind} ${one.key}`, one]));
+  const byKey = new Map(imports.map((one) => [sourceName(one), one]));
   const free = new Set(imports);
   for (const found of files) {
-    const before = byKey.get(`${found.source.kind} ${found.source.key}`);
+    const before = byKey.get(sourceName(found.source));
     if (!before) continue;
     match(found, before);
     free.delete(before);
@@ -40,7 +51,9 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
   for (const found of files) {
     if (!found.formerKey || matches.has(found)) continue;
     const key = withoutCount(found.formerKey);
-    groups.set(key, [...(groups.get(key) ?? []), found]);
+    const group = groups.get(key);
+    if (group) group.push(found);
+    else groups.set(key, [found]);
   }
   for (const [key, group] of groups) {
     const kind = group[0]?.source.kind;
@@ -51,12 +64,12 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
       for (const found of group) match(found, only);
       continue;
     }
+    const oldsBy = byTraits(olds, ({ fields }) => fields);
     let left = olds.length;
-    for (const found of group) {
-      const alike = olds.filter((one) => isAlike(one.fields, found.source.fields));
-      const rivals = group.filter((one) => isAlike(one.source.fields, found.source.fields));
-      const [before] = alike;
-      if (!before || alike.length > 1 || rivals.length > 1) continue;
+    for (const [known, alike] of byTraits(group, ({ source }) => source.fields)) {
+      const [found, rival] = alike;
+      const [before, other] = oldsBy.get(known) ?? [];
+      if (!found || rival || !before || other) continue;
       match(found, before);
       left--;
     }
@@ -66,12 +79,23 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
   return matches;
 }
 
-/** Whether they agree on what tells dives apart. Knowing nothing is no agreement. */
-function isAlike(a: DiveFields, b: DiveFields): boolean {
-  const telling = (["siteName", "maxDepthMeters", "durationSeconds"] as const).filter(
-    (key) => a[key] !== undefined || b[key] !== undefined,
-  );
-  return telling.length > 0 && telling.every((key) => a[key] === b[key]);
+/** What tells dives at the same time apart, if anything is known. */
+function traits({ siteName, maxDepthMeters, durationSeconds }: DiveFields): string | undefined {
+  const known = [siteName, maxDepthMeters, durationSeconds];
+  return known.some((one) => one !== undefined) ? JSON.stringify(known) : undefined;
+}
+
+/** Without those that nothing is known of. */
+function byTraits<T>(dives: T[], fieldsOf: (dive: T) => DiveFields): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const dive of dives) {
+    const known = traits(fieldsOf(dive));
+    if (known === undefined) continue;
+    const group = groups.get(known);
+    if (group) group.push(dive);
+    else groups.set(known, [dive]);
+  }
+  return groups;
 }
 
 /** Whether something in `before`, at any depth, has nothing in its place now. */

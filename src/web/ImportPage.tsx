@@ -7,7 +7,7 @@ import { readFile } from "../core/read";
 import { matchImports } from "../core/reimport";
 import { carriersOf, type Found, type Source, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
-import { addDives, compareReadings, replaceImport } from "./api";
+import { addDives, compareReadings, hasReadings, replaceImport } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -40,9 +40,11 @@ const OUTDATED = "Already in your log. This file has changes. What you typed sta
 const LACKING =
   "Already in your log. This file has changes, but lacks some of what is there now. Updating would lose that.";
 const UNSURE =
-  "Your log has a dive at the same time, and the file doesn't tell if it is this one. Add it only if it's another.";
+  "Your log has a dive at this time that may be the same one. Add this only if it's a different dive.";
+const DOUBTFUL =
+  "Your log has a dive at this time with another site, depth or dive time. Update it only if it's the same dive.";
 const FAILED =
-  "Already in your log. Its readings couldn't be compared. Choose the file again to try once more.";
+  "Already in your log, but its readings couldn't be compared. Choose the file again to try once more.";
 
 type Comparison = "same" | "other" | "lacking" | "failed";
 /** Whether there is still something to decide about it. */
@@ -107,9 +109,9 @@ export function ImportPage() {
     items.flatMap(({ found, state }) => (found && isOpen(state) ? found : [])),
     logged,
   );
-  /** For each item whose dive is in the log, how the readings over time there compare with the file's. */
+  /** For each item and its import in the log, how the readings over time there compare with the file's. */
   const [readings, setReadings] = useState<Record<string, Comparison>>({});
-  const toCompare: { id: string; before: Source; found: Found }[] = [];
+  const toCompare: { pair: string; before: Source; found: Found }[] = [];
   // Checked while showing, because the log may arrive after the files.
   const shown = items.map((item): Item => {
     const { id, found, state } = item;
@@ -122,16 +124,18 @@ export function ImportPage() {
       state: item.isDecided ? state : "left out",
     });
     if (match === "unsure") return inDoubt({ message: UNSURE });
-    const { before, isCurrent, lacksSome } = match;
-    // SSI has none.
-    const compared = before.kind === "ssi" ? "same" : readings[id];
+    const { before, isCurrent, isDoubtful, lacksSome } = match;
+    // With the import's id too, since an update gives it another.
+    const pair = `${id} ${before.id}`;
+    const compared = hasReadings(before) ? readings[pair] : "same";
     if (!compared) {
-      toCompare.push({ id, before, found });
+      toCompare.push({ pair, before, found });
       return { ...item, state: "skipped", message: LOOKING };
     }
     if (isCurrent && compared === "same") return { ...item, state: "skipped", message: ALREADY };
-    if (isCurrent && compared === "failed") return { ...item, state: "skipped", message: FAILED };
     const replaces = before.id;
+    if (isDoubtful) return inDoubt({ replaces, message: DOUBTFUL });
+    if (compared === "failed") return inDoubt({ replaces, message: FAILED });
     if (lacksSome || compared === "lacking") return inDoubt({ replaces, message: LACKING });
     return { ...item, replaces, message: OUTDATED };
   });
@@ -140,9 +144,9 @@ export function ImportPage() {
   useEffect(() => {
     if (!next) return;
     const know = (comparison: Comparison) =>
-      setReadings((all) => ({ ...all, [next.id]: comparison }));
+      setReadings((all) => ({ ...all, [next.pair]: comparison }));
     compareReadings(next.before.id, next.found.series).then(know, () => know("failed"));
-  }, [next?.id]);
+  }, [next?.pair]);
   const waiting = shown.filter(({ state }) => state === "new");
   const toUpdate = waiting.filter(({ replaces }) => replaces).length;
   const toAdd = waiting.length - toUpdate;
@@ -161,24 +165,24 @@ export function ImportPage() {
     setFailure(undefined);
     // Chosen by hand, as the message asks.
     if (files.some(({ path }) => !path)) setWasTooMuch(false);
-    const named = shown.flatMap(({ found, state }) =>
-      found ? { name: sourceName(found.source), state } : [],
-    );
-    const seen = new Set(named.flatMap(({ name, state }) => (isOpen(state) ? name : [])));
-    // What is done with can be chosen again, in another file that says more.
-    const done = new Set(named.flatMap(({ name }) => (seen.has(name) ? [] : name)));
+    const seen = new Set<string>();
+    // What is done with can be chosen again, in another file that says more. So can what is to be tried again.
+    const replaceable = new Set<string>();
+    for (const { found, state, message } of shown) {
+      if (!found) continue;
+      const canStay = isOpen(state) && message !== FAILED;
+      (canStay ? seen : replaceable).add(sourceName(found.source));
+    }
     for (const { file, path } of files) {
       const show = async () => {
         const read = await readItems(file, path, seen);
         // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
-        const replaced = new Set(
-          read
-            .flatMap(({ found }) => (found ? sourceName(found.source) : []))
-            .filter((name) =>
-              // Only once, or a second file with the same dive would take the place of the first.
-              done.delete(name),
-            ),
-        );
+        const replaced = new Set<string>();
+        for (const { found } of read) {
+          const name = found && sourceName(found.source);
+          // Only once, or a second file with the same dive would take the place of the first.
+          if (name && replaceable.delete(name)) replaced.add(name);
+        }
         const isReplaced = ({ found }: Item) => found && replaced.has(sourceName(found.source));
         setItems((all) => [...all.filter((item) => !isReplaced(item)), ...read]);
         await new Promise((done) => setTimeout(done));
@@ -292,7 +296,9 @@ export function ImportPage() {
   const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
-  let summary = "Nothing to add.";
+  // Left out by the app, which says why.
+  const undecided = shown.some(({ state, isDecided }) => state === "left out" && !isDecided);
+  let summary = undecided ? "Nothing to add yet. See below." : "Nothing to add.";
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)
@@ -423,7 +429,7 @@ export function ImportPage() {
 }
 
 function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
-  const { id, fileName, found, state, message } = item;
+  const { id, fileName, found, state, message, isDecided, replaces } = item;
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
@@ -435,6 +441,10 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
     found?.series.tankBar && "tank pressure",
     found?.series.route && "the route you swam",
   ].filter(Boolean);
+  let label = "Leave out";
+  // Nobody took it out, so there is nothing to put back.
+  if (state === "left out")
+    label = isDecided ? "Put back" : replaces ? "Update anyway" : "Add anyway";
   const canLeaveOut = state === "new" || state === "left out";
   const outcome = state === "added" ? "Added." : state === "updated" ? "Updated." : message;
   return (
@@ -460,7 +470,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
               aria-disabled={!toggle}
               onClick={() => toggle?.(id)}
             >
-              {state === "new" ? "Leave out" : "Put back"}
+              {label}
               <span className="visually-hidden"> {name}</span>
             </button>
           )}

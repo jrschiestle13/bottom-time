@@ -26,8 +26,8 @@ Choosing a file again whose dive is in the log already offers to update that imp
 values or readings: because it was exported anew, or because the app has learned to read more of it. The new import
 takes the place of the old one, file and all, under a new id. SSI dives had other keys before the app knew SSI's ids,
 so `formerKey` finds those too (`src/core/reimport.ts`). Dives at the same time shared one, so if site, depth and dive time
-don't tell which is which, the app says so and leaves the dive out unless told otherwise. The same goes for a file that
-lacks something the log has. What was typed stays, as always.
+don't tell which is which, the app says so and leaves the dive out unless told otherwise. The same goes for a match by
+time alone where those differ, for a file that lacks something the log has, and for readings that couldn't be compared. What was typed stays, as always.
 
 Some things are taken together: a date with its time and offset, a latitude with its longitude, and training with its course. Tanks
 are matched by their order, and each detail of a tank is taken separately, because the watch knows the
