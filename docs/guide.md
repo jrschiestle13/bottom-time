@@ -75,7 +75,8 @@ anything. Choosing the same file twice does no harm.
 - **Suunto:** in the Suunto app, export a dive as JSON. That file has the depth, temperature, tank pressure and route.
 - **SSI:** a script gets your logbook out of SSI. [How to run it](../tools/README.md) says what to know first.
 
-Neither has been tried with a real file yet.
+The Suunto import works with real files from a Suunto Ocean, though none with tank pressure yet. The SSI one hasn't been tried with a real
+logbook.
 
 ![Thirteen dives from SSI, ready to add](guide/import.webp)
 

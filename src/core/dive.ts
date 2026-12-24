@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { StoredDive } from "./source";
 
 /** Wide enough for hot springs and ice. Catches unconverted kelvin, and Fahrenheit from warm water. */
-const temperature = z.number().min(-5).max(60);
+export const waterTemperature = z.number().min(-5).max(60);
 
 const text = z.string().trim().min(1);
 export const pressure = z.number().min(0).max(400);
@@ -72,8 +72,8 @@ export const diveFieldsSchema = z.strictObject({
   durationSeconds: z.number().nonnegative().optional(),
   maxDepthMeters: z.number().nonnegative().optional(),
   avgDepthMeters: z.number().nonnegative().optional(),
-  minWaterTempCelsius: temperature.optional(),
-  maxWaterTempCelsius: temperature.optional(),
+  minWaterTempCelsius: waterTemperature.optional(),
+  maxWaterTempCelsius: waterTemperature.optional(),
   airTempCelsius: z.number().min(-60).max(60).optional(),
 
   visibilityMeters: z.number().nonnegative().max(200).optional(),

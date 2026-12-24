@@ -1,13 +1,10 @@
 import { useEffect, useRef } from "react";
 import { CLOSEST, type Found } from "../../core/gazetteer";
-import type { Position, Unplaced } from "../../core/places";
+import { type Position, roundDegrees, type Unplaced } from "../../core/places";
 import { createMap, STILL } from "./map";
 
 /** Closer in than this, the middle of the map is somewhere in particular. */
 const CLOSE_ENOUGH = 9;
-
-/** To about a metre. */
-const rounded = (degrees: number) => Number(degrees.toFixed(5));
 
 interface Props {
   start: Unplaced["start"];
@@ -45,7 +42,7 @@ export default function Picker({ start, target, onMove }: Props) {
     shown.current = map;
     const middle = (): Position => {
       const { lng, lat } = map.getCenter().wrap();
-      return [rounded(lng), rounded(lat)];
+      return [roundDegrees(lng), roundDegrees(lat)];
     };
     // The middle of an area is only where to start looking.
     guess.current = from === "area" ? middle() : undefined;
@@ -70,7 +67,7 @@ export default function Picker({ start, target, onMove }: Props) {
     if (!target) return;
     const { position, zoom, isSpot } = target;
     // A spot is no guess any more, even if the map was there already. The middle of an area is.
-    guess.current = isSpot ? undefined : position.map(rounded);
+    guess.current = isSpot ? undefined : position.map(roundDegrees);
     shown.current?.jumpTo({ center: position, zoom });
   }, [target]);
 

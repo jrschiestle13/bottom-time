@@ -1,5 +1,6 @@
-import { pressure } from "./dive";
+import { pressure, waterTemperature } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
+import { roundDegrees } from "./places";
 import { highest, lowest } from "./profile";
 import { isDepth, isRoute, type Readings, type ReadResult, type Series } from "./source";
 
@@ -31,14 +32,18 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
     // One absurd reading mustn't cost the whole profile.
     isNumber(Depth) && isDepth(Depth) ? Depth : undefined,
   );
-  const temperature = readings(during, ({ Temperature }) => celsius(Temperature));
+  const temperature = readings(during, ({ Temperature }) => {
+    const value = celsius(Temperature);
+    return waterTemperature.safeParse(value).success ? value : undefined;
+  });
   const tanks = tankReadings(during);
   const route = readRoute(during);
 
   const temperatures = object(header.Temperature);
-  // The two are swapped in the file, so take them as they are and not by name.
+  // The summary also covers the time after surfacing, so it is only for files without readings. Its two are
+  // swapped, so take them as they are and not by name.
   const recorded = [celsius(temperatures?.Min), celsius(temperatures?.Max)].filter(isNumber);
-  const waterTemperatures = recorded.length > 0 ? recorded : (temperature?.values ?? []);
+  const waterTemperatures = temperature?.values ?? recorded;
 
   const fields = plausible({
     ...start.fields,
@@ -163,7 +168,7 @@ function readOrigin(samples: Sample[]) {
   for (const { DiveRouteOrigin } of samples) {
     const { Latitude: latitude, Longitude: longitude } = object(DiveRouteOrigin) ?? {};
     if (isNumber(latitude) && isNumber(longitude) && (latitude !== 0 || longitude !== 0)) {
-      return { latitude, longitude };
+      return { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) };
     }
   }
   return {};

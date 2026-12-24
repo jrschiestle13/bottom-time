@@ -173,6 +173,9 @@ function suuntoFile(made: MadeUpDive): { content: string; expected: Expected } |
   };
   fix(dive.durationSeconds + 8, 45);
   fix(dive.durationSeconds + 20, 6);
+  // Out of the water the watch cools down, and its summary counts that too.
+  const cooledTo = round(Math.min(...temperatures) - 0.7, 2);
+  add(dive.durationSeconds + 25, { Temperature: kelvin(cooledTo) });
   // The tank is still paired, and the regulator gets purged.
   if (tank) {
     add(dive.durationSeconds + 30, { Depth: 0, ...cylinders(endBar - 2) });
@@ -192,7 +195,7 @@ function suuntoFile(made: MadeUpDive): { content: string; expected: Expected } |
     Duration: dive.durationSeconds + ON_THE_SURFACE + 0.875,
     Notes: "",
     // Min and Max are the wrong way round in the real files too.
-    Temperature: { Max: kelvin(coldest), Min: kelvin(warmest) },
+    Temperature: { Max: kelvin(cooledTo), Min: kelvin(warmest) },
   };
 
   return {

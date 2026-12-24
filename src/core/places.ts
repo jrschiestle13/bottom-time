@@ -4,6 +4,9 @@ import { oldestFirst, placeOf, plain } from "./logbook";
 /** Longitude first, as map libraries want it. */
 export type Position = [longitude: number, latitude: number];
 
+/** To about a metre. No satellite fix is finer. */
+export const roundDegrees = (degrees: number) => Number(degrees.toFixed(5));
+
 /** Dives at one spot. */
 export interface Site {
   key: string;

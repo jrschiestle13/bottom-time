@@ -1,4 +1,4 @@
-{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-03-12T10:05:37.250-04:00","Depth":{"Max":30.1},"DepthAverage":17.3,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":2657.4,"Duration":2957.875,"Notes":"","Temperature":{"Max":300.05,"Min":300.75}},"Samples":[
+{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-03-12T10:05:37.250-04:00","Depth":{"Max":30.1},"DepthAverage":17.3,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":2657.4,"Duration":2957.875,"Notes":"","Temperature":{"Max":299.35,"Min":300.75}},"Samples":[
 {"DiveRouteOrigin":{"Altitude":0,"Latitude":12.1044,"Longitude":-68.2889},"DiveRouteQuality":1,"TimeISO8601":"2026-03-12T10:05:37.250-04:00"},
 {"DiveEvents":{"GasSwitch":{"GasNumber":0}},"TimeISO8601":"2026-03-12T10:05:37.290-04:00"},
 {"Ceiling":0,"Depth":0,"DeviceInternalAbsPressure":101300,"Cylinders":[{"GasNumber":0,"Pressure":20782000},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-03-12T10:05:37.450-04:00"},
@@ -803,6 +803,7 @@
 {"Latitude":0.21126650842,"Longitude":-1.191866697565,"TimeISO8601":"2026-03-12T10:50:02.250-04:00"},
 {"EHPE":6,"NumberOfSatellites":10,"TimeISO8601":"2026-03-12T10:50:14.250-04:00"},
 {"Latitude":0.21126039381,"Longitude":-1.191866697565,"TimeISO8601":"2026-03-12T10:50:14.250-04:00"},
+{"Temperature":299.35,"TimeISO8601":"2026-03-12T10:50:19.250-04:00"},
 {"Depth":0,"Cylinders":[{"GasNumber":0,"Pressure":7200000},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-03-12T10:50:24.250-04:00"},
 {"Depth":0,"Cylinders":[{"GasNumber":0,"Pressure":20000},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-03-12T10:54:44.250-04:00"}
 ]}}

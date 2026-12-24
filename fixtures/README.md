@@ -30,8 +30,8 @@ one.
 ## How true to life they are
 
 The Suunto files follow real Ocean exports as described in `docs/research.md`, including their mistakes:
-swapped temperatures, mixed units, readings out of order, a tank that empties after the dive. How often
-a real file records the route, and what it writes when no tank is paired, are guesses.
+swapped temperatures that also cover the time after the dive, mixed units, readings out of order, a tank that empties after
+the dive. They are smaller: a real one also has heart rate zones, battery and more, and the route every second.
 
 The SSI file has the fields an existing open-source tool reads. How SSI marks an empty field, and what its
 depth series look like, are guesses until there is a real export.

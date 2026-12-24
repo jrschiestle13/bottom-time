@@ -28,7 +28,7 @@ Traps:
 
 | Value                              | Trap                                                                        |
 | ---------------------------------- | --------------------------------------------------------------------------- |
-| Temperature                        | Kelvin. In the header, `Min` and `Max` are swapped                          |
+| Temperature                        | Kelvin. In the header, `Min` and `Max` are swapped, and count the time after surfacing |
 | Pressure                           | Pascal                                                                      |
 | `Samples[].Latitude` / `Longitude` | **Radians**                                                                 |
 | `DiveRouteOrigin`                  | **Degrees**                                                                 |
@@ -53,7 +53,20 @@ Getting files out: per dive, from the app's export menu. Suunto's cloud API is
 [not offered for personal use](https://apizone.suunto.com/faq). Unverified: whether the app's
 account-wide data export includes the dive JSON, which would make the back catalogue one step.
 
-**Needed:** two or three real JSON exports, ideally one with a tank pod.
+**Checked against three real Ocean exports** (December 2026, watch software 2.51.28, no tank pod). They import as they are,
+and everything above that they could show holds: the units, the swapped temperatures, `DiveRouteOrigin` in
+degrees and satellite fixes in radians, five empty tank slots, no id. New from them:
+
+- Depth comes every 10 seconds, temperature and route every second. A file is about 1.5 MB, and 0.35 MB once packed.
+- `DepthAverage` and `Depth.Max` in the header can differ from the readings by up to 0.2 m, since the watch measures more
+  often than it writes.
+- The watch cools down after surfacing. In one file the header's lowest temperature was 0.7 °C below any reading from the dive,
+  so the readings come first.
+- Not read yet: no-deco time and time to surface with every depth, when a safety stop began and ended, the length of the
+  route, the fastest ascent, and `Feeling`, which may be the diver's own rating (#81).
+- `Z` is up to 2.6 m off `Depth`. The end of the route was 10 to 20 m from the first satellite fix after surfacing.
+
+**Needed:** a real export with a tank pod. Until then tank pressure rests on the notes above.
 
 Synthetic or trimmed Ocean samples exist in divejson-rs (MIT / Apache-2.0), but with the
 `DiveRoute` samples removed.
