@@ -29,8 +29,8 @@ On a phone, the list is below the globe:
 
 ## Your dives
 
-Each column is a dive, as deep as you went. The list below has them all, newest first. Search looks through sites, places
-and notes, and the names above the columns show one place only. **Metric** and **Imperial** switch the units.
+Each column is a dive, as deep as you went. The list below has them all, newest first. Search looks through sites, places,
+dates, notes, people and wildlife, and the names above the columns show one place only. **Metric** and **Imperial** switch the units.
 
 ![All dives as columns of depth, and as a list](guide/dives.webp)
 
@@ -54,7 +54,7 @@ side. The watch estimates the route from how you moved, so it can be well off.
 
 Type what you remember. While you type the site, your own sites come up, and known ones from a database of more than
 4,000 dive sites around the world. Choosing one also fills in the place, the country and the position.
-**Same trip as the last one** copies what is the same for a whole trip.
+**Same trip as the last one** copies what is usually the same for a whole trip, such as the place, the buddies and the weights.
 
 ![Adding a dive, with suggestions for the site](guide/add.webp)
 
