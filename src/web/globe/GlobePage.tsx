@@ -1,14 +1,4 @@
-import {
-  Component,
-  type CSSProperties,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives, type Dive } from "../../core/dive";
@@ -20,12 +10,10 @@ import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
+import { NoMap } from "./NoMap";
 import "./GlobePage.css";
 
 const Globe = lazy(() => import("./Globe"));
-
-/** In the address, in place of a place. */
-const UNPLACED = "unplaced";
 
 const nameOf = ({ name, position }: Place) =>
   name ?? (position ? "Unnamed place" : "Place not recorded");
@@ -121,22 +109,14 @@ export function GlobePage() {
               back={site ? `Back to ${nameOf(place)}` : "All places"}
               onBack={() => chooseInList(site && place.key)}
             />
-          ) : params.get("place") === UNPLACED ? (
-            <Chosen
-              name="Not on the map yet"
-              unplaced
-              dives={unplaced}
-              back="All places"
-              onBack={() => chooseInList()}
-            />
           ) : (
             <>
               {unplaced.length > 0 && (
                 <p className="globe-unplaced">
                   <span>{countDives(unplaced.length)} not on the map yet</span>
-                  <button type="button" className="button" onClick={() => chooseInList(UNPLACED)}>
-                    Show {unplaced.length === 1 ? "it" : "them"}
-                  </button>
+                  <Link href="/dives/place" className="button">
+                    {unplaced.length === 1 ? "Place it" : "Place them"}
+                  </Link>
                 </p>
               )}
               <ul className="globe-rows">
@@ -157,6 +137,7 @@ export function GlobePage() {
                   places={places}
                   chosen={place?.key}
                   chosenSite={site?.key}
+                  large={large}
                   tracks={tracks}
                   onChoose={(one, spot) => choose(one.key, spot?.key)}
                 />
@@ -241,15 +222,12 @@ function Chosen({
   dives,
   back,
   onBack,
-  unplaced = false,
 }: {
   name: string;
   about?: string | undefined;
   dives: Dive[];
   back: string;
   onBack: () => void;
-  /** Whether it is only dives without a position, which then needn't be said for each. */
-  unplaced?: boolean;
 }) {
   return (
     <section className="globe-chosen">
@@ -264,7 +242,7 @@ function Chosen({
             <Link href={`/dives/${dive.id}`} className="globe-dive">
               <span>
                 {dive.siteName ?? "Site not recorded"}
-                {!unplaced && !positionOf(dive) && <small>Not on the map yet</small>}
+                {!positionOf(dive) && <small>Not on the map yet</small>}
               </span>
               <span>{dive.date ? formatDate(dive.date) : "No date"}</span>
               <span className="globe-depth">
@@ -287,14 +265,4 @@ function Depth({ meters }: { meters: number | undefined }) {
       <span className="visually-hidden">Depth not recorded</span>
     </>
   );
-}
-
-/** Everything else on the page works without the map, so a browser that can't draw it only loses that. */
-class NoMap extends Component<{ children: ReactNode }> {
-  override state = { failed: false };
-  static getDerivedStateFromError = () => ({ failed: true });
-  override render() {
-    if (!this.state.failed) return this.props.children;
-    return <p className="globe-failed">The map can't be shown in this browser.</p>;
-  }
 }

@@ -128,9 +128,9 @@ an import can be previewed before anything is saved.
   `/?dive=` with a dive's id chooses its site and draws only its own route.
 - **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see which
   part of the world is looked at. Choosing a place goes to its dives, so they can tell roughly where someone
-  dived (within a few kilometres once a route is shown, which is not sent itself), but not when, nor
-  anything else about the dive. The browser also tells them the app's address (as `Origin`). Their credits
-  are on the map.
+  dived (within a few kilometres once a route is shown or a dive is placed by hand; neither is sent itself),
+  but not when, nor anything else about the dive. The browser also tells them the app's address (as
+  `Origin`). Their credits are on the map.
 
 ### Wildlife
 

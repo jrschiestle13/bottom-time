@@ -1,0 +1,79 @@
+/* The map mustn't move under a finger, so nothing here depends on how much the text says at the moment. */
+.place-now {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+  padding: 0 var(--gutter) var(--space-3);
+}
+
+.place-now h2 {
+  font-size: var(--text-name);
+  font-weight: 600;
+  letter-spacing: var(--track-name);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.place-now p[role="status"] {
+  padding: 0 0 var(--space-2);
+  color: var(--muted);
+}
+
+.place-now p {
+  max-width: 56ch;
+  padding-top: var(--space-2);
+}
+
+.place-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.place-map {
+  position: relative;
+  height: min(70dvh, 720px);
+}
+
+.picker-pin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--on-signal);
+  border-radius: 50%;
+  background: var(--signal);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+/* Everything it can say is there but not seen, one on top of the other. So it is always as high as the
+   highest of them, and the map under it stays where it is. */
+.place-spot {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-spot > * {
+  grid-area: 1 / 1;
+}
+
+.place-room {
+  visibility: hidden;
+}
+
+.place-room::before {
+  content: attr(data-text);
+}
+
+@media (max-width: 700px) {
+  .place-now {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .place-map {
+    height: 55dvh;
+  }
+}

@@ -145,11 +145,6 @@
   stroke-width: 2;
 }
 
-.globe-failed {
-  padding: var(--space-4) var(--gutter);
-  color: var(--muted);
-}
-
 /* All of the window, with the dives at what was chosen beside the map, or below it on a phone. */
 .globe-large {
   position: fixed;

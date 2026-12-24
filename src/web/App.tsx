@@ -8,6 +8,7 @@ import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
 import { GlobePage } from "./globe/GlobePage";
+import { PlacePage } from "./globe/PlacePage";
 import { ImportPage } from "./ImportPage";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
@@ -49,6 +50,9 @@ export function App() {
                 <AddDivePage setUnsaved={setUnsaved} />
               </Route>
               <Route path="/dives/:id/code">{({ id }) => <CodePage key={id} id={id} />}</Route>
+              <Route path="/dives/place">
+                <PlacePage />
+              </Route>
               <Route path="/dives/compare">
                 <ComparePage />
               </Route>
@@ -107,7 +111,7 @@ function Header() {
         </Link>
       </nav>
       {/* These have a main button of their own, and there is only ever one. */}
-      {!adding && !editing && !importing && here !== "/dives/compare" && (
+      {!adding && !editing && !importing && !["/dives/compare", "/dives/place"].includes(here) && (
         <Link href="/dives/new" className="button button-main">
           Add dive
         </Link>

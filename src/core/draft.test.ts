@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
-import type { DiveFields } from "./dive";
-import { fillIn, fromDraft, sameTrip, setNumber, setText, switchUnits, toDraft } from "./draft";
+import type { Dive, DiveFields } from "./dive";
+import {
+  type Draft,
+  fillIn,
+  fromDraft,
+  keepsPosition,
+  pickSite,
+  sameTrip,
+  setNumber,
+  setText,
+  switchUnits,
+  toDraft,
+  undoPick,
+} from "./draft";
+import type { SiteFields } from "./places";
 
 const empty = () => toDraft({}, "metric");
 const fieldsOf = (result: ReturnType<typeof fromDraft>) => {
@@ -166,6 +179,76 @@ describe("the dive form", () => {
       ...sameTrip(FULL),
       place: "Saba",
       date: "2027",
+    });
+  });
+
+  const belize = { siteName: "Blue Hole", country: "Belize", latitude: 17.3, longitude: -87.5 };
+  const palau = { siteName: "Blue Corner", place: "Koror", latitude: 7.1, longitude: 134.2 };
+  const saved = (draft: Draft) => fieldsOf(fromDraft(draft));
+
+  it("fills in a site without mixing it with another", () => {
+    const other = toDraft(belize, "metric");
+    expect(saved(pickSite(other, palau, "metric", false))).toEqual(palau);
+    const { latitude, longitude } = belize;
+    expect(saved(pickSite(other, palau, "metric", true))).toEqual({
+      ...palau,
+      latitude,
+      longitude,
+    });
+    // Nothing is known about where this one is.
+    expect(saved(pickSite(other, { siteName: "Pier" }, "metric", false))).toEqual({
+      siteName: "Pier",
+      country: "Belize",
+    });
+  });
+
+  it("only gives up a position that belongs to the site the dive leaves", () => {
+    const saved = (fields: DiveFields, imported?: DiveFields): Dive => {
+      const sources = imported
+        ? [{ id: "s", key: "s", kind: "suunto" as const, fields: imported }]
+        : [];
+      return { ...fields, id: "a", version: 1, stored: { id: "a", version: 1, fields, sources } };
+    };
+    const keeps = (
+      dive: Dive | undefined,
+      site: SiteFields,
+      draft = toDraft(dive ?? {}, "metric"),
+    ) => keepsPosition(draft, site, dive);
+    const { latitude, longitude } = belize;
+    const spot = { latitude, longitude };
+    expect(keeps(saved(belize), palau)).toBe(false);
+    expect(keeps(saved({ siteName: "Blue Hole" }), belize)).toBe(false);
+    // The same site, or none before.
+    expect(keeps(saved(belize), { siteName: "blue hole", place: "Lighthouse Reef" })).toBe(true);
+    expect(keeps(saved({ date: "2022", ...spot }), palau)).toBe(true);
+    expect(keeps(saved({ ...belize, country: "Malta" }), belize)).toBe(false);
+    // Measured, also if it was corrected since.
+    expect(keeps(saved(belize, spot), palau)).toBe(true);
+    expect(keeps(saved(belize, { latitude: 17, longitude: -87 }), palau)).toBe(true);
+    // Typed just now.
+    const typed = setNumber(toDraft(belize, "metric"), "latitude", "17.4", "metric");
+    expect(keeps(saved(belize), palau, typed)).toBe(true);
+    expect(keeps(undefined, palau, typed)).toBe(true);
+  });
+
+  it("puts back what was there before a site was picked", () => {
+    const before = toDraft(
+      { siteName: "Blue", place: "Bonaire", latitude: 12, longitude: -68 },
+      "metric",
+    );
+    const after = pickSite(before, palau, "metric", false);
+    const renamed = setText(after, "siteName", "Blue Cave");
+    expect(saved(undoPick(renamed, { before, after }))).toEqual({
+      siteName: "Blue Cave",
+      place: "Bonaire",
+      latitude: 12,
+      longitude: -68,
+    });
+    const corrected = setText(setNumber(after, "latitude", "7.2", "metric"), "country", "Palau");
+    expect(saved(undoPick(corrected, { before, after }))).toEqual({
+      ...palau,
+      country: "Palau",
+      latitude: 7.2,
     });
   });
 

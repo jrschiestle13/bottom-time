@@ -10,15 +10,20 @@ import {
   fieldsOf,
   fillIn,
   fromDraft,
+  keepsPosition,
   NUMBERS,
   type NumberKey,
+  type Pick,
+  pickSite,
   sameTrip,
   setNumber,
   setText,
   switchUnits,
   type TextKey,
   toDraft,
+  undoPick,
 } from "../core/draft";
+import { knownSites, labelOf } from "../core/places";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
@@ -85,6 +90,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
       <LoadProblem />
       {dive ? (
         <DiveForm
+          dive={dive}
           initial={fieldsOf(dive)}
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
@@ -109,6 +115,8 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
 }
 
 interface FormProps extends PageProps {
+  /** The one being edited. */
+  dive?: Dive;
   initial: DiveFields;
   /** Said at the top, such as that the last dive was saved. */
   status?: string | undefined;
@@ -140,7 +148,7 @@ const COMMON: FieldKey[] = [
   "notes",
 ];
 
-function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormProps) {
+function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }: FormProps) {
   const [units] = useUnits();
   const [draft, setDraft] = useState(() => toDraft(initial, units));
   const [shownUnits, setShownUnits] = useState(units);
@@ -150,6 +158,11 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
+  const [naming, setNaming] = useState(false);
+  const [picked, setPicked] = useState<Pick>();
+  const others = dives.filter(({ id }) => id !== dive?.id);
+  const sites = naming ? knownSites(others, draft.texts.siteName) : [];
+  const sitesId = useId();
   const known = useMemo(() => animalsIn(dives), [dives]);
   const animals = knownAnimals(known, draft.texts.wildlife);
   const animalsId = useId();
@@ -175,6 +188,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const change = (next: Draft, key: FieldKey) => {
     setDraft(next);
     setUnsaved(true);
+    setNaming(key === "siteName");
     setErrors(({ [key]: _fixed, ...others }) => others);
   };
 
@@ -290,7 +304,44 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
       </div>
 
       <div className="fields">
-        {text("siteName", "Dive site", { className: "field-wide field-name", grows: true })}
+        {text("siteName", "Dive site", {
+          className: "field-wide field-name",
+          grows: true,
+          onChange: (value) => {
+            // Another name after all, so what came with the one that was picked goes again.
+            const before = picked ? undoPick(draft, picked) : draft;
+            setPicked(undefined);
+            change(setText(before, "siteName", value), "siteName");
+          },
+        })}
+        {sites.length > 0 && (
+          <div className="field-wide form-suggestions">
+            <span id={sitesId}>Dived before:</span>
+            <ul aria-labelledby={sitesId}>
+              {sites.map((site) => (
+                <li key={[site.siteName, site.place, site.country].join("/")}>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      const before = picked ? undoPick(draft, picked) : draft;
+                      const next = pickSite(before, site, units, keepsPosition(before, site, dive));
+                      change(next, "siteName");
+                      setPicked({ before, after: next });
+                      setNaming(false);
+                      // The position is in there.
+                      setOpen(open || usesMore(next));
+                      setFilled(true);
+                      form.current?.querySelector("textarea")?.focus();
+                    }}
+                  >
+                    {labelOf(site, sites)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {text("place", "Island, town or area")}
         {text("country", "Country")}
         <fieldset className="field-date">
