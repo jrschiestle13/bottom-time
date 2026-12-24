@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
+    "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "wouter": "^3.13.0",

@@ -1,0 +1,183 @@
+.globe-page {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-4);
+}
+
+.globe-text {
+  padding: 0 0 var(--space-5) var(--gutter);
+}
+
+.globe-text .notice {
+  margin-inline: 0;
+}
+
+.globe-text h1 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0 var(--space-4);
+}
+
+.globe-count {
+  font-size: var(--text-giant);
+  line-height: 0.75;
+}
+
+.globe-line {
+  font-size: var(--text-lead);
+  font-weight: 500;
+  letter-spacing: var(--track-lead);
+  line-height: 1.2;
+}
+
+.globe-rows {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+
+.globe-row,
+.globe-dive {
+  display: grid;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.globe-row {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) 4.5em 4em;
+  cursor: pointer;
+}
+
+.globe-dive {
+  grid-template-columns: minmax(0, 1fr) 7em 4em;
+}
+
+.globe-row small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.globe-bar {
+  container-type: inline-size;
+}
+
+.globe-depth {
+  text-align: right;
+}
+
+.globe-list {
+  outline: none;
+}
+
+.globe-chosen h2 {
+  padding: var(--space-3) 0;
+  font-size: var(--text-name);
+  font-weight: 600;
+  letter-spacing: var(--track-name);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.globe-box {
+  position: sticky;
+  top: 0;
+  /* What the header leaves of the screen. */
+  height: min(100dvh - var(--touch) - 2 * var(--space-2), 60vw);
+}
+
+.globe-size {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: var(--touch);
+  height: var(--touch);
+  padding: var(--space-2);
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  color: inherit;
+  cursor: pointer;
+}
+
+.globe-size path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.globe-failed {
+  padding: var(--space-4) var(--gutter);
+  color: var(--muted);
+}
+
+.globe-large .globe-box {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  height: auto;
+  margin: 0;
+  background: var(--bg);
+}
+
+@media (hover: hover) {
+  .globe-row:hover > :first-child,
+  .globe-dive:hover > :first-child {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 700px) {
+  .globe-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* The number, then the globe, then the places. */
+  .globe-text {
+    display: contents;
+  }
+
+  .globe-text > * {
+    order: 2;
+    margin-inline: var(--gutter);
+  }
+
+  .globe-text > h1 {
+    order: 0;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
+  }
+
+  .globe-box {
+    position: relative;
+    order: 1;
+    height: 100vw;
+    margin-bottom: var(--space-3);
+  }
+
+  .globe-row {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 4.2em 3.8em;
+  }
+
+  .globe-page::after {
+    order: 3;
+    height: var(--space-5);
+    content: "";
+  }
+}

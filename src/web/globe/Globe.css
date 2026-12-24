@@ -1,0 +1,85 @@
+.globe-map {
+  width: 100%;
+  height: 100%;
+  background: none;
+  font: inherit;
+}
+
+.pin {
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-signal);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* On the far side of the globe. Being see-through alone would leave it there to be clicked. */
+.pin.maplibregl-marker-covered {
+  visibility: hidden;
+}
+
+/* The dot is small, and what can be touched is not. */
+.pin::before {
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 2px var(--on-signal);
+  content: "";
+}
+
+.pin-label {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--space-2));
+  display: none;
+  padding: 2px var(--space-1);
+  background: var(--signal);
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.pin:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  z-index: 1;
+}
+
+.pin:is(:hover, :focus-visible, [aria-pressed="true"]) .pin-label {
+  display: block;
+}
+
+.globe-map .maplibregl-ctrl-group {
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.globe-map .maplibregl-ctrl-group button {
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: 0;
+}
+
+.globe-map .maplibregl-ctrl-attrib {
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: var(--text-small);
+}
+
+.globe-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  .globe-map .maplibregl-ctrl-group .maplibregl-ctrl-icon,
+  .globe-map .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}

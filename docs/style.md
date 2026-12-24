@@ -122,7 +122,9 @@ other sizes. Long names step down, then wrap, with a line height of 1. They are 
 - **Profile:** water coloured by depth above a black seabed, full width, with the live depth over it.
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
-- **Globe:** land in dots, places as solid pins.
+- **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned
+  down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still
+  show. Where the pictures go soft, the coast, piers and roads are drawn over them.
 
 These are the nautical part, and they are enough. No anchors, ropes, ship's wheels, decorative waves,
 cartoon fish or "Ahoy".

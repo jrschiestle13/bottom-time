@@ -120,8 +120,12 @@ already in the owner's SSI log could share the site as well. Unverified with the
 - **MapLibre GL JS** has had a globe since version 5; it becomes a flat map when zoomed in.
 - **Street and coast map:** [OpenFreeMap](https://openfreemap.org), no key or usage limit.
 - **Satellite:** [EOX Sentinel-2 cloudless](https://cloudless.eox.at/documentation/license), free for
-  non-commercial use with credit. Recent years are CC BY-NC-SA. Best for the globe; not detailed
-  enough close up.
+  non-commercial use with credit. Recent years are CC BY-NC-SA. A pixel is 10 m, so it goes soft from
+  about zoom 13. Sharper pictures of the whole world (Mapbox, MapTiler, Google) need an account and a
+  key, and cost money past a free amount.
+- **Land dots of the globe:** `src/web/globe/land-dots.json`, made from the 1:110m land of
+  [Natural Earth](https://www.naturalearthdata.com) (public domain): a dot every 2.6 degrees along
+  rows 2.6 degrees apart, from 58 south to 82 north, kept where it falls on land.
 - **Dive sites:** OpenStreetMap has some, tagged `sport=scuba_diving`. Useful for suggestions, not
   complete.
 

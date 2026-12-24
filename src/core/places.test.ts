@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import type { Dive, DiveFields } from "./dive";
+import { distanceKm, middleOf, placesFor } from "./places";
+
+const dive = (id: string, fields: DiveFields = {}) => ({ id, version: 1, ...fields }) as Dive;
+const at = (longitude: number, latitude: number) => ({ longitude, latitude });
+const shown = (dives: Dive[]) =>
+  placesFor(dives).map(({ name, dives }) => [name, dives.map(({ id }) => id).join("")]);
+
+describe("places", () => {
+  it("puts every dive under one place, the latest dived first", () => {
+    const dives = [
+      dive("a", { place: "Bonaire", date: "2020" }),
+      dive("b", { country: "Iceland", date: "2021" }),
+      dive("c", { place: "Bonaire", date: "2022" }),
+      dive("d"),
+    ];
+    expect(shown(dives)).toEqual([
+      ["Bonaire", "ca"],
+      ["Iceland", "b"],
+      [undefined, "d"],
+    ]);
+  });
+
+  it("files a dive that only has a position under the place it was at", () => {
+    const dives = [
+      dive("a", { place: "Bonaire", date: "2020", ...at(-68.29, 12.1) }),
+      dive("b", { date: "2021", ...at(-68.28, 12.2) }),
+      dive("c", { date: "2022", ...at(33.9, 27.8) }),
+      dive("d", { date: "2023", siteName: "Reef", ...at(33.95, 27.7) }),
+    ];
+    expect(shown(dives)).toEqual([
+      ["Reef", "dc"],
+      ["Bonaire", "ba"],
+    ]);
+  });
+
+  it("groups repeat dives at a site, and keeps neighbours apart", () => {
+    const dives = [
+      dive("a", { place: "Bonaire", siteName: "Salt Pier", date: "2020", ...at(-68.283, 12.0834) }),
+      dive("b", { place: "Bonaire", siteName: "Salt Pier", date: "2021", ...at(-68.2831, 12.083) }),
+      dive("c", { place: "Bonaire", date: "2022", ...at(-68.283, 12.0834) }),
+      dive("d", { place: "Bonaire", siteName: "Hilma Hooker", date: "2023", ...at(-68.289, 12.1) }),
+      dive("e", { place: "Bonaire", siteName: "Somewhere" }),
+    ];
+    const [place] = placesFor(dives);
+    expect(place?.sites.map(({ name, dives }) => [name, dives.length])).toEqual([
+      ["Hilma Hooker", 1],
+      ["Salt Pier", 3],
+    ]);
+  });
+
+  it("knows that the world is round", () => {
+    const [lon, lat] = middleOf([
+      [179, -17],
+      [-179, -17],
+    ]) ?? [0, 0];
+    expect(Math.abs(lon)).toBeCloseTo(180);
+    expect(lat).toBeCloseTo(-17, 1);
+    expect(distanceKm([179.9, 0], [-179.9, 0])).toBeCloseTo(22.2, 0);
+    expect(middleOf([])).toBeUndefined();
+  });
+});
