@@ -87,7 +87,8 @@ Spacing between letters comes from `--track-tight` (-0.06em), `--track-name` (-0
 `--track-quote` (-0.03em) and `--track-lead` (-0.02em).
 
 One giant thing per screen; everything around it is small. The jump in size is the style, so use no
-other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off.
+other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off,
+except in suggestions while typing, which mustn't push the form away.
 
 ## Shape and layout
 

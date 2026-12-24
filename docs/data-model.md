@@ -40,8 +40,16 @@ wins, then what was typed for the other, then what the imports say. The other is
 `combined`, with the fields it filled, so it can be taken out again; edits made in between stay with the
 first. If the other was a combined dive, taking it out gives that combined dive back.
 If a restored backup has brought another dive with its id, it gets a new one. If it has brought one import
-under two parts, that goes with the last of them to leave. Pairs that were turned down are kept under
-`differentFrom`. A dive can name at most 100 others in each; of the turned down ones the oldest makes room.
+under two parts, that goes with the last of them to leave.
+
+A tank typed for one of the two and imported for the other is put together one detail at a time, such as a
+typed size and the watch's pressures. `tanksFrom` names the imports that may fill such gaps, and what they
+fill leaves with them. A tank typed over an import of its own dive isn't filled: something may be missing
+there on purpose. If tanks were typed for both, the first dive's stay as they are. If someone removes a
+detail that was filled in, all of the tank becomes typed, or the detail would come back.
+
+Pairs that were turned down are kept under `differentFrom`. A dive can name at most 100 others in each; of the
+turned down ones the oldest makes room.
 
 ## In the database
 
@@ -113,7 +121,7 @@ All optional except the id.
 | Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes, tags                                                                     |
-| Wildlife     | names today. Later a count, notes and a link to a reference record                      |
+| Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
 | Media        | photos and videos, or credited reference images                                         |
 | Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
 | Route        | points in metres east, north and down from an origin position                           |

@@ -16,6 +16,9 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | Depth charts     | Plain SVG, `src/web/profile/`  | Water coloured by depth, drawn our own way; a chart library would be mostly unused             |
 | Quality          | Biome, Vitest, GitHub Actions  | One fast tool each                                                                             |
 
+The pages are tested in jsdom with Testing Library, not in a real browser: it takes seconds and needs nothing
+extra on GitHub. It can't judge how things look, so every visible change is also looked at.
+
 Libraries are added by the issue that first uses them, not before.
 
 ## Hosting: Cloudflare
@@ -109,6 +112,14 @@ an import can be previewed before anything is saved.
   dived (within a few kilometres once a route is shown, which is not sent itself), but not when, nor
   anything else about the dive. The browser also tells them the app's address (as `Origin`). Their credits
   are on the map.
+
+### Wildlife
+
+- **Looking up a species** sends what is in the search field to `api.inaturalist.org`, and the app's address
+  with it (as `Origin`). That happens only when the button is pressed.
+- **Reference photos come from iNaturalist's store at Amazon** (`inaturalist-open-data.s3.amazonaws.com`)
+  each time they are shown, until there is somewhere to keep copies. So Amazon can tell which species
+  someone looks at, but nothing about the dives.
 
 ## This repository uses SHA-256
 
