@@ -295,7 +295,9 @@ function typedTanks(
 ): Pick<Typed, "tanks" | "tanksFrom" | "removedFromTanks"> {
   const { tanks: before, tanksFrom, removedFromTanks: known = [] } = fields;
   const imported = importedFields(sources).tanks ?? [];
-  const shown = shownFields(fields, sources).tanks ?? [];
+  // Emptied as a whole earlier, so whatever isn't typed now was removed then.
+  const wasEmptied = fields.cleared?.includes("tanks");
+  const shown = wasEmptied ? imported : (shownFields(fields, sources).tanks ?? []);
   // What an import has, was there until now, and isn't any more. Also what was removed earlier.
   const removed = Array.from({ length: Math.max(shown.length, known.length) }, (_, index) =>
     TANK_DETAILS.filter(

@@ -555,6 +555,15 @@ describe("combining two dives", () => {
       expect(left.fields.removedFromTanks).toEqual(changed.fields.removedFromTanks);
     });
 
+    it("remembers what went when the whole tank was emptied first", () => {
+      const refill = (one: StoredDive) =>
+        edit(edit(one, { tanks: undefined }), { tanks: [{ volumeLiters: 12 }] });
+      const ssi = dive("s", { tanks: [{ endBar: 60 }] }, "ssi");
+      expect(tankOf(join(refill(suunto), ssi))).toEqual({ volumeLiters: 12 });
+      const [left, apart] = takeOut(refill(join(hand, suunto)), "w");
+      expect(tankOf(join(left, apart))).toEqual({ volumeLiters: 12 });
+    });
+
     it("fills the gaps of dives that were combined before", () => {
       const corrected = only(kinds.find(({ id }) => id === "r"));
       const nested = join(dive("n", { rating: 3 }), join(hand, corrected));
