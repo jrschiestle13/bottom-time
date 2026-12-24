@@ -20,7 +20,7 @@ export interface Ssi {
   minutesLate?: number;
   animals?: number[];
   site?: number;
-  /** Where that site is, for a dive that doesn\'t say. */
+  /** Where that site is, for a dive that doesn't say. */
   at?: [latitude: number, longitude: number];
   gas?: { oxygenPercent: number };
   tank?: { typeId: 19 | 20; litres: number; start: number; end: number };
