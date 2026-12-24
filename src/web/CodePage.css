@@ -1,0 +1,40 @@
+.code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-2) var(--gutter) var(--space-5);
+}
+
+/* Black on white in both themes, since not every scanner reads the opposite. */
+.code-qr {
+  flex: none;
+  /* All of it on the screen at once, also on a phone on its side. */
+  width: min(100%, 440px, 80dvh);
+}
+
+.code-about {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 56ch;
+}
+
+.code-dive {
+  font-size: var(--text-lead);
+  letter-spacing: var(--track-lead);
+  overflow-wrap: anywhere;
+}
+
+.code-small {
+  color: var(--muted);
+}
+
+.code-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+}

@@ -78,9 +78,14 @@ function Details({ dive }: { dive: Dive }) {
           {dive.entryTime && `, ${dive.entryTime}`}
           {dive.utcOffsetMinutes !== undefined && ` (${formatOffset(dive.utcOffsetMinutes)})`}
         </span>
-        <Link href={`/dives/${dive.id}/edit`} className="button">
-          Edit
-        </Link>
+        <span className="dive-buttons">
+          <Link href={`/dives/${dive.id}/code`} className="button">
+            Send to SSI
+          </Link>
+          <Link href={`/dives/${dive.id}/edit`} className="button">
+            Edit
+          </Link>
+        </span>
       </div>
 
       <LoadProblem />
