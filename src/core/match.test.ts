@@ -285,6 +285,24 @@ describe("combining two dives", () => {
       }
     });
 
+    it("fills another typed tank when the first one leaves", () => {
+      const third = dive("c", {}, undefined, { tanks: [{ volumeLiters: 15 }] });
+      const [one] = regroup([suunto, hand], combine(suunto, hand), 2);
+      const [three] = one ? regroup([one, third], combine(one, third), 3) : [];
+      const part = three?.fields.combined?.[0];
+      if (!three || !part) throw new Error("nothing to undo");
+      expect(shown(three).tanks).toEqual(both);
+      const [left] = regroup([three], separate(three, part), 4);
+      expect(left && shown(left).tanks).toEqual([{ ...both[0], volumeLiters: 15 }]);
+    });
+
+    it("ignores imports it doesn't have", () => {
+      const odd = { ...hand, fields: { ...hand.fields, tanksFrom: ["v", "w", "x", "y", "z"] } };
+      const made = combine(odd, suunto);
+      expect(made.to[0]?.fields.tanksFrom).toEqual(["b-source"]);
+      expect(regroupSchema.safeParse(made).success).toBe(true);
+    });
+
     it("doesn't bring back what was changed by hand", () => {
       const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
       if (!one) throw new Error("nothing left");

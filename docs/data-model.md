@@ -45,8 +45,8 @@ under two parts, that goes with the last of them to leave.
 A tank typed for one of the two and imported for the other is put together one detail at a time, such as a
 typed size and the watch's pressures. `tanksFrom` names the imports that may fill such gaps, and what they
 fill leaves with them. A tank typed over an import of its own dive isn't filled: something may be missing
-there on purpose. If someone removes a detail that was filled in, all of the tank becomes typed, or the
-detail would come back.
+there on purpose. If tanks were typed for both, the first dive's stay as they are. If someone removes a
+detail that was filled in, all of the tank becomes typed, or the detail would come back.
 
 Pairs that were turned down are kept under `differentFrom`. A dive can name at most 100 others in each; of the
 turned down ones the oldest makes room.

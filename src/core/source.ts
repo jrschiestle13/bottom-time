@@ -191,7 +191,7 @@ const editedSchema = diveFieldsSchema.extend({
   cleared: z.array(z.enum(FIELD_KEYS)).optional(),
   /** Dives that look like this one, but were said not to be. */
   differentFrom: z.array(idSchema).max(MOST_DIVES).optional(),
-  /** Imports that fill the gaps in the typed tanks: they came with, or already had, another dive's. */
+  /** Imports whose tanks fill the gaps in the typed ones, since two dives were combined. */
   tanksFrom: z.array(idSchema).max(5).optional(),
 });
 

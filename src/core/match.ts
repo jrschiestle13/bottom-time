@@ -4,7 +4,6 @@ import {
   alsoDifferent,
   type Combined,
   idSchema,
-  importedFields,
   isOneOf,
   POSITION,
   type Source,
@@ -165,6 +164,24 @@ export function regroup(dives: StoredDive[], { from, to }: Regroup, version: num
   }));
 }
 
+type Half = Pick<StoredDive, "fields" | "sources">;
+
+/**
+ * The imports that fill the gaps in one dive's typed tanks when it is combined with others, such as the
+ * watch's pressures for a size typed by hand. Not where tanks were typed over an import, or cleared,
+ * because then something may be missing on purpose.
+ */
+function tanksFor({ fields, sources }: Half, others: Half[]): string[] {
+  const withTanks = (from: Source[]) => idsOf(from.filter((source) => source.fields.tanks));
+  const own = withTanks(sources);
+  const before = own.filter((id) => fields.tanksFrom?.includes(id));
+  if (!fields.tanks || (own.length > 0 && before.length === 0)) return [];
+  const untouched = others.filter(
+    (other) => !other.fields.tanks && !other.fields.cleared?.includes("tanks"),
+  );
+  return [...before, ...untouched.flatMap((other) => withTanks(other.sources))];
+}
+
 /** What a dive gives to another. Typed tanks go without what an import fills in, which stays with the import. */
 const givenBy = (fields: Typed, sources: Source[]): DiveFields => ({
   ...shownFields(fields, sources),
@@ -175,10 +192,7 @@ const givenBy = (fields: Typed, sources: Source[]): DiveFields => ({
  * Fills the gaps in what was typed for one dive with what was typed for another. Values
  * that belong together are taken together. Returns which fields that were.
  */
-function fillGaps(
-  into: Pick<StoredDive, "fields" | "sources">,
-  part: Pick<StoredDive, "fields" | "sources">,
-): { fields: Typed; filled: DiveKey[] } {
+function fillGaps(into: Half, part: Half): { fields: Typed; filled: DiveKey[] } {
   const { cleared = [], ...typed } = into.fields;
   const theirs = givenBy(part.fields, part.sources);
   const own = shownFields(into.fields, into.sources);
@@ -220,16 +234,7 @@ const pick = (fields: DiveFields, keys: DiveKey[]): DiveFields =>
  * what the imports say.
  */
 export function combine(first: StoredDive, second: StoredDive): Regroup {
-  const [typed, other] = first.fields.tanks ? [first, second] : [second, first];
-  // Such as a size typed by hand and the watch's pressures. Not if either was typed over an import of its
-  // own, because then something may be missing on purpose.
-  const fills =
-    typed.fields.tanks !== undefined &&
-    (typed.fields.tanksFrom || importedFields(typed.sources).tanks === undefined) &&
-    other.fields.tanks === undefined &&
-    !other.fields.cleared?.includes("tanks") &&
-    importedFields(other.sources).tanks !== undefined;
-  const tanksFrom = [...(typed.fields.tanksFrom ?? []), ...(fills ? idsOf(other.sources) : [])];
+  const tanksFrom = first.fields.tanks ? tanksFor(first, [second]) : tanksFor(second, [first]);
   const { fields, filled } = fillGaps(first, second);
   const part = { id: second.id, fields: second.fields, sources: idsOf(second.sources), filled };
   return {
@@ -278,15 +283,22 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
     ),
     ...(emptied.length > 0 && { cleared: emptied }),
   };
-  // If the typed tanks leave as well, they take this with them.
-  let filling = leaves("tanks") ? [] : tanksFrom;
+  let nextTanksFrom = leaves("tanks") ? [] : tanksFrom.filter((id) => idsOf(left).includes(id));
   // Another part may have something for the gaps this leaves.
   const gaps = part.filled.filter(leaves);
-  const remaining = others.map((other) => {
-    const own = { fields: other.fields, sources: sourcesOf(other.sources) };
+  const halves = others.map((other) => ({
+    fields: other.fields,
+    sources: sourcesOf(other.sources),
+  }));
+  const ofFirst = left.filter(({ id }) => !others.some((other) => other.sources.includes(id)));
+  const remaining = others.map((other, index) => {
+    const own = halves[index] ?? { fields: {}, sources: [] };
     const next = fillGaps({ fields, sources: left }, own);
     const filled = next.filled.filter((key) => gaps.includes(key));
-    if (filled.includes("tanks")) filling = other.fields.tanksFrom ?? [];
+    if (filled.includes("tanks")) {
+      const rest = halves.filter((half) => half !== own);
+      nextTanksFrom = tanksFor(own, [{ fields: {}, sources: ofFirst }, ...rest]);
+    }
     const { cleared: nextCleared = [] } = next.fields;
     const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
     fields = {
@@ -296,7 +308,6 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
     };
     return { ...other, filled: [...new Set([...other.filled, ...filled])] };
   });
-  filling = filling.filter((id) => idsOf(left).includes(id));
   return {
     from: [versionOf(dive)],
     to: [
@@ -306,7 +317,7 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
           ...fields,
           differentFrom: alsoDifferent(differentFrom, id),
           ...(remaining.length > 0 && { combined: remaining }),
-          ...(filling.length > 0 && { tanksFrom: filling }),
+          ...(nextTanksFrom.length > 0 && { tanksFrom: nextTanksFrom }),
         },
         sources: idsOf(left),
       },
