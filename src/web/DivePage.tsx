@@ -9,6 +9,7 @@ import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { Origins } from "./Origins";
+import { Instruments, useSeries } from "./profile/Instruments";
 import { Section } from "./Section";
 import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
@@ -62,6 +63,7 @@ function Details({ dive }: { dive: Dive }) {
         format(startBar - endBar, "pressure", units),
     ],
   ]);
+  const loading = useSeries(dive);
   const sections = sectionsOf(dive, units);
   const nothing = stats.length === 0 && !notes && wildlife.length === 0 && sections.length === 0;
 
@@ -90,12 +92,13 @@ function Details({ dive }: { dive: Dive }) {
       </div>
 
       <LoadProblem />
-      {nothing && (
+      {nothing && loading.series === null && (
         <p className="dive-nothing">Nothing else recorded. Edit it if more comes back to you.</p>
       )}
 
+      <Instruments dive={dive} {...loading} />
       <div className="dive-main">
-        {maxDepthMeters !== undefined && (
+        {loading.series === null && maxDepthMeters !== undefined && (
           <div className="dive-water" aria-hidden="true">
             <WaterColumn
               depth={maxDepthMeters}

@@ -13,7 +13,7 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | Validation       | Zod                            | One schema gives types and import checks                                                       |
 | Globe and map    | MapLibre GL JS                 | Has a globe that turns into a flat map as you zoom: exactly the feature wanted, in one library |
 | Dive route in 3D | three.js via react-three-fiber | Mature; the route is a coloured line in space                                                  |
-| Depth charts     | uPlot                          | Small, and fast with thousands of samples                                                      |
+| Depth charts     | Plain SVG, `src/web/profile/`  | Water coloured by depth, drawn our own way; a chart library would be mostly unused             |
 | Quality          | Biome, Vitest, GitHub Actions  | One fast tool each                                                                             |
 
 Libraries are added by the issue that first uses them, not before.

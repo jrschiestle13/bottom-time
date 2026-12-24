@@ -1,0 +1,145 @@
+.instruments {
+  --thumb: var(--space-3);
+  --track: 4px;
+  padding-bottom: var(--space-4);
+}
+
+.profile {
+  position: relative;
+  /* The marker reaches past the edge at the start and the end. */
+  overflow-x: clip;
+  height: clamp(260px, 36vw, 460px);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.profile svg,
+.strip svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The bands stay put in the deepest water; the wide svg must not widen the page. */
+.profile svg {
+  overflow: hidden;
+}
+
+.profile-mark {
+  position: absolute;
+  color: var(--on-shallow);
+  font-size: var(--text-small);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.profile-mark-deep {
+  color: var(--on-deep);
+}
+
+.profile-here {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--signal);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.reading {
+  padding: var(--space-3) var(--gutter) 0;
+  text-align: right;
+}
+
+.reading-depth {
+  font-size: var(--text-reading);
+  font-weight: 600;
+  letter-spacing: var(--track-tight);
+  line-height: 0.85;
+}
+
+.reading-line {
+  padding-top: var(--space-1);
+  font-size: var(--text-lead);
+  letter-spacing: var(--track-lead);
+}
+
+.moment {
+  /* The middle of the thumb, which stops half its width from either end. */
+  --here: calc(var(--thumb) / 2 + var(--done) * (100% - var(--thumb)));
+  display: block;
+  width: calc(100% - 2 * var(--gutter));
+  height: var(--touch);
+  margin: var(--space-1) var(--gutter);
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.moment::-webkit-slider-runnable-track {
+  height: var(--track);
+  background: linear-gradient(to right, var(--signal) var(--here), var(--line) 0);
+}
+
+.moment::-moz-range-track {
+  height: var(--track);
+  background: linear-gradient(to right, var(--signal) var(--here), var(--line) 0);
+}
+
+.moment::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((var(--track) - var(--thumb)) / 2);
+  border: 0;
+  border-radius: 0;
+  background: var(--signal);
+  appearance: none;
+}
+
+.moment::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 0;
+  background: var(--signal);
+}
+
+.strip {
+  margin: 0 var(--gutter);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.strip p {
+  display: flex;
+  justify-content: space-between;
+}
+
+.strip-line {
+  position: relative;
+  height: var(--touch);
+  /* As wide as the middle of the slider's thumb can go, so that both show a moment at the same place. */
+  margin: var(--space-1) calc(var(--thumb) / 2) 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.strip path {
+  fill: none;
+  stroke: var(--land);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.strip-here {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--signal);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
