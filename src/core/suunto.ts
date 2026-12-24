@@ -36,9 +36,10 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
   const route = readRoute(during);
 
   const temperatures = object(header.Temperature);
-  // The two are swapped in the file, so take them as they are and not by name.
+  // The summary also covers the time after surfacing, so it is only for files without readings. Its two are
+  // swapped, so take them as they are and not by name.
   const recorded = [celsius(temperatures?.Min), celsius(temperatures?.Max)].filter(isNumber);
-  const waterTemperatures = recorded.length > 0 ? recorded : (temperature?.values ?? []);
+  const waterTemperatures = temperature?.values ?? recorded;
 
   const fields = plausible({
     ...start.fields,
@@ -158,12 +159,15 @@ function readRoute(samples: Sample[]): Series["route"] {
   return route.seconds.length > 0 ? route : undefined;
 }
 
+/** To about a metre. The file has 15 digits, and no satellite fix is finer. */
+const degrees = (value: number) => Number(value.toFixed(5));
+
 /** Where the route starts, in degrees. Without a position the watch writes 0, 0. */
 function readOrigin(samples: Sample[]) {
   for (const { DiveRouteOrigin } of samples) {
     const { Latitude: latitude, Longitude: longitude } = object(DiveRouteOrigin) ?? {};
     if (isNumber(latitude) && isNumber(longitude) && (latitude !== 0 || longitude !== 0)) {
-      return { latitude, longitude };
+      return { latitude: degrees(latitude), longitude: degrees(longitude) };
     }
   }
   return {};

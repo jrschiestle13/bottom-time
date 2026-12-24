@@ -1,4 +1,4 @@
-{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-03-12T11:58:37.250-04:00","Depth":{"Max":17.8},"DepthAverage":10.51,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":3797.4,"Duration":4097.875,"Notes":"","Temperature":{"Max":299.95,"Min":301.05}},"Samples":[
+{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-03-12T11:58:37.250-04:00","Depth":{"Max":17.8},"DepthAverage":10.51,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":3797.4,"Duration":4097.875,"Notes":"","Temperature":{"Max":299.25,"Min":301.05}},"Samples":[
 {"DiveRouteOrigin":{"Altitude":0,"Latitude":12.0834,"Longitude":-68.2816},"DiveRouteQuality":1,"TimeISO8601":"2026-03-12T11:58:37.250-04:00"},
 {"DiveEvents":{"GasSwitch":{"GasNumber":0}},"TimeISO8601":"2026-03-12T11:58:37.290-04:00"},
 {"Ceiling":0,"Depth":0,"DeviceInternalAbsPressure":101300,"Cylinders":[{"GasNumber":0,"Pressure":20082000},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-03-12T11:58:37.450-04:00"},
@@ -1145,6 +1145,7 @@
 {"Latitude":0.210898294433,"Longitude":-1.191738267138,"TimeISO8601":"2026-03-12T13:02:02.250-04:00"},
 {"EHPE":6,"NumberOfSatellites":10,"TimeISO8601":"2026-03-12T13:02:14.250-04:00"},
 {"Latitude":0.210892179823,"Longitude":-1.191738267138,"TimeISO8601":"2026-03-12T13:02:14.250-04:00"},
+{"Temperature":299.25,"TimeISO8601":"2026-03-12T13:02:19.250-04:00"},
 {"Depth":0,"Cylinders":[{"GasNumber":0,"Pressure":5600000},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-03-12T13:02:24.250-04:00"},
 {"Depth":0,"Cylinders":[{"GasNumber":0,"Pressure":20000},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-03-12T13:06:44.250-04:00"}
 ]}}

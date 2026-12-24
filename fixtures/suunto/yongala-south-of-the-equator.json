@@ -1,4 +1,4 @@
-{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-11-21T07:52:37.250+10:00","Depth":{"Max":28.4},"DepthAverage":16.36,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":2417.4,"Duration":2717.875,"Notes":"","Temperature":{"Max":298.25,"Min":299.15}},"Samples":[
+{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-11-21T07:52:37.250+10:00","Depth":{"Max":28.4},"DepthAverage":16.36,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":2417.4,"Duration":2717.875,"Notes":"","Temperature":{"Max":297.55,"Min":299.15}},"Samples":[
 {"DiveRouteOrigin":{"Altitude":0,"Latitude":-19.3044,"Longitude":147.6219},"DiveRouteQuality":1,"TimeISO8601":"2026-11-21T07:52:37.250+10:00"},
 {"DiveEvents":{"GasSwitch":{"GasNumber":0}},"TimeISO8601":"2026-11-21T07:52:37.290+10:00"},
 {"Ceiling":0,"Depth":0,"DeviceInternalAbsPressure":101300,"Cylinders":[{"GasNumber":0,"Pressure":null},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-11-21T07:52:37.450+10:00"},
@@ -730,5 +730,6 @@
 {"EHPE":45,"NumberOfSatellites":4,"TimeISO8601":"2026-11-21T08:33:02.250+10:00"},
 {"Latitude":-0.336920950145,"Longitude":2.576488487124,"TimeISO8601":"2026-11-21T08:33:02.250+10:00"},
 {"EHPE":6,"NumberOfSatellites":10,"TimeISO8601":"2026-11-21T08:33:14.250+10:00"},
-{"Latitude":-0.336927064756,"Longitude":2.576488487124,"TimeISO8601":"2026-11-21T08:33:14.250+10:00"}
+{"Latitude":-0.336927064756,"Longitude":2.576488487124,"TimeISO8601":"2026-11-21T08:33:14.250+10:00"},
+{"Temperature":297.55,"TimeISO8601":"2026-11-21T08:33:19.250+10:00"}
 ]}}

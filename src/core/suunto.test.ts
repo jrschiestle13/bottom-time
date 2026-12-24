@@ -146,6 +146,24 @@ describe("reading a Suunto file", () => {
     expect(source.fields.tanks?.[0]?.endBar).toBeGreaterThan(70);
   });
 
+  it("rounds the position to about a metre", () => {
+    const { source } = read(
+      changed(({ Samples }) => {
+        Samples[0].DiveRouteOrigin.Latitude = 12.345678901234567;
+      }),
+    );
+    expect(source.fields.latitude).toBe(12.34568);
+  });
+
+  it("takes the temperatures from the summary when there are no readings", () => {
+    const { source } = read(
+      changed(({ Samples }) => {
+        for (const sample of Samples) delete sample.Temperature;
+      }),
+    );
+    expect(source.fields).toMatchObject({ minWaterTempCelsius: 26.2, maxWaterTempCelsius: 27.6 });
+  });
+
   it("keeps two tanks apart", () => {
     const { source, series } = read(
       changed(({ Samples }) => {
