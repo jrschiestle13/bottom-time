@@ -1,0 +1,32 @@
+.suggestions,
+.suggestions ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions .button {
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* A long one mustn't push the rest of the form away while typing. */
+.suggestions-typing .button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: var(--muted);
+  font-size: var(--text-small);
+}

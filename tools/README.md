@@ -1,5 +1,7 @@
 # Tools
 
+`dive-sites.ts` renews the database of dive sites: see [data/dive-sites](../data/dive-sites/README.md).
+
 ## Get your dives out of SSI
 
 `ssi-export.ts` saves your own SSI logbook to a file, which you can then choose on Bottom Time's import

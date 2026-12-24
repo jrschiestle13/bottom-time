@@ -3,6 +3,7 @@ import { animalKey } from "./animals";
 import { type Dive, type DiveFields, diveFieldsSchema } from "./dive";
 import { plain } from "./logbook";
 import type { SiteFields } from "./places";
+import { isElsewhere, type KnownSite } from "./sites";
 import { importedFields } from "./source";
 import { formatNumber, isAmbiguous, type Measure, parseNumber, type UnitSystem } from "./units";
 
@@ -287,6 +288,17 @@ export function pickSite(
     texts: { ...draft.texts, siteName, ...((place || country) && { place, country }) },
     numbers: { ...draft.numbers, ...(!keepsPosition && { latitude, longitude }) },
   };
+}
+
+/**
+ * A site from the database, whose places are districts on a map, with the place that is already in the
+ * form: "Red Sea" stays, unless the country says that it is another or the place is known to be elsewhere.
+ */
+export function withOwnPlace(site: SiteFields, { texts }: Draft, sites: KnownSite[]): SiteFields {
+  const { place, country } = texts;
+  if (!place || (country && site.country && plain(country) !== plain(site.country))) return site;
+  if (!country && isElsewhere(place, site, sites)) return site;
+  return { ...site, place, ...(country && { country }) };
 }
 
 /** A form before and after a site was picked. */

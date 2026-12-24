@@ -31,6 +31,10 @@
   gap: var(--space-2);
 }
 
+.place-known {
+  padding: var(--space-3) var(--gutter);
+}
+
 .place-map {
   position: relative;
   height: min(70dvh, 720px);
@@ -54,6 +58,7 @@
 .place-spot {
   display: grid;
   font-variant-numeric: tabular-nums;
+  scroll-margin-top: var(--space-2);
 }
 
 .place-spot > * {

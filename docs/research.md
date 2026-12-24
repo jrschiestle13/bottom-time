@@ -130,8 +130,19 @@ already in the owner's SSI log could share the site as well. Unverified with the
   [Natural Earth](https://www.naturalearthdata.com) (public domain): rows 2.6 degrees apart
   from 58 south to 82 north, with a dot every 2.6 / cos(latitude) degrees, rounded so that a whole number goes
   round. They are about equally far apart everywhere, and kept where they fall on land.
-- **Dive sites:** OpenStreetMap has some, tagged `sport=scuba_diving`. Useful for suggestions, not
-  complete.
+
+## Dive sites
+
+SSI's and PADI's lists of dive sites aren't open. What is, looked at in December 2026:
+
+| Source | Sites | Verdict |
+| --- | --- | --- |
+| [OpenDiving Commons](https://github.com/opendiving/opendiving-commons) | 4,270 | **Used.** OpenStreetMap, Wikidata, US and Florida registers and divers' own. ODbL. Names and positions, each with its source. Refuses lists copied from agencies |
+| OpenStreetMap and Wikidata directly | about 3,850 | The same sites, without places and countries |
+| Other "open" lists on GitHub | up to 6,400 | Not opened. OpenDiving found one of that kind to be an agency's list under an open label |
+
+It is thin in some well-known places: Sipadan and the German Channel in Palau are missing, and it says nothing
+about which sites are well known. Anyone can add a site at [opendiving.app](https://opendiving.app).
 
 ## Reference images
 

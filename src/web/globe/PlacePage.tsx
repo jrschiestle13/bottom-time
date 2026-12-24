@@ -4,8 +4,11 @@ import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
+import { labelsFor, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
+import { Suggestions } from "../Suggestions";
+import { SiteCredits, useSites } from "../sites";
 import { NoMap } from "./NoMap";
 import type { Spot } from "./Picker";
 import "./PlacePage.css";
@@ -24,6 +27,8 @@ export function PlacePage() {
   const [saving, setSaving] = useState<Unplaced>();
   const busy = saving !== undefined;
   const [spot, setSpot] = useState<Spot>();
+  const [target, setTarget] = useState<Position>();
+  const database = useSites(true);
   const shown = useRef(true);
   useEffect(() => {
     shown.current = true;
@@ -32,6 +37,8 @@ export function PlacePage() {
     };
   }, []);
   const title = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
+  const map = useRef<HTMLDivElement>(null);
+  const says = useRef<HTMLParagraphElement>(null);
   const [mapless, setMapless] = useState(false);
 
   const only = params.get("dive");
@@ -42,6 +49,10 @@ export function PlacePage() {
   const left = groups.filter((other) => other && !skipped.includes(other.dives[0]?.id ?? ""));
   const group = saving ?? left[0];
   const first = group?.dives[0];
+  const known = useMemo(
+    () => (group && !mapless ? whereabouts(database ?? [], group) : []),
+    [database, group, mapless],
+  );
 
   // Say what comes next, once it is on the page.
   const [turns, setTurns] = useState(0);
@@ -55,6 +66,7 @@ export function PlacePage() {
     setStatus(text);
     setFailure(undefined);
     setSpot(undefined);
+    setTarget(undefined);
     setTurns(turns + 1);
   };
 
@@ -121,8 +133,8 @@ export function PlacePage() {
               </h2>
               <p>{aboutOf(group)}</p>
               {!mapless && (
-                <p className="place-spot">
-                  <span>{spotOf(group, spot)}</span>
+                <p className="place-spot" ref={says}>
+                  <span>{spotOf(group, spot, known.length > 0, target)}</span>
                   {spotsOf(group).map((text) => (
                     <span key={text} className="place-room" data-text={text} aria-hidden />
                   ))}
@@ -167,13 +179,32 @@ export function PlacePage() {
               {failure}
             </p>
           )}
-          <div className="place-map">
+          <div className="place-map" ref={map}>
             <NoMap onFail={() => setMapless(true)}>
               <Suspense>
-                <Picker key={first.id} start={group.start} onMove={setSpot} />
+                <Picker key={first.id} start={group.start} target={target} onMove={setSpot} />
               </Suspense>
             </NoMap>
           </div>
+          {/* Below, because they can come later than the map and mustn't push it down. */}
+          {known.length > 0 && (
+            <div className="place-known">
+              <Suggestions
+                title="Known sites:"
+                labels={labelsFor(known, group.name ?? "")}
+                onPick={(index) => {
+                  const site = known[index];
+                  // A new one each time, to go back there after moving away.
+                  if (site) setTarget([...positionIn(site)]);
+                  map.current?.scrollIntoView({ block: "nearest" });
+                  // And what goes with it. Swiping back up to the button would move the map instead.
+                  says.current?.scrollIntoView({ block: "nearest" });
+                }}
+              >
+                <SiteCredits />
+              </Suggestions>
+            </div>
+          )}
         </>
       )}
     </>
@@ -190,24 +221,42 @@ function aboutOf({ place, dives }: Unplaced): string {
   return `${[place, when].filter(Boolean).join(", ")}.`;
 }
 
-/** Everything the pin can say while this is placed, with the widest coordinates there are. */
+/**
+ * Everything the pin can say while this is placed, with the widest coordinates there are. Also what it only
+ * says with known sites, because those can come later.
+ */
 function spotsOf(group: Unplaced): string[] {
-  const spots: (Position | undefined)[] = [
-    undefined,
-    group.start?.position,
-    [-100.00001, -10.00001],
+  const somewhere: Position = [-100.00001, -10.00001];
+  const at = (position: Position): Spot => ({ position, isStill: true });
+  return [
+    ...new Set([
+      spotOf(group, undefined, false),
+      spotOf(group, undefined, true),
+      spotOf(group, group.start && at(group.start.position), false),
+      spotOf(group, at(somewhere), false),
+      spotOf(group, at(somewhere), true, somewhere),
+    ]),
   ];
-  const texts = spots.map((position) => spotOf(group, position && { position, isStill: true }));
-  return [...new Set(texts)];
 }
 
 /** What the pin says, or what to do before it says anything. */
-function spotOf({ start }: Unplaced, spot: Spot | undefined): string {
+function spotOf(
+  { start }: Unplaced,
+  spot: Spot | undefined,
+  hasKnown: boolean,
+  chosen?: Position,
+): string {
   if (!spot) {
-    const how = start ? "Move the map or tap" : "Zoom in or tap";
-    return `${how} until the pin is where you dived.`;
+    if (hasKnown) {
+      const how = start ? "move the map" : "zoom in";
+      return `Choose a known site below the map, or ${how} until the pin is where you dived.`;
+    }
+    return `${start ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
   }
   const [longitude, latitude] = spot.position;
+  if (chosen && distanceKm(chosen, spot.position) < 0.002) {
+    return "The pin is where the known site is. Move the map to where you dived.";
+  }
   if (start && distanceKm(start.position, spot.position) < 0.002) {
     return start.from === "dive"
       ? "The pin is where it was before. Move the map to correct it."

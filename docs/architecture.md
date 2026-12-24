@@ -90,7 +90,7 @@ That may be all the phone app that's needed. If not, the same code can be wrappe
 
 `src/server` is the Worker: a small JSON API and nothing else. `cloudflare.config.ts` describes it, and
 `migrations/` holds the database changes, applied in order and never edited once live. `tools/` holds what
-is run by hand on the owner's own computer, apart from the app.
+is run by hand, apart from the app, and `data/` what ships with it but isn't ours.
 
 | Request | Does |
 | --- | --- |
@@ -131,6 +131,14 @@ an import can be previewed before anything is saved.
   dived (within a few kilometres once a route is shown or a dive is placed by hand; neither is sent itself),
   but not when, nor anything else about the dive. The browser also tells them the app's address (as
   `Origin`). Their credits are on the map.
+
+### Dive sites
+
+- **The database of dive sites ships with the app**, as one table of 240 KB that loads the first
+  time the form or "Place them" needs it. It is searched in the browser, so nobody hears what is typed.
+- **It only suggests.** Choosing a site copies its name, place, country and position into the dive, which then
+  stands on its own: a newer table never changes a dive.
+- Where it comes from, its licence and how to renew it: [data/dive-sites](../data/dive-sites/README.md).
 
 ### Wildlife
 
