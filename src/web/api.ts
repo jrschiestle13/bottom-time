@@ -1,3 +1,4 @@
+import type { SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 
 /** A problem with a message meant for the person using the app. */
@@ -39,3 +40,26 @@ export const updateDive = ({ id, version }: Dive, fields: DiveFields) =>
   send<Dive>("PUT", `/dives/${id}`, { version, fields });
 export const deleteDive = ({ id, version }: Dive) =>
   send<void>("DELETE", `/dives/${id}`, { version });
+
+/** Kept under the server's limit, with room for one very long note. */
+const PIECE = 400_000;
+
+/** Sends a backup in pieces. Safe to repeat: dives that are already there are left alone. */
+export async function restoreDives(dives: SavedDive[]): Promise<number> {
+  let added = 0;
+  let piece: SavedDive[] = [];
+  let size = 0;
+  const flush = async () => {
+    if (piece.length === 0) return;
+    added += (await send<{ added: number }>("POST", "/restore", { dives: piece })).added;
+    piece = [];
+    size = 0;
+  };
+  for (const dive of dives) {
+    piece.push(dive);
+    size += new Blob([JSON.stringify(dive)]).size;
+    if (size > PIECE) await flush();
+  }
+  await flush();
+  return added;
+}

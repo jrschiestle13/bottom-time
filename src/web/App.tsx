@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Link, Redirect, Route, Router, Switch, useLocation, useRoute } from "wouter";
 import "./App.css";
+import { BackupPage } from "./BackupPage";
 import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
@@ -46,6 +47,9 @@ export function App() {
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
               </Route>
               <Route path="/dives/:id">{({ id }) => <DivePage id={id} />}</Route>
+              <Route path="/backup">
+                <BackupPage />
+              </Route>
               <Route path="/dives">
                 <DivesPage />
               </Route>
@@ -58,6 +62,9 @@ export function App() {
               </Route>
             </Switch>
           </main>
+          <footer className="footer">
+            <Link href="/backup">Backup</Link>
+          </footer>
         </LogProvider>
       </UnitsProvider>
     </Router>

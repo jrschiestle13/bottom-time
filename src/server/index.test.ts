@@ -138,6 +138,33 @@ describe("dive API", () => {
     await addSource(two.id, "ssi", "same");
   });
 
+  it("puts back dives from a backup, and leaves the ones that are here alone", async () => {
+    const kept = await create({ notes: "newer" });
+    const dives = [
+      { id: kept.id, version: 7, fields: { notes: "older" } },
+      { id: "from-backup", version: 3, fields: { siteName: "Ñandú 🐠", minWaterTempCelsius: 0 } },
+      { id: "empty", version: 1, fields: {} },
+    ];
+    expect(await (await call("POST", "/api/restore", { dives })).json()).toEqual({ added: 2 });
+    expect(await (await call("POST", "/api/restore", { dives })).json()).toEqual({ added: 0 });
+    expect(await (await call("GET", "/api/dives")).json()).toEqual([
+      kept,
+      { id: "from-backup", version: 3, siteName: "Ñandú 🐠", minWaterTempCelsius: 0 },
+      { id: "empty", version: 1 },
+    ]);
+    const update = { version: 3, fields: {} };
+    expect((await call("PUT", "/api/dives/from-backup", update)).status).toBe(200);
+  });
+
+  it("restores nothing if any dive in the backup is wrong", async () => {
+    const dives = [
+      { id: "a", version: 1, fields: {} },
+      { id: "b", version: 1, fields: { maxDepthMeters: -1 } },
+    ];
+    expect((await call("POST", "/api/restore", { dives })).status).toBe(400);
+    expect(await (await call("GET", "/api/dives")).json()).toEqual([]);
+  });
+
   it("says when there is no such dive", async () => {
     expect((await call("GET", "/api/dives/nope")).status).toBe(404);
     expect((await call("PUT", "/api/dives/nope", { version: 1, fields: {} })).status).toBe(404);

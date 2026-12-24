@@ -45,3 +45,14 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
+
+.footer {
+  padding: 0 var(--gutter) var(--space-4);
+  color: var(--muted);
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
