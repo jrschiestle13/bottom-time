@@ -266,10 +266,10 @@ describe("reading a Suunto file", () => {
       const near = withoutStart();
       const far = withoutStart((samples) => {
         for (const { DiveRoute } of samples) {
-          if (DiveRoute) Object.assign(DiveRoute, { X: DiveRoute.X + 500, Y: DiveRoute.Y + 500 });
+          if (DiveRoute) Object.assign(DiveRoute, { X: DiveRoute.X + 500, Y: DiveRoute.Y + 300 });
         }
       });
-      expect((near.latitude ?? 0) - (far.latitude ?? 0)).toBeCloseTo(0.00449, 4);
+      expect((near.latitude ?? 0) - (far.latitude ?? 0)).toBeCloseTo(0.00269, 4);
       expect((near.longitude ?? 0) - (far.longitude ?? 0)).toBeCloseTo(0.00459, 4);
     });
 
@@ -283,7 +283,7 @@ describe("reading a Suunto file", () => {
       expect(Math.abs((latitude ?? 0) - (near.latitude ?? 0))).toBeLessThan(0.0001);
       const late = withoutStart((samples) => {
         for (const sample of fixes(samples)) {
-          const time = new Date(Date.parse(sample.TimeISO8601) + 3_600_000).toISOString();
+          const time = new Date(Date.parse(sample.TimeISO8601) + 600_000).toISOString();
           Object.assign(sample, { TimeISO8601: time });
         }
       });
