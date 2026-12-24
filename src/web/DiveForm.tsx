@@ -487,9 +487,9 @@ interface TextProps extends FieldProps {
   inputMode?: "text" | "numeric" | "decimal";
   /** More than one line. */
   rows?: number;
-  /** One line of text that wraps instead of being cut off. */
   /** The text area itself, if it has several rows. */
   box?: Ref<HTMLTextAreaElement>;
+  /** One line of text that wraps instead of being cut off. */
   grows?: boolean;
 }
 

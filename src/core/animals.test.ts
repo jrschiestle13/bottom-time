@@ -97,6 +97,8 @@ describe("species suggestions", () => {
     expect(by("no rights reserved, uploaded by A. Diver")).toBe("A. Diver");
     expect(by("(c) A. Diver, no rights reserved (CC0), uploaded by Someone")).toBe("A. Diver");
     expect(by("A. Diver")).toBe("A. Diver");
+    expect(by("(c)\n A. Diver, some rights reserved (CC BY)")).toBe("A. Diver");
+    expect(by("(c) A. Diver, osa oikeuksista pidätetään (CC BY)")).toBe("A. Diver");
   });
 
   it("leaves out pictures that may not be shown, but keeps the species", () => {

@@ -29,6 +29,7 @@ export function WildlifePage() {
   if (!dives && wanted !== null) {
     return (
       <>
+        <title>{`${wanted} · Bottom Time`}</title>
         <div className="animal-top">
           <Link href="/wildlife" className="button">
             All wildlife
@@ -206,7 +207,7 @@ function Reference({ name, photo }: { name: string; photo: Photo }) {
   const id = /photos\/(\d+)/.exec(photo.url)?.[1];
   return (
     <figure className="reference">
-      <Picture photo={photo} alt={`Reference: ${name}`} />
+      <Picture key={photo.url} photo={photo} alt={`Reference: ${name}`} />
       <figcaption>
         Reference photo, not from your dive. By {photo.by},{" "}
         <a href={`https://www.inaturalist.org/photos/${id}`} rel="noreferrer" target="_blank">

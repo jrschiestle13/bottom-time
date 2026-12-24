@@ -96,9 +96,10 @@ function readPhoto(photo: Loose): Species["photo"] {
   const licence = LICENCES.find((known) => known === code);
   const url = words(photo.medium_url);
   // "(c) Someone, some rights reserved (CC BY), uploaded by Someone", or without the first name.
-  const credit = words(photo.attribution);
+  const credit = words(photo.attribution).replace(/\s+/g, " ");
   const [, author, sender] =
     /^(?:\(c\) (.+?), )?(?:some|no) rights reserved(?:.*?, uploaded by (.+))?/.exec(credit) ?? [];
-  const by = author ?? sender ?? credit;
+  // Some come in the uploader's own language.
+  const by = author ?? sender ?? /^\(c\) ([^,]+),/.exec(credit)?.[1] ?? credit;
   return licence && PHOTO_ADDRESS.test(url) && by ? { url, by, licence } : undefined;
 }
