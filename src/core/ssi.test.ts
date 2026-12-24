@@ -426,5 +426,12 @@ describe("reading an SSI export", () => {
     const countries = new Set(sites.flatMap(({ country }) => country ?? []));
     expect(countries.size).toBeGreaterThan(80);
     expect([...countries].filter((country) => !names.includes(country))).toEqual([]);
+    expect(["CZ", "LC", "MM", "TR", "VC"].map(countryOf)).toEqual([
+      "Czech Republic",
+      "Saint Lucia",
+      "Myanmar",
+      "Turkey",
+      "Saint Vincent and the Grenadines",
+    ]);
   });
 });
