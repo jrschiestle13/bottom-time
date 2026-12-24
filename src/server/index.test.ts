@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { Dive } from "../core/dive";
+import type { SavedDive } from "../core/backup";
+import type { StoredDive } from "../core/source";
 import worker, { type Env } from "./index";
 
 // The real database engine, in memory, set up by the real migrations.
@@ -62,111 +63,116 @@ const call = (method: string, path: string, body?: unknown) =>
   );
 
 const create = async (fields: unknown) =>
-  (await (await call("POST", "/api/dives", fields)).json()) as Dive;
+  (await (await call("POST", "/api/dives", fields)).json()) as StoredDive;
+const list = async () => (await (await call("GET", "/api/dives")).json()) as StoredDive[];
+const add = async (...dives: SavedDive[]) =>
+  (await call("POST", "/api/dives/add", { dives })).json();
 
-const addSource = (diveId: string, kind: string, externalId: string) =>
-  env.DB.prepare(
-    "INSERT INTO sources (id, dive_id, kind, external_id, data) VALUES (?, ?, ?, ?, '{}')",
-  )
-    .bind(crypto.randomUUID(), diveId, kind, externalId)
-    .run();
+const source = (id: string, key = id): SavedDive["sources"][number] => ({
+  id,
+  kind: "suunto",
+  key,
+  fields: { maxDepthMeters: 30.1 },
+  files: { original: "H4sIAA==", series: "H4sI" },
+});
+const saved = (id: string, ...sources: SavedDive["sources"]): SavedDive => ({
+  id,
+  version: 1,
+  fields: {},
+  sources,
+});
+const withoutFiles = ({ files: _, ...rest }: SavedDive["sources"][number]) => rest;
 
 describe("dive API", () => {
   it("saves and loads a dive with no details at all", async () => {
-    const response = await call("POST", "/api/dives", {});
-    expect(response.status).toBe(201);
-    const dive = (await response.json()) as Dive;
-    expect(dive).toEqual({ id: expect.any(String), version: 1 });
-    expect(await (await call("GET", `/api/dives/${dive.id}`)).json()).toEqual(dive);
+    const dive = await create({});
+    expect(dive).toEqual({ id: expect.any(String), version: 1, fields: {}, sources: [] });
+    expect(await list()).toEqual([dive]);
   });
 
   it("keeps zero and missing apart", async () => {
-    const dive = await create({ siteName: "Silfra", minWaterTempCelsius: 0 });
-    const saved = await (await call("GET", `/api/dives/${dive.id}`)).json();
-    expect(saved).toEqual({ id: dive.id, version: 1, siteName: "Silfra", minWaterTempCelsius: 0 });
-  });
-
-  it("lists every dive", async () => {
-    expect(await (await call("GET", "/api/dives")).json()).toEqual([]);
-    const dives = [await create({ date: "2009" }), await create({ siteName: "Ñandú 🐠" })];
-    const listed = (await (await call("GET", "/api/dives")).json()) as Dive[];
-    expect(listed).toHaveLength(2);
-    expect(listed).toEqual(expect.arrayContaining(dives));
+    await create({ minWaterTempCelsius: 0 });
+    expect((await list())[0]?.fields).toEqual({ minWaterTempCelsius: 0 });
   });
 
   it("lists dives in the order they were added", async () => {
     const names = ["a", "b", "c", "d", "e", "f"];
-    for (const siteName of names) await call("POST", "/api/dives", { siteName });
-    const listed = (await (await call("GET", "/api/dives")).json()) as Dive[];
-    expect(listed.map(({ siteName }) => siteName)).toEqual(names);
+    for (const siteName of names) await create({ siteName });
+    expect((await list()).map(({ fields }) => fields.siteName)).toEqual(names);
   });
 
-  it("replaces all fields on update, so a cleared one is gone", async () => {
-    const dive = await create({ siteName: "Karpata", rating: 4 });
-    const response = await call("PUT", `/api/dives/${dive.id}`, {
-      version: 1,
-      fields: { siteName: "Karpata" },
-    });
-    const expected = { id: dive.id, version: 2, siteName: "Karpata" };
-    expect(await response.json()).toEqual(expected);
-    expect(await (await call("GET", `/api/dives/${dive.id}`)).json()).toEqual(expected);
+  it("replaces everything typed on update, so a cleared field is gone", async () => {
+    const { id } = await create({ siteName: "Salt Pier", rating: 5 });
+    const fields = { siteName: "Salt Pier", notes: "Turtles", cleared: ["maxDepthMeters"] };
+    const response = await call("PUT", `/api/dives/${id}`, { version: 1, fields });
+    expect(await response.json()).toEqual({ version: 2 });
+    expect(await list()).toEqual([{ id, version: 2, fields, sources: [] }]);
   });
 
   it("refuses to save or delete over a newer version", async () => {
-    const { id } = await create({ notes: "first" });
-    await call("PUT", `/api/dives/${id}`, { version: 1, fields: { notes: "phone" } });
-
-    const late = await call("PUT", `/api/dives/${id}`, { version: 1, fields: { notes: "laptop" } });
+    const { id } = await create({});
+    await call("PUT", `/api/dives/${id}`, { version: 1, fields: { notes: "first" } });
+    const late = await call("PUT", `/api/dives/${id}`, { version: 1, fields: { notes: "late" } });
     expect(late.status).toBe(409);
     expect((await call("DELETE", `/api/dives/${id}`, { version: 1 })).status).toBe(409);
-    expect(await (await call("GET", `/api/dives/${id}`)).json()).toMatchObject({ notes: "phone" });
+    expect((await list())[0]?.fields).toEqual({ notes: "first" });
   });
 
-  it("deletes a dive and the sources attached to it, and no others", async () => {
-    const [gone, kept] = [await create({}), await create({})];
-    for (const { id } of [gone, kept]) await addSource(id, "suunto", id);
-    expect((await call("DELETE", `/api/dives/${gone.id}`, { version: 1 })).status).toBe(204);
-    expect((await call("GET", `/api/dives/${gone.id}`)).status).toBe(404);
-    const { results } = await env.DB.prepare("SELECT dive_id FROM sources").all();
-    expect(results).toEqual([{ dive_id: kept.id }]);
+  it("adds a dive with its import, and hands back the files", async () => {
+    const dive = saved("dive", source("one"));
+    expect(await add(dive)).toEqual({ added: ["dive"] });
+    expect(await list()).toEqual([{ ...dive, sources: [withoutFiles(source("one"))] }]);
+    expect(await (await call("GET", "/api/sources/one")).json()).toEqual(source("one").files);
+    expect((await call("GET", "/api/sources/other")).status).toBe(404);
   });
 
-  it("can't hold the same import twice", async () => {
-    const [one, two] = [await create({}), await create({})];
-    await addSource(one.id, "suunto", "same");
-    await expect(addSource(two.id, "suunto", "same")).rejects.toThrow("UNIQUE");
-    await addSource(two.id, "ssi", "same");
+  it("puts a file together again that is too large for one row", async () => {
+    const files = { original: "abcdefgh".repeat(400_000), series: "x".repeat(900_000) };
+    expect(await add(saved("large", { ...source("large"), files }))).toEqual({ added: ["large"] });
+    expect(await (await call("GET", "/api/sources/large")).json()).toEqual(files);
+  });
+
+  it("doesn't add the same import twice, even in one go or under another id", async () => {
+    const same = [saved("a", source("1", "key")), saved("b", source("2", "key"))];
+    expect(await add(...same)).toEqual({ added: ["a"] });
+    expect(await add(saved("c", source("3", "key")))).toEqual({ added: [] });
+    // The other app may use the same key for something else.
+    expect(await add(saved("d", { ...source("4", "key"), kind: "ssi" }))).toEqual({ added: ["d"] });
+    expect((await list()).map(({ id }) => id)).toEqual(["a", "d"]);
   });
 
   it("puts back dives from a backup, and leaves the ones that are here alone", async () => {
     const kept = await create({ notes: "newer" });
-    const dives = [
-      { id: kept.id, version: 7, fields: { notes: "older" } },
-      { id: "from-backup", version: 3, fields: { siteName: "Ñandú 🐠", minWaterTempCelsius: 0 } },
-      { id: "empty", version: 1, fields: {} },
+    const dives: SavedDive[] = [
+      { ...saved(kept.id, source("late")), version: 7, fields: { notes: "older" } },
+      { id: "back", version: 3, fields: { siteName: "Ñandú 🐠", cleared: ["notes"] }, sources: [] },
+      saved("empty"),
     ];
-    expect(await (await call("POST", "/api/restore", { dives })).json()).toEqual({ added: 2 });
-    expect(await (await call("POST", "/api/restore", { dives })).json()).toEqual({ added: 0 });
-    expect(await (await call("GET", "/api/dives")).json()).toEqual([
-      kept,
-      { id: "from-backup", version: 3, siteName: "Ñandú 🐠", minWaterTempCelsius: 0 },
-      { id: "empty", version: 1 },
-    ]);
+    expect(await add(...dives)).toEqual({ added: ["back", "empty"] });
+    expect(await add(...dives)).toEqual({ added: [] });
+    expect(await list()).toEqual([kept, dives[1], dives[2]]);
     const update = { version: 3, fields: {} };
-    expect((await call("PUT", "/api/dives/from-backup", update)).status).toBe(200);
+    expect((await call("PUT", "/api/dives/back", update)).status).toBe(200);
   });
 
-  it("restores nothing if any dive in the backup is wrong", async () => {
-    const dives = [
-      { id: "a", version: 1, fields: {} },
-      { id: "b", version: 1, fields: { maxDepthMeters: -1 } },
-    ];
-    expect((await call("POST", "/api/restore", { dives })).status).toBe(400);
-    expect(await (await call("GET", "/api/dives")).json()).toEqual([]);
+  it("adds nothing if any of the dives is wrong", async () => {
+    const wrong = { ...saved("b"), fields: { maxDepthMeters: -1 } };
+    expect((await call("POST", "/api/dives/add", { dives: [saved("a"), wrong] })).status).toBe(400);
+    const files = { original: "<script>" };
+    const odd = saved("c", { ...source("c"), files });
+    expect((await call("POST", "/api/dives/add", { dives: [odd] })).status).toBe(400);
+    expect(await list()).toEqual([]);
+  });
+
+  it("deletes a dive with its imports and their files, and no others", async () => {
+    await add(saved("gone", source("1")), saved("kept", source("2")));
+    expect((await call("DELETE", "/api/dives/gone", { version: 1 })).status).toBe(204);
+    expect((await list()).map(({ id }) => id)).toEqual(["kept"]);
+    const { results } = await env.DB.prepare("SELECT DISTINCT source_id FROM source_files").all();
+    expect(results).toEqual([{ source_id: "2" }]);
   });
 
   it("says when there is no such dive", async () => {
-    expect((await call("GET", "/api/dives/nope")).status).toBe(404);
     expect((await call("PUT", "/api/dives/nope", { version: 1, fields: {} })).status).toBe(404);
     expect((await call("DELETE", "/api/dives/nope", { version: 1 })).status).toBe(404);
     expect((await call("GET", "/api/elsewhere")).status).toBe(404);
@@ -182,7 +188,7 @@ describe("dive API", () => {
     const response = await call("POST", "/api/dives", fields);
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: expect.any(String) });
-    expect(await (await call("GET", "/api/dives")).json()).toEqual([]);
+    expect(await list()).toEqual([]);
   });
 
   it("refuses bodies that aren't JSON, aren't labelled JSON, or are too large", async () => {
@@ -199,6 +205,6 @@ describe("dive API", () => {
     expect((await post("{}", "text/plain")).status).toBe(415);
     const huge = JSON.stringify({ notes: "x".repeat(300_000) });
     expect((await post(huge, "application/json")).status).toBe(413);
-    expect(await (await call("GET", "/api/dives")).json()).toEqual([]);
+    expect(await list()).toEqual([]);
   });
 });

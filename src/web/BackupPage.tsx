@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
-import { listDives, restoreDives } from "./api";
+import { countDives } from "../core/dive";
+import { addDives, fetchEverything } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
-
-const count = (dives: number) => `${dives} ${dives === 1 ? "dive" : "dives"}`;
 
 export function BackupPage() {
   const { reload } = useLog();
@@ -31,7 +30,7 @@ export function BackupPage() {
 
   const save = async () => {
     // Asked for again, in case another device has added something since this page was opened.
-    const dives = await listDives();
+    const dives = await fetchEverything();
     const now = new Date();
     const content = writeBackup(dives, now);
     const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
@@ -41,7 +40,7 @@ export function BackupPage() {
     if ("problem" in readBackup(content)) {
       return "Saved, but something in it can't be read back, so it couldn't be restored as it is. Your dives here are fine.";
     }
-    return `Saved ${count(dives.length)} to your downloads.`;
+    return `Saved ${countDives(dives.length)} to your downloads.`;
   };
 
   const restore = async (file: File) => {
@@ -49,14 +48,14 @@ export function BackupPage() {
     if ("problem" in backup) return backup.problem;
     let added = 0;
     try {
-      await restoreDives(backup.dives, (soFar) => {
-        added = soFar;
+      await addDives(backup.dives, (_, ids) => {
+        added += ids.length;
       });
       const already = backup.dives.length - added;
-      return `Added ${count(added)}.${already ? ` ${already} already here and not changed.` : ""}`;
+      return `Added ${countDives(added)}.${already ? ` ${already} already here and not changed, even if the backup says something else.` : ""}`;
     } catch (error) {
       if (added === 0) throw error;
-      return `Added ${count(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
+      return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
     } finally {
       await reload();
     }

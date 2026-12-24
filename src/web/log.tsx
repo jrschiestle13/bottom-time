@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { Dive, DiveFields } from "../core/dive";
+import { toDive } from "../core/source";
 import * as api from "./api";
 
 interface Log {
@@ -31,7 +32,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     setProblem(undefined);
     try {
-      setDives(await api.listDives());
+      setDives((await api.listDives()).map(toDive));
     } catch (error) {
       setProblem(messageOf(error));
     }
@@ -62,12 +63,12 @@ export function LogProvider({ children }: { children: ReactNode }) {
       problem,
       reload,
       add: async (fields) => {
-        const dive = await api.createDive(fields);
+        const dive = toDive(await api.createDive(fields));
         setDives((all) => all && [...all, dive]);
         return dive;
       },
       update: async (old, fields) => {
-        const dive = await change(() => api.updateDive(old, fields));
+        const dive = toDive(await change(() => api.updateDive(old, fields)));
         setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
         return dive;
       },

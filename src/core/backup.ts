@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { type Dive, diveFieldsSchema, versionSchema } from "./dive";
-import { fieldsOf } from "./draft";
+import { versionSchema } from "./dive";
+import { idSchema, shorterThan, sourceFilesSchema, sourceSchema, typedSchema } from "./source";
 
 /** A dive with everything the database holds about it. The format is described in docs/data-model.md. */
 export const savedDiveSchema = z.strictObject({
-  // "new" is the address of the page that adds a dive.
-  id: z.string().regex(/^(?!new$)[\w-]{1,64}$/),
+  id: idSchema,
   // Far under the limit for a saved dive, so that it can still be edited after restoring.
   version: versionSchema.max(1_000_000),
-  fields: diveFieldsSchema,
+  // As much as can be typed: the server takes no larger request for one dive.
+  fields: typedSchema.refine(...shorterThan(256 * 1024)),
+  sources: z.array(sourceSchema.extend({ files: sourceFilesSchema })).max(5),
 });
 
 export type SavedDive = z.infer<typeof savedDiveSchema>;
@@ -22,16 +23,12 @@ const backupSchema = z.strictObject({
   dives: z.array(savedDiveSchema),
 });
 
-export function writeBackup(dives: Dive[], now: Date): string {
+export function writeBackup(dives: SavedDive[], now: Date): string {
   const backup: z.infer<typeof backupSchema> = {
     format: FORMAT,
     version: 1,
     exportedAt: now.toISOString(),
-    dives: dives.map((dive) => ({
-      id: dive.id,
-      version: dive.version,
-      fields: fieldsOf(dive),
-    })),
+    dives,
   };
   return `${JSON.stringify(backup, null, 1)}\n`;
 }

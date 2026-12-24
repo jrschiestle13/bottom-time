@@ -1,0 +1,169 @@
+import { z } from "zod";
+import { type Dive, type DiveFields, diveFieldsSchema, FIELD_KEYS } from "./dive";
+
+/** Where a dive can be imported from. */
+export const sourceKindSchema = z.enum(["suunto", "ssi"]);
+export type SourceKind = z.infer<typeof sourceKindSchema>;
+
+/**
+ * Ids are made by whoever adds something, so that adding it again after a lost answer is safe. The
+ * words refused are addresses of their own: a dive with one of them for an id couldn't be reached.
+ */
+export const idSchema = z.string().regex(/^(?!(new|add)$)[\w-]{1,64}$/);
+
+/**
+ * Limits what the fields take as text. A dive and its imports leave the database as one text, which D1
+ * limits to 2 MB: one dive over that would keep the whole log from opening.
+ */
+export const shorterThan = (characters: number) =>
+  [
+    (fields: object) => JSON.stringify(fields).length <= characters,
+    "There is too much text in this dive.",
+  ] as const;
+
+/** One import attached to a dive, without its files. */
+export const sourceSchema = z.strictObject({
+  id: idSchema,
+  kind: sourceKindSchema,
+  /** The same for the same dive every time it is imported. */
+  key: z.string().min(1).max(200),
+  fields: diveFieldsSchema.refine(...shorterThan(64_000)),
+});
+export type Source = z.infer<typeof sourceSchema>;
+/** What an importer reads. It gets its id when it is added to the log. */
+export type FoundSource = Omit<Source, "id">;
+
+/** The same for the same dive from the same place, and for nothing else. */
+export const sourceName = ({ kind, key }: Pick<Source, "kind" | "key">) => `${kind} ${key}`;
+
+/** Compressed with gzip and written as base64, which is how the database keeps it. */
+const packedSchema = z
+  .string()
+  .min(1)
+  .max(6_000_000)
+  .regex(/^[A-Za-z0-9+/]*={0,2}$/);
+
+/** The larger parts of an import, which are only fetched when they are needed. */
+export const sourceFilesSchema = z.strictObject({
+  /** The file as it was imported. */
+  original: packedSchema,
+  /** What `Series` describes, if there was any. */
+  series: packedSchema.optional(),
+});
+export type SourceFiles = z.infer<typeof sourceFilesSchema>;
+
+/** Readings over time. Both lists are equally long; seconds count from the start of the dive. */
+export interface Readings {
+  seconds: number[];
+  values: number[];
+}
+
+/** Every reading an import had, in the app's own units. */
+export interface Series {
+  depthMeters?: Readings;
+  temperatureCelsius?: Readings;
+  /** One for each tank with a transmitter, in the same order as the dive's tanks. */
+  tankBar?: Readings[];
+  /** Metres from the dive's position, as estimated by the watch. */
+  route?: { seconds: number[]; east: number[]; north: number[] };
+}
+
+/** A dive read from a file, before it is in the log. */
+export interface Found {
+  source: FoundSource;
+  series: Series;
+  /** The part of the file that is about this dive, exactly as it was. */
+  original: string;
+}
+
+/** The dives in a file, or in words why it can't be used. */
+export type ReadResult = { found: Found[] } | { problem: string };
+
+/** Taken together from one source: half a time from each of two would be a time nobody recorded. */
+const TIME = ["date", "entryTime", "utcOffsetMinutes"] as const;
+const POSITION = ["latitude", "longitude"] as const;
+const MEASURED = [
+  "durationSeconds",
+  "maxDepthMeters",
+  "avgDepthMeters",
+  "minWaterTempCelsius",
+  "maxWaterTempCelsius",
+] as const satisfies (keyof DiveFields)[];
+const TOGETHER: (keyof DiveFields)[][] = [[...TIME], [...POSITION]];
+const FROM_THE_WATCH = new Set<keyof DiveFields>([...TIME, ...POSITION, ...MEASURED]);
+
+/** What the imports say about a dive: measurements from the watch first, the rest from SSI first. */
+export function importedFields(sources: Source[]): DiveFields {
+  const watchFirst = [...sources].sort((a, b) => rank(a) - rank(b)).map(({ fields }) => fields);
+  const ssiFirst = [...sources].sort((a, b) => rank(b) - rank(a)).map(({ fields }) => fields);
+  const result: Partial<Record<keyof DiveFields, unknown>> = {};
+  for (const key of FIELD_KEYS) {
+    const order = FROM_THE_WATCH.has(key) ? watchFirst : ssiFirst;
+    const group = TOGETHER.find((keys) => keys.includes(key)) ?? [key];
+    const from = order.find((fields) => group.some((other) => fields[other] !== undefined));
+    if (from?.[key] !== undefined) result[key] = from[key];
+  }
+  // The watch knows a tank's pressure, and SSI its size and gas.
+  const tanks: Record<string, unknown>[] = [];
+  for (const fields of watchFirst) {
+    fields.tanks?.forEach((tank, index) => {
+      tanks[index] = { ...tank, ...tanks[index] };
+    });
+  }
+  if (tanks.length > 0) result.tanks = Array.from(tanks, (tank) => tank ?? {});
+  return result as DiveFields;
+}
+
+const rank = ({ kind }: Source) => sourceKindSchema.options.indexOf(kind);
+
+/** What was typed in Bottom Time, which is all that an edit ever changes. */
+export const typedSchema = diveFieldsSchema.extend({
+  /** Fields emptied on purpose, so that an import's value doesn't come back. */
+  cleared: z.array(z.enum(FIELD_KEYS)).optional(),
+});
+export type Typed = z.infer<typeof typedSchema>;
+
+/** A dive as the database has it. */
+export interface StoredDive {
+  id: string;
+  version: number;
+  fields: Typed;
+  sources: Source[];
+}
+
+export const toDive = ({ id, version, fields, sources }: StoredDive): Dive => ({
+  ...shownFields(fields, sources),
+  id,
+  version,
+  sources,
+});
+
+/** The dive as it is shown: what was typed, then what the imports say. */
+export function shownFields({ cleared = [], ...typed }: Typed, sources: Source[]): DiveFields {
+  const imported = importedFields(sources);
+  for (const key of cleared) delete imported[key];
+  return { ...imported, ...typed };
+}
+
+/** The other way round: what has to be kept as typed for the dive to be shown like this. */
+export function typedFrom(fields: DiveFields, sources: Source[]): Typed {
+  const imported = importedFields(sources);
+  const typed = Object.fromEntries(
+    Object.entries(fields).filter(
+      ([key, value]) => !same(value, imported[key as keyof DiveFields]),
+    ),
+  );
+  const cleared = FIELD_KEYS.filter(
+    (key) => imported[key] !== undefined && fields[key] === undefined,
+  );
+  return { ...typed, ...(cleared.length > 0 && { cleared }) };
+}
+
+/** Whether two values are equal, whatever order their keys are in. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+  return [...keys].every((key) => same(x[key], y[key]));
+}
