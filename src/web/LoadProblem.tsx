@@ -18,12 +18,15 @@ interface Props {
 /** Says what couldn't be loaded, and keeps whoever presses the button where they are. */
 export function TryAgain({ problem, retry, next }: Props) {
   const [trying, setTrying] = useState(false);
-  const tried = useRef(false);
+  const isTrying = useRef(false);
+  useEffect(() => {
+    isTrying.current = trying;
+  });
 
-  // Once it has worked, the button that had the focus is gone, and this with it.
+  // If this goes while it is trying, it has worked, and the button that had the focus is gone.
   useEffect(
     () => () => {
-      if (!tried.current || document.activeElement !== document.body) return;
+      if (!isTrying.current || document.activeElement !== document.body) return;
       const target =
         document.querySelector<HTMLElement>(next) ?? document.querySelector<HTMLElement>("h1");
       if (!target) return;
@@ -42,7 +45,6 @@ export function TryAgain({ problem, retry, next }: Props) {
         aria-disabled={trying}
         onClick={async () => {
           if (trying) return;
-          tried.current = true;
           setTrying(true);
           await retry();
           setTrying(false);
