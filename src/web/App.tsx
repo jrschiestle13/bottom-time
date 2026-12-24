@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { Link, Redirect, Route, Router, Switch, useLocation, useRoute } from "wouter";
+import { Link, Route, Router, Switch, useLocation, useRoute } from "wouter";
 import "./App.css";
 import { BackupPage } from "./BackupPage";
 import { CodePage } from "./CodePage";
@@ -7,6 +7,7 @@ import { ComparePage } from "./ComparePage";
 import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
+import { GlobePage } from "./globe/GlobePage";
 import { ImportPage } from "./ImportPage";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
@@ -63,9 +64,8 @@ export function App() {
               <Route path="/dives">
                 <DivesPage />
               </Route>
-              {/* The globe goes here: issue #13. */}
               <Route path="/">
-                <Redirect to="/dives" replace />
+                <GlobePage />
               </Route>
               <Route>
                 <NotFound />
@@ -90,6 +90,9 @@ function Header() {
         Bottom Time
       </Link>
       <nav>
+        <Link href="/" className="header-link" aria-current={here === "/" && "page"}>
+          Globe
+        </Link>
         <Link
           href="/dives"
           className="header-link"

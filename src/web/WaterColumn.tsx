@@ -10,3 +10,18 @@ export function WaterColumn({ depth, pixelsPerMeter }: { depth: number; pixelsPe
     />
   );
 }
+
+/** A bar as long as its box is this deep. Deeper ones fill the box too. */
+const SCALE_METERS = 36;
+
+/** The same on its side, for a table row. */
+export function WaterBar({ depth }: { depth: number }) {
+  const scale = Math.max(SCALE_METERS, depth);
+  return (
+    <div
+      className="water-bar"
+      aria-hidden="true"
+      style={{ "--depth": depth, "--scale": scale } as CSSProperties}
+    />
+  );
+}

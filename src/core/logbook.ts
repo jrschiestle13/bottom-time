@@ -24,7 +24,7 @@ export const placesOf = (dives: Dive[]): string[] => [
 ];
 
 /** For comparing words as typed: no accents, no capitals. */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")

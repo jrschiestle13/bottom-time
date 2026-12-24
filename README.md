@@ -51,4 +51,5 @@ Forks are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), for the code. The satellite pictures on the map come from
+[EOX](https://cloudless.eox.at) and are free for non-commercial use only.
