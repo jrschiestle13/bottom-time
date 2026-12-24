@@ -44,10 +44,15 @@ under two parts, that goes with the last of them to leave.
 
 A tank typed for one of the two and imported for the other is put together one detail at a time, such as a
 typed size and the watch's pressures. `tanksFrom` names the imports that may fill such gaps, and what they
-fill leaves with them. If someone removed a detail that an import has, no further import fills that
-dive's tanks: something is missing there on purpose. If tanks were typed for both, the first dive's stay as they
-are. If someone removes a detail that was filled in, all of the tank becomes typed, or the detail would come
-back.
+fill leaves with them. If tanks were typed for both, the first dive's stay as they are.
+
+A detail that an import has and someone removed is remembered under `removedFromTanks`, for each tank by its
+order. No import fills it again, even after taking the dives apart and combining them once more, until it is
+typed. The list goes with the typed tanks it is about, so it ends when nothing typed is left and the import
+leaves.
+
+In a combined dive every field that is emptied goes on the `cleared` list, also without an import that has it, because
+another part may have a value for it.
 
 Pairs that were turned down are kept under `differentFrom`. A dive can name at most 100 others in each; of the
 turned down ones the oldest makes room.
@@ -83,14 +88,14 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `1`. Goes up when an older app couldn't read the file |
+| `version` | `2`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, and can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 
 Restoring adds the dives that aren't in the log yet and never changes one that is, so it can be repeated
 safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if
 all its imports are. **Whatever a feature adds to
-the database, it adds to this file in the same PR.** Once the app is in use, that also raises `version`,
+the database, it adds to this file in the same PR.** That also raises `version`, now that the app is in use,
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
 

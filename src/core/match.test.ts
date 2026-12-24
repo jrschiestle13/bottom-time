@@ -24,6 +24,10 @@ const dive = (id: string, imported: DiveFields, kind?: SourceKind, typed: Typed 
 
 const pairs = (...dives: StoredDive[]) => likelyPairs(dives).map(([a, b]) => `${a.id}${b.id}`);
 const DAY = "2026-03-12";
+function only<T>(one: T | undefined): T {
+  if (one === undefined) throw new Error("nothing there");
+  return one;
+}
 const at = (latitude: number, longitude: number) => ({ latitude, longitude });
 
 describe("finding the same dive twice", () => {
@@ -413,7 +417,7 @@ describe("combining two dives", () => {
       const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
       expect(shown(changed).tanks).toEqual(tanks);
       // Its own import had pressures, and they were removed.
-      const own = { ...suunto, fields: { tanks: [{ volumeLiters: 12 }] } };
+      const own = { ...suunto, fields: typedFrom({ tanks: [{ volumeLiters: 12 }] }, suunto) };
       const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
       const [other] = regroup([own, ssi], combine(own, ssi), 2);
       expect(other && shown(other).tanks).toEqual([{ volumeLiters: 12 }]);
@@ -427,6 +431,161 @@ describe("combining two dives", () => {
       const none = { ...suunto, fields: { cleared: ["tanks" as const] } };
       const [bare] = regroup([hand, none], combine(hand, none), 2);
       expect(bare && shown(bare).tanks).toEqual([{ volumeLiters: 12 }]);
+    });
+  });
+
+  describe("with something removed by hand", () => {
+    const hand = dive("h", {}, undefined, { tanks: [{ volumeLiters: 12 }] });
+    const suunto = dive("w", { tanks: [{ startBar: 200, endBar: 50 }] }, "suunto");
+    const size = { tanks: [{ volumeLiters: 11, oxygenPercent: 32 }] };
+    const kinds: StoredDive[] = [
+      hand,
+      suunto,
+      dive("n", {}),
+      dive("i", {}, undefined, { tanks: [{ volumeLiters: 15 }] }),
+      dive("s", { tanks: [{ volumeLiters: 10, endBar: 60 }] }, "ssi"),
+      dive("c", size, "ssi", { tanks: [{ volumeLiters: 13, oxygenPercent: 32 }] }),
+      dive("r", size, "ssi", { tanks: [{ volumeLiters: 14 }] }),
+      dive("z", size, "ssi", { cleared: ["tanks"] }),
+    ];
+    const tankOf = ({ fields, sources }: StoredDive) => shownFields(fields, sources).tanks?.[0];
+    const join = (a: StoredDive, b: StoredDive) => only(regroup([a, b], combine(a, b), 2)[0]);
+    const takeOut = (from: StoredDive, id: string) => {
+      const part = from.fields.combined?.find((one) => one.id === id);
+      const [left, apart] = regroup([from], separate(from, only(part)), 3);
+      return [only(left), only(apart)] as const;
+    };
+    const edit = (one: StoredDive, change: DiveFields) => ({
+      ...one,
+      fields: typedFrom({ ...shownFields(one.fields, one.sources), ...change }, one),
+    });
+    const remove = (one: StoredDive, detail: string) => {
+      const kept = Object.entries(tankOf(one) ?? {}).filter(([key]) => key !== detail);
+      return edit(one, { tanks: kept.length > 0 ? [Object.fromEntries(kept)] : undefined });
+    };
+    const inOrders = (length: number): StoredDive[][] =>
+      length === 0
+        ? [[]]
+        : inOrders(length - 1).flatMap((few) =>
+            kinds.filter((one) => !few.includes(one)).map((one) => [...few, one]),
+          );
+
+    it("leaves nothing of the watch behind when it leaves", () => {
+      const changed = remove(join(hand, suunto), "endBar");
+      expect(changed.fields).toMatchObject({ tanks: hand.fields.tanks, tanksFrom: ["w-source"] });
+      expect(tankOf(changed)).toEqual({ volumeLiters: 12, startBar: 200 });
+      const [left, apart] = takeOut(changed, "w");
+      expect(tankOf(left)).toEqual({ volumeLiters: 12 });
+      expect(apart.fields).toEqual(suunto.fields);
+      // It stays removed when the two are combined again, also after another change, until it is typed.
+      const again = join(edit(left, { rating: 4 }), suunto);
+      expect(tankOf(again)).toEqual({ volumeLiters: 12, startBar: 200 });
+      const typed = edit(again, { tanks: [{ volumeLiters: 12, startBar: 200, endBar: 50 }] });
+      expect(typed.fields.removedFromTanks).toBeUndefined();
+    });
+
+    it("does so for a corrected size too, and when the size is removed as well", () => {
+      const corrected = only(kinds.find(({ id }) => id === "c"));
+      const changed = remove(join(corrected, suunto), "startBar");
+      expect(tankOf(takeOut(changed, "w")[0])).toEqual(tankOf(corrected));
+      const none = remove(remove(changed, "volumeLiters"), "oxygenPercent");
+      expect(tankOf(none)).toEqual({ endBar: 50 });
+      expect(tankOf(takeOut(none, "w")[0])).toBeUndefined();
+    });
+
+    it("lets a further import fill what wasn't removed", () => {
+      const changed = remove(join(hand, suunto), "endBar");
+      const ssi = dive("s", { tanks: [{ endBar: 60, oxygenPercent: 32 }] }, "ssi");
+      const all = { volumeLiters: 12, startBar: 200, oxygenPercent: 32 };
+      expect(tankOf(join(changed, ssi))).toEqual(all);
+      // What was removed goes with the tank, whichever dive it is on.
+      expect(tankOf(join(ssi, changed))).toEqual(all);
+      expect(takeOut(join(ssi, changed), "h")[1].fields).toEqual(changed.fields);
+    });
+
+    it("can lose a whole tank", () => {
+      const twin = dive("w", { tanks: [{ startBar: 200 }, { startBar: 180 }] }, "suunto");
+      const tanks = [{ volumeLiters: 12, startBar: 200 }];
+      const changed = edit(join(hand, twin), { tanks });
+      expect(shownFields(changed.fields, changed.sources).tanks).toEqual(tanks);
+      expect(takeOut(changed, "w")[0].fields.tanks).toEqual(hand.fields.tanks);
+    });
+
+    it("shows the same after a dive leaves as if it had never been there", () => {
+      for (const dives of inOrders(3)) {
+        for (const gone of dives.slice(1)) {
+          const [left] = takeOut(dives.reduce(join), gone.id);
+          const rest = dives.filter((one) => one !== gone).reduce(join);
+          expect(tankOf(left), `${dives.map(({ id }) => id)} without ${gone.id}`).toEqual(
+            tankOf(rest),
+          );
+        }
+      }
+    });
+
+    it("keeps out what was removed, in any order, and still undoes exactly", () => {
+      for (const [first, second, third] of inOrders(3) as [StoredDive, StoredDive, StoredDive][]) {
+        const two = join(first, second);
+        for (const detail of Object.keys(tankOf(two) ?? {}) as "endBar"[]) {
+          const about = `${first.id}${second.id}${third.id} without ${detail}`;
+          const changed = remove(two, detail);
+          const { [detail]: _, ...kept } = tankOf(two) ?? {};
+          expect(tankOf(changed) ?? {}, about).toEqual(kept);
+          const [left, apart] = takeOut(join(changed, third), third.id);
+          expect(left.fields, about).toEqual({ ...changed.fields, differentFrom: [third.id] });
+          expect(apart.fields, about).toEqual(third.fields);
+          expect(takeOut(changed, second.id)[1].fields, about).toEqual(second.fields);
+          // Only an import can bring something back. What was typed for one dive isn't on the other.
+          const imported = two.sources.some(({ fields }) => fields.tanks?.[0]?.[detail]);
+          if (!imported || !tankOf(changed)) continue;
+          const [without, back] = takeOut(changed, second.id);
+          // With nothing typed left there is no tank to remember it for.
+          if (!without.fields.tanks && second.sources.length > 0) continue;
+          expect(tankOf(join(without, back))?.[detail], about).toBeUndefined();
+        }
+      }
+    });
+
+    it("remembers it when the tanks of another part take over", () => {
+      const changed = remove(join(hand, suunto), "endBar");
+      const plain = only(kinds.find(({ id }) => id === "n"));
+      const other = only(kinds.find(({ id }) => id === "i"));
+      const [left] = takeOut(join(join(plain, other), changed), "i");
+      expect(tankOf(left)).toEqual(tankOf(changed));
+      expect(left.fields.removedFromTanks).toEqual(changed.fields.removedFromTanks);
+    });
+
+    it("remembers what went when the whole tank was emptied first", () => {
+      const refill = (one: StoredDive) =>
+        edit(edit(one, { tanks: undefined }), { tanks: [{ volumeLiters: 12 }] });
+      const ssi = dive("s", { tanks: [{ endBar: 60 }] }, "ssi");
+      expect(tankOf(join(refill(suunto), ssi))).toEqual({ volumeLiters: 12 });
+      const [left, apart] = takeOut(refill(join(hand, suunto)), "w");
+      expect(tankOf(join(left, apart))).toEqual({ volumeLiters: 12 });
+    });
+
+    it("fills the gaps of dives that were combined before", () => {
+      const corrected = only(kinds.find(({ id }) => id === "r"));
+      const nested = join(dive("n", { rating: 3 }), join(hand, corrected));
+      expect(tankOf(join(nested, suunto))).toMatchObject({ volumeLiters: 12, startBar: 200 });
+    });
+
+    it("doesn't bring back another dive's tank once a further one came and went", () => {
+      const other = only(kinds.find(({ id }) => id === "i"));
+      const emptied = remove(join(join(hand, other), suunto), "volumeLiters");
+      const [left] = takeOut(emptied, "w");
+      expect(tankOf(left)).toBeUndefined();
+      const further = dive("e", {}, undefined, { tanks: [{ volumeLiters: 9 }] });
+      expect(tankOf(takeOut(join(left, further), "e")[0])).toBeUndefined();
+    });
+
+    it("doesn't bring back a value that another dive gave", () => {
+      const rated = dive("b", { rating: 4 });
+      const one = edit(join(dive("n", {}), rated), { rating: undefined });
+      expect(one.fields.cleared).toEqual(["rating"]);
+      const none = dive("c", { rating: 3 }, "ssi", { cleared: ["rating"] });
+      const [left] = takeOut(join(one, none), "c");
+      expect(shownFields(left.fields, left.sources).rating).toBeUndefined();
     });
   });
 
