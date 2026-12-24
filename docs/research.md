@@ -66,7 +66,12 @@ degrees and satellite fixes in radians, five empty tank slots, no id. New from t
   route, up and down and the swim after surfacing included. A safety stop is `At Safety Stop` over and over, and ends with one active `Stop done`.
 - Not read yet: time to surface with every depth, the fastest ascent, and `Feeling`, which may be the diver's own
   rating (#86).
-- `Z` is up to 2.6 m off `Depth`. The end of the route was 10 to 20 m from the first satellite fix after surfacing.
+- **No satellites before the dive** happens: such files have `0, 0` for the start, but fixes from 1 to 3 minutes after
+  surfacing. The importer then goes back from the first fix by how far the route had come. In the files with both, that was within
+  20 m of the start. Without a route there is no way back, so no position. Later
+  fixes are more exact, but by then the diver has drifted and the route may have ended. One from more
+  than 5 minutes after the route could be from a boat, and isn't used.
+- `Z` is up to 2.6 m off `Depth`.
 
 **Needed:** a real export with a tank pod. Until then tank pressure rests on the notes above.
 

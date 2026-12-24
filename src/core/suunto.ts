@@ -2,6 +2,7 @@ import { pressure, waterTemperature } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
 import { roundDegrees } from "./places";
 import { highest, lowest } from "./profile";
+import { metersPerDegree } from "./route";
 import { isDepth, isRoute, type Readings, type ReadResult, type Series } from "./source";
 
 const SCUBA = 51;
@@ -169,13 +170,19 @@ function tankReadings(samples: Sample[]): Readings[] {
 function readRoute(samples: Sample[]): Series["route"] {
   const route = { seconds: [] as number[], east: [] as number[], north: [] as number[] };
   for (const { seconds, DiveRoute } of samples) {
-    const { X, Y } = object(DiveRoute) ?? {};
-    if (!isNumber(X) || !isNumber(Y) || !isRoute(X) || !isRoute(Y)) continue;
+    const point = routePoint(DiveRoute);
+    if (!point) continue;
     route.seconds.push(seconds);
-    route.east.push(X);
-    route.north.push(Y);
+    route.east.push(point.east);
+    route.north.push(point.north);
   }
   return route.seconds.length > 0 ? route : undefined;
+}
+
+function routePoint(value: unknown) {
+  const { X, Y } = object(value) ?? {};
+  if (!isNumber(X) || !isNumber(Y) || !isRoute(X) || !isRoute(Y)) return undefined;
+  return { east: X, north: Y };
 }
 
 /** Below this, the diver has left the stop. The watch asks for one after going below it, too. */
@@ -199,13 +206,43 @@ function safetyStops(samples: Sample[]) {
   return stops.slice(0, 20);
 }
 
-/** Where the route starts, in degrees. Without a position the watch writes 0, 0. */
+/** Longer after the end of the route, the diver may be on a boat and far away. */
+const SOON_SECONDS = 5 * 60;
+
+/**
+ * Where the route starts. Without a position by then the watch writes 0, 0. Satellites are found again after surfacing,
+ * and how far the route had come by then leads back to the start.
+ */
 function readOrigin(samples: Sample[]) {
   for (const { DiveRouteOrigin } of samples) {
-    const { Latitude: latitude, Longitude: longitude } = object(DiveRouteOrigin) ?? {};
-    if (isNumber(latitude) && isNumber(longitude) && (latitude !== 0 || longitude !== 0)) {
-      return { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) };
-    }
+    const { Latitude, Longitude } = object(DiveRouteOrigin) ?? {};
+    const origin = position(Latitude, Longitude);
+    if (origin) return origin;
   }
-  return {};
+  let way: ReturnType<typeof routePoint>;
+  let cameHere = 0;
+  for (const { seconds, DiveRoute, Latitude, Longitude } of samples) {
+    const point = routePoint(DiveRoute);
+    if (point) [way, cameHere] = [point, seconds];
+    // Unlike the start, these are in radians.
+    const fix = position(degrees(Latitude), degrees(Longitude));
+    if (!way || !fix || seconds - cameHere > SOON_SECONDS) continue;
+    const perDegree = metersPerDegree(fix.latitude);
+    const longitude = fix.longitude - way.east / perDegree.east;
+    // It may have crossed the date line.
+    const turn = longitude > 180 ? -360 : longitude < -180 ? 360 : 0;
+    return position(fix.latitude - way.north / perDegree.north, longitude + turn);
+  }
+  return undefined;
+}
+
+const degrees = (radians: unknown) => (isNumber(radians) ? (radians * 180) / Math.PI : undefined);
+
+function position(latitude: unknown, longitude: unknown) {
+  if (!isNumber(latitude) || !isNumber(longitude) || (latitude === 0 && longitude === 0)) {
+    return undefined;
+  }
+  // Half of it alone would be no use.
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return undefined;
+  return { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) };
 }
