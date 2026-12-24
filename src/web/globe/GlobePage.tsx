@@ -54,11 +54,14 @@ export function GlobePage() {
   const box = useRef<HTMLDivElement>(null);
   // What had the focus is gone after choosing in the list, so it moves to what replaced it.
   const list = useRef<HTMLDivElement>(null);
+  const size = useRef<HTMLButtonElement>(null);
   const moveFocus = useRef(false);
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
-    list.current?.focus({ preventScroll: true });
+    // In the larger map, the list of all places isn't there.
+    const shown = list.current?.checkVisibility() ? list : size;
+    shown.current?.focus({ preventScroll: true });
   });
 
   const choose = (placeKey?: string, siteKey?: string) =>
@@ -76,7 +79,7 @@ export function GlobePage() {
 
   return (
     <div
-      className={`globe-page ${large ? "globe-large" : ""} ${place ? "" : "globe-overview"}`}
+      className={`globe-page ${large ? "globe-large" : ""} ${params.has("place") ? "" : "globe-overview"}`}
       style={{ "--digits": String(dives?.length ?? 0).length } as CSSProperties}
     >
       <title>Bottom Time</title>
@@ -148,6 +151,7 @@ export function GlobePage() {
             <button
               type="button"
               className="globe-size"
+              ref={size}
               aria-label={large ? "Smaller map" : "Larger map"}
               onClick={() => setLarge(!large)}
             >

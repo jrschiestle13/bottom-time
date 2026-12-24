@@ -69,10 +69,23 @@ describe("places", () => {
     const places = groupByPlace(dives);
     expect(shown(dives)).toEqual([
       ["Bonaire", "ed"],
-      ["Santa Maria", "ca"],
-      ["Santa Maria", "b"],
+      ["Santa Maria, Portugal", "ca"],
+      ["Santa Maria, Cape Verde", "b"],
     ]);
     expect(new Set(places.map(({ key }) => key)).size).toBe(3);
+  });
+
+  it("doesn't split a place because its country was written differently", () => {
+    const dives = [
+      dive("a", { place: "Koh Tao", country: "Thailand", date: "2020" }),
+      dive("b", { place: "Koh Tao", country: "thailand", date: "2021" }),
+      dive("c", { place: "Kona", country: "USA", date: "2022", ...at(-156, 19.6) }),
+      dive("d", { place: "Kona", country: "United States", date: "2023", ...at(-156.1, 19.7) }),
+    ];
+    expect(shown(dives)).toEqual([
+      ["Kona", "dc"],
+      ["Koh Tao", "ba"],
+    ]);
   });
 
   it("points to a dive, not to the sea between two of them", () => {

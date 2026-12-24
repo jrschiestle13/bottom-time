@@ -53,26 +53,42 @@ export function middleOf(positions: Position[]): Position | undefined {
   return [degrees(Math.atan2(y, x)), degrees(Math.atan2(z, Math.hypot(x, y)))];
 }
 
+/** Also if either has none, since many logs leave it out. */
+function sameCountry({ country }: Dive, dives: Dive[]): boolean {
+  const other = dives.find((dive) => dive.country)?.country;
+  return !country || !other || plain(country) === plain(other);
+}
+
+function isNear(dive: Dive, dives: Dive[]): boolean {
+  const position = positionOf(dive);
+  return (
+    position !== undefined &&
+    positionsOf(dives).some((other) => distanceKm(position, other) < SAME_PLACE_KM)
+  );
+}
+
 /** Every dive under its place, the most recently dived place first. */
 export function groupByPlace(dives: Dive[]): Place[] {
   const newest = oldestFirst(dives).toReversed();
-  const groups: { key: string; name: string | undefined; country?: string; dives: Dive[] }[] = [];
+  const groups: { key: string; name: string | undefined; dives: Dive[] }[] = [];
   for (const dive of newest) {
-    const { country } = dive;
     const name = placeOf(dive);
     if (name === undefined) continue;
-    // There is a Santa Maria in the Azores and one in Cape Verde.
     const group = groups.find(
-      (other) => other.name === name && (other.country ?? country) === (country ?? other.country),
+      (other) =>
+        other.name === name && (sameCountry(dive, other.dives) || isNear(dive, other.dives)),
     );
-    if (group) {
-      group.dives.push(dive);
-      if (country) group.country ??= country;
-      continue;
+    if (group) group.dives.push(dive);
+    else groups.push({ key: name, name, dives: [dive] });
+  }
+  // There is a Santa Maria in the Azores and one in Cape Verde.
+  for (const group of groups) {
+    if (groups.filter(({ key }) => key === group.key).length === 1) continue;
+    for (const same of groups.filter(({ name }) => name === group.name)) {
+      const country = same.dives.find((dive) => dive.country)?.country;
+      same.key = `${same.name}, ${country}`;
+      same.name = same.key;
     }
-    const taken = groups.some((other) => other.key === name);
-    const key = taken ? `${name}, ${country}` : name;
-    groups.push({ key, name, ...(country && { country }), dives: [dive] });
   }
 
   // A watch gives a position but no name.

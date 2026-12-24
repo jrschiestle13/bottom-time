@@ -30,6 +30,8 @@ function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number
 function goTo(map: MapLibre, positions: Position[]) {
   const [first] = positions;
   if (!first) return;
+  // The dives that open beside the larger map have just made it smaller.
+  map.resize();
   const animate = !matchMedia(STILL).matches;
   if (positions.length === 1) {
     map.flyTo({ center: first, zoom: Math.max(map.getZoom(), 11), animate });
@@ -111,12 +113,13 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
       // A chosen place always shows its sites: they can be too far apart to get close to them all.
       if (near || (key === chosen && sites.length > 1)) {
         return sites.map((site) => {
-          const on = site.key === chosenSite;
+          const on = site.key === chosenSite || (key === chosen && sites.length === 1);
+          const label = site.name ?? (sites.length === 1 ? name : "Unnamed site");
           const go = () => {
             choose.current(place, site);
             goTo(map, [site.position]);
           };
-          return pin(site.name ?? "Unnamed site", site.position, on, go);
+          return pin(label, site.position, on, go);
         });
       }
       if (!position) return [];
