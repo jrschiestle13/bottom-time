@@ -11,7 +11,7 @@ and nobody here has been able to check whether SSI's terms allow it, so have a l
 alternatives are the CSV download on the MySSI website, which has fewer details, and asking SSI for a
 copy of your data.
 
-1. Install [Node](https://nodejs.org) 22.19 or later.
+1. Install [Node](https://nodejs.org) 22.22.2 or later.
 2. Download [`ssi-export.ts`](ssi-export.ts) (the "Download raw file" button) and open a terminal in that
    folder.
 3. Run it, and type your SSI email and password when asked:

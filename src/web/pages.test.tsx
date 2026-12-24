@@ -1,0 +1,208 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DiveFields } from "../core/dive";
+import type { StoredDive } from "../core/source";
+import { App } from "./App";
+
+// The whole app in a stand-in for a browser, with a stand-in for the log behind it. The real API has
+// its own tests, in src/server.
+
+let log: StoredDive[];
+let calls: string[];
+/** What the log answers instead, for as long as it is set. */
+let instead: (() => Response | Promise<Response>) | undefined;
+/** Holds back answers until it is called. */
+let hold: Promise<void> | undefined;
+
+const dive = (id: string, fields: DiveFields): StoredDive => ({
+  id,
+  version: 1,
+  fields,
+  sources: [],
+});
+
+const answer = vi.fn(async (address: string, { method = "GET", body }: RequestInit = {}) => {
+  calls.push(`${method} ${address}`);
+  await hold;
+  if (instead) return instead();
+  const sent = body ? JSON.parse(String(body)) : undefined;
+  if (method === "GET") return Response.json(log);
+  if (method === "POST") {
+    const added = dive(`dive-${log.length + 1}`, sent);
+    log.push(added);
+    return Response.json(added, { status: 201 });
+  }
+  const id = address.split("/").at(-1);
+  const old = log.find((one) => one.id === id);
+  if (!old) return Response.json({ error: "It's gone." }, { status: 404 });
+  if (old.version !== sent.version) {
+    return Response.json({ error: "This dive was changed somewhere else." }, { status: 409 });
+  }
+  const now = { ...old, version: old.version + 1, fields: sent.fields };
+  log = log.map((one) => (one === old ? now : one));
+  return Response.json({ version: now.version });
+});
+
+const open = (path: string) => {
+  window.history.replaceState(null, "", path);
+  render(<App />);
+  return userEvent.setup();
+};
+const sent = (method: string) => calls.filter((call) => call.startsWith(method));
+
+beforeEach(() => {
+  log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
+  calls = [];
+  instead = undefined;
+  hold = undefined;
+  vi.stubGlobal("fetch", answer);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  window.scrollTo = () => {};
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("adding a dive", () => {
+  it("saves one with nothing filled in, and shows it", async () => {
+    const user = open("/dives/new");
+    await user.click(await screen.findByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    expect(log[1]?.fields).toEqual({});
+  });
+
+  it("saves once, however often it is pressed", async () => {
+    let release = () => {};
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Dive site"), "Karpata");
+    hold = new Promise((done) => {
+      release = done;
+    });
+    const button = screen.getByRole("button", { name: "Save dive" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await user.type(screen.getByLabelText("Dive site"), "{Enter}");
+    release();
+    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    expect(sent("POST")).toHaveLength(1);
+  });
+
+  it("doesn't drop a half-typed time without a word", async () => {
+    const user = open("/dives/new");
+    const time = await screen.findByLabelText<HTMLInputElement>("Time in, at the dive site");
+    // What a browser reports for "09:--". Its value reads as empty.
+    Object.defineProperty(time, "validity", { value: { badInput: true } });
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect(screen.getByText("Finish the time, or clear it.")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(time));
+    expect(sent("POST")).toHaveLength(0);
+  });
+
+  it("keeps what was typed when saving fails, and can try again", async () => {
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Dive site"), "Karpata");
+    instead = () => Promise.reject(new TypeError("offline"));
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the log");
+    instead = undefined;
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(log[1]?.fields).toEqual({ siteName: "Karpata" }));
+  });
+});
+
+describe("editing a dive", () => {
+  const edit = async () => {
+    const user = open("/dives/reef/edit");
+    const site = await screen.findByDisplayValue("Salt Pier");
+    await user.clear(site);
+    await user.type(site, "Town Pier");
+    return user;
+  };
+
+  it("never saves over a newer version", async () => {
+    const user = await edit();
+    log = log.map((one) => ({ ...one, version: 2, fields: { siteName: "Changed elsewhere" } }));
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("changed somewhere else");
+    // The log has been loaded again by now, with the newer version.
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(sent("PUT")).toHaveLength(2));
+    await screen.findByRole("alert");
+    expect(log[0]?.fields.siteName).toBe("Changed elsewhere");
+    // What was typed is still there to copy.
+    expect(screen.getByDisplayValue("Town Pier")).toBeTruthy();
+  });
+
+  const warnsOnClosing = () => {
+    const closing = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(closing);
+    return closing.defaultPrevented;
+  };
+
+  it("asks before leaving with unsaved changes, and not after saving", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = await edit();
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(window.location.pathname).toBe("/dives/reef/edit");
+    expect(warnsOnClosing()).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await screen.findByRole("heading", { name: "Town Pier" });
+    expect(warnsOnClosing()).toBe(false);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(window.location.pathname).toBe("/dives");
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves without saving if that is confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = await edit();
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(window.location.pathname).toBe("/dives");
+    expect(sent("PUT")).toHaveLength(0);
+  });
+});
+
+describe("when the log can't be loaded", () => {
+  it.each([
+    "/",
+    "/dives",
+    "/dives/compare",
+    "/dives/reef",
+    "/dives/reef/edit",
+    "/dives/reef/code",
+    "/import",
+    "/nowhere",
+  ])("says so on %s, tries again, and hands over the keyboard focus", async (path) => {
+    instead = () => Response.json({ error: "Not now." }, { status: 500 });
+    const user = open(path);
+    const button = await screen.findByRole("button", { name: "Try again" });
+    await user.click(button);
+    await screen.findByText("Not now.");
+    // While it tries, a browser would take the focus from a disabled button. jsdom doesn't.
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    await user.keyboard("{Enter}");
+    expect(button.hasAttribute("disabled")).toBe(false);
+    release();
+    hold = undefined;
+    await screen.findByText("Not now.");
+    expect(document.activeElement).toBe(button);
+
+    instead = undefined;
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByText("Not now.")).toBeNull());
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
+  });
+});
