@@ -72,6 +72,7 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
       maxZoom: 17,
       // Folded up, the credits would be out of sight, and the pictures are free only with credit.
       attributionControl: { compact: false },
+      transformRequest: (url) => ({ url, referrerPolicy: "no-referrer" }),
       dragRotate: false,
       pitchWithRotate: false,
     });
