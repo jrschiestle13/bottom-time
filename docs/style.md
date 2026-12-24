@@ -48,7 +48,7 @@ dial. It stays dark in both themes, so it always uses the dark column.
 
 ### Depth bands
 
-Bands of blue mean depth and nothing else. The one exception is the globe: its land, and its sea and
+Bands of blue mean depth and nothing else, except in the logo and on the globe: its land, and its sea and
 coast closer in. The bands are fixed, so the same colour is the same depth on every screen and every dive.
 A depth exactly on a boundary belongs to the shallower band.
 
@@ -92,7 +92,7 @@ except in suggestions while typing, which mustn't push the form away.
 
 ## Logo
 
-The dial of a dive, with ticks that stop short of a B, and a diver at the bottom of it. The files are
+The dial of a dive: 24 spaced ticks, one of them yellow, that stop short of a B with a diver in it. The files are
 the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks below 48 px.
 
 - Header: logo and name, or the logo alone on a phone. Browser tab: the small logo.
