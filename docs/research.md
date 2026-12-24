@@ -98,20 +98,26 @@ The file is JSON: `format` (`bottom-time-ssi-export`), `version`, `exportedAt`, 
 each answer as it came under the name of its request, `get_divelog` and `get_wildlife_vars`. Only the
 password and the sign-in token are taken out, should SSI repeat them.
 
-Fields seen: dive number, site, date, entry time, duration, max and average depth, temperatures,
-notes, weight, tank, gas, start and end pressure, gear, wildlife ids, dive centre, and depth and
-temperature series (`depthDataset`, `tempDataset`; format unverified).
+Checked against a real export in December 2026. What `src/core/ssi.ts` does with it:
 
-What `src/core/ssi.ts` does with it, until a real export says more:
-
-- **Zero counts as not given,** and so does a time of 00:00. How SSI writes an empty number isn't known,
-  and zero may be it.
-- Tank types are 19 for steel and 20 for aluminium. The numbers for conditions aren't known, so those
-  aren't read.
+- **Every dive has an id,** `odin_user_log_id`, by which it is known again. Dates and times are local, and the time has no
+  seconds.
+- **Not given** is mostly `null`, an empty text or an empty list, but 0 for the rating, nitrox and the percentage of
+  oxygen. So zero counts as not given everywhere, and so does a time of 00:00.
+- **Numbers for what is chosen from a list.** The export also counts how often each was chosen, by name, in `logbook_stats`.
+  Known from that: water is 4 for fresh and 5 for salt, entry 21 for shore and 22 for boat, and current 6 for none.
+  Current 7 for light and 8 for strong follow SSI's own order: both were chosen equally often, so the counts don't tell.
+  There is also a "ripping" current, whose number hasn't been seen. Tanks are 19 for steel and 20 for aluminium, as learned elsewhere.
+- **Not read, since the log has no place for it:** the surface (10 and 11, calm and moved), the body of water (13 ocean, 16 lake), and what was special
+  (25 boat, 27 computer, 40 night; several with commas between).
+- **A site** has a position, a country code, and two sets of names for where it is: SSI's own regions, and what a map
+  said. Either can be empty, `null` or the word "undefined". The closest is taken, SSI's own first.
+- **Buddies** come as a whole address book entry, with email, phone and date of birth. Only the names are kept.
+- **Gear** is one free text. It counts as the suit if it sounds like one.
 - The gas is only read when the dive is ticked as nitrox. Otherwise it may be air, or not filled in.
-- Depth and temperature series and gear stay unread, but are kept: each dive keeps its own entry, its site
-  and its animals. Whatever nothing reads yet is kept once, with the smallest dive that is added
-  from the file. Sites and animals that no dive mentions are left out.
+- Depth and temperature series stay unread, since none were filled in, but are kept: each dive keeps its own entry, its site,
+  its animals and its buddies. Whatever nothing reads yet is kept once, with the smallest dive that is added
+  from the file. Sites, animals and buddies that no dive mentions are left out.
 
 ## SSI: QR codes
 
@@ -125,7 +131,8 @@ dive;noid;dive_type:0;divetime:42;datetime:202605091435;depth_m:18.3;user_firstn
 An [older code from 2019](https://groups.google.com/g/subsurface-divelog/c/VFrNahh8UAc) also carried
 the dive site and conditions as SSI's own id numbers (`site:3314`, `var_weather_id:1`,
 `var_entry_id:21`, `var_water_body_id:13`). The SSI export above includes site ids, so dives at sites
-already in the owner's SSI log could share the site as well. Unverified with the current SSI app.
+already in the owner's SSI log could share the site as well. The first form, without a site, was read by the SSI app in
+December 2026. The older one hasn't been tried with it.
 
 - `datetime` is local time at the dive site. The reference tool uses the _viewer's_ time zone, which
   is wrong when a code is made at home after a trip. Ours must use the dive's own.
