@@ -191,8 +191,8 @@ const editedSchema = diveFieldsSchema.extend({
   cleared: z.array(z.enum(FIELD_KEYS)).optional(),
   /** Dives that look like this one, but were said not to be. */
   differentFrom: z.array(idSchema).max(MOST_DIVES).optional(),
-  /** The typed tanks leave gaps that an import of the other half of a combined dive may fill. */
-  tanksHaveGaps: z.literal(true).optional(),
+  /** Imports that fill the gaps in the typed tanks: they came with, or already had, another dive's. */
+  tanksFrom: z.array(idSchema).max(5).optional(),
 });
 
 /** A dive that turned out to be the same as another, kept so that this can be undone. */
@@ -240,12 +240,13 @@ export const toDive = (stored: StoredDive): Dive => ({
 
 /** The dive as it is shown: what was typed, then what the imports say. */
 export function shownFields(
-  { cleared = [], differentFrom: _, combined: __, tanksHaveGaps, ...typed }: Typed,
+  { cleared = [], differentFrom: _, combined: __, tanksFrom = [], ...typed }: Typed,
   sources: Source[],
 ): DiveFields {
   const imported = importedFields(sources);
   for (const key of cleared) delete imported[key];
-  const tanks = tanksHaveGaps && typed.tanks && mergeTanks([typed.tanks, imported.tanks]);
+  const filling = sources.filter(({ id }) => tanksFrom.includes(id));
+  const tanks = typed.tanks && mergeTanks([typed.tanks, importedFields(filling).tanks]);
   return { ...imported, ...typed, ...(tanks && { tanks }) };
 }
 
@@ -265,11 +266,11 @@ export function typedFrom(fields: DiveFields, { sources, fields: before }: Store
     (key) => imported[key] !== undefined && fields[key] === undefined,
   );
   // Changing a tank by hand makes the whole list typed.
-  const { tanks, tanksHaveGaps } = before;
-  const sameTanks = tanksHaveGaps && same(fields.tanks, shownFields(before, sources).tanks);
+  const { tanks, tanksFrom } = before;
+  const sameTanks = tanksFrom && same(fields.tanks, shownFields(before, sources).tanks);
   return {
     ...typed,
-    ...(sameTanks && tanks && { tanks, tanksHaveGaps }),
+    ...(sameTanks && tanks && { tanks, tanksFrom }),
     ...(cleared.length > 0 && { cleared }),
     ...(differentFrom && { differentFrom }),
     ...(combined && { combined }),

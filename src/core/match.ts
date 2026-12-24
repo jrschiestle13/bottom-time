@@ -215,14 +215,15 @@ const pick = (fields: DiveFields, keys: DiveKey[]): DiveFields =>
  */
 export function combine(first: StoredDive, second: StoredDive): Regroup {
   const [typed, other] = first.fields.tanks ? [first, second] : [second, first];
-  // Such as a size typed by hand and the watch's pressures. Not if it was typed over an import of its own,
-  // because then something may be missing on purpose.
-  const tanksHaveGaps =
+  // Such as a size typed by hand and the watch's pressures. Not if either was typed over an import of its
+  // own, because then something may be missing on purpose.
+  const fills =
     typed.fields.tanks !== undefined &&
-    importedFields(typed.sources).tanks === undefined &&
+    (typed.fields.tanksFrom || importedFields(typed.sources).tanks === undefined) &&
     other.fields.tanks === undefined &&
     !other.fields.cleared?.includes("tanks") &&
     importedFields(other.sources).tanks !== undefined;
+  const tanksFrom = [...(typed.fields.tanksFrom ?? []), ...(fills ? idsOf(other.sources) : [])];
   const { fields, filled } = fillGaps(first, second);
   const part = { id: second.id, fields: second.fields, sources: idsOf(second.sources), filled };
   return {
@@ -232,7 +233,7 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
         id: first.id,
         fields: {
           ...fields,
-          ...(tanksHaveGaps && { tanksHaveGaps }),
+          ...(tanksFrom.length > 0 && { tanksFrom }),
           combined: [...(fields.combined ?? []), part],
         },
         sources: idsOf([...first.sources, ...second.sources]),
@@ -246,7 +247,7 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
  * a restored backup has brought another dive with that one.
  */
 export function separate(dive: StoredDive, part: Combined, id = part.id): Regroup {
-  const { combined = [], cleared = [], differentFrom = [], tanksHaveGaps, ...typed } = dive.fields;
+  const { combined = [], cleared = [], differentFrom = [], tanksFrom = [], ...typed } = dive.fields;
   const sourcesOf = (ids: string[]) => dive.sources.filter(({ id }) => ids.includes(id));
   // After a backup was restored, two parts can name one import. It goes with the last of them.
   // Not by its id, which two parts can share as well.
@@ -286,6 +287,8 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
     };
     return { ...other, filled: [...new Set([...other.filled, ...filled])] };
   });
+  // If the typed tanks leave as well, they take this with them.
+  const filling = gaps.includes("tanks") ? [] : tanksFrom.filter((id) => idsOf(left).includes(id));
   return {
     from: [versionOf(dive)],
     to: [
@@ -295,7 +298,7 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
           ...fields,
           differentFrom: alsoDifferent(differentFrom, id),
           ...(remaining.length > 0 && { combined: remaining }),
-          ...(remaining.length > 0 && fields.tanks && tanksHaveGaps && { tanksHaveGaps }),
+          ...(filling.length > 0 && { tanksFrom: filling }),
         },
         sources: idsOf(left),
       },

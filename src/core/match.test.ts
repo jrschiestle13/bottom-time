@@ -260,6 +260,10 @@ describe("combining two dives", () => {
       const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
       const [other] = regroup([own, ssi], combine(own, ssi), 2);
       expect(other && shown(other).tanks).toEqual([{ volumeLiters: 12 }]);
+      // Also not when that joins a dive whose gaps are filled.
+      const removed = { ...ssi, fields: { tanks: [{ volumeLiters: 12 }] } };
+      const [three] = regroup([one, removed], combine(one, removed), 3);
+      expect(three && shown(three).tanks).toEqual(both);
     });
   });
 
