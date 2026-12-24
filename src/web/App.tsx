@@ -1,10 +1,81 @@
+import { useCallback, useEffect, useRef } from "react";
+import { Link, Redirect, Route, Router, Switch, useRoute } from "wouter";
 import "./App.css";
+import { AddDivePage, EditDivePage } from "./DiveForm";
+import { DivesPage } from "./DivesPage";
+import { LogProvider } from "./log";
+import { NotFound } from "./NotFound";
+import { UnitsProvider } from "./units";
 
 export function App() {
+  // Set while a form holds changes that aren't saved yet.
+  const unsaved = useRef(false);
+  const setUnsaved = useCallback((value: boolean) => {
+    unsaved.current = value;
+  }, []);
+
+  // Links inside the app ask below. This covers closing or reloading the page.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
   return (
-    <main className="placeholder">
-      <h1>Bottom Time</h1>
-      <p>A personal scuba dive log. Nothing to see here yet.</p>
-    </main>
+    <Router
+      aroundNav={(navigate, to, options) => {
+        if (unsaved.current && !window.confirm("Leave without saving this dive?")) return;
+        unsaved.current = false;
+        navigate(to, options);
+        // Going back restores the place by itself.
+        if (!options?.replace) window.scrollTo(0, 0);
+      }}
+    >
+      <UnitsProvider>
+        <LogProvider>
+          <Header />
+          <main>
+            <Switch>
+              <Route path="/dives/new">
+                <AddDivePage setUnsaved={setUnsaved} />
+              </Route>
+              <Route path="/dives/:id/edit">
+                {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
+              </Route>
+              <Route path="/dives">
+                <DivesPage />
+              </Route>
+              {/* The globe goes here: issue #13. */}
+              <Route path="/">
+                <Redirect to="/dives" replace />
+              </Route>
+              <Route>
+                <NotFound />
+              </Route>
+            </Switch>
+          </main>
+        </LogProvider>
+      </UnitsProvider>
+    </Router>
+  );
+}
+
+function Header() {
+  const [adding] = useRoute("/dives/new");
+  const [editing] = useRoute("/dives/:id/edit");
+  return (
+    <header className="header">
+      <Link href="/" className="header-name">
+        Bottom Time
+      </Link>
+      {/* A form has its own main button, and there is only ever one. */}
+      {!adding && !editing && (
+        <Link href="/dives/new" className="button button-main">
+          Add dive
+        </Link>
+      )}
+    </header>
   );
 }

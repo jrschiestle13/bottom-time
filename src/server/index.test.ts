@@ -94,6 +94,13 @@ describe("dive API", () => {
     expect(listed).toEqual(expect.arrayContaining(dives));
   });
 
+  it("lists dives in the order they were added", async () => {
+    const names = ["a", "b", "c", "d", "e", "f"];
+    for (const siteName of names) await call("POST", "/api/dives", { siteName });
+    const listed = (await (await call("GET", "/api/dives")).json()) as Dive[];
+    expect(listed.map(({ siteName }) => siteName)).toEqual(names);
+  });
+
   it("replaces all fields on update, so a cleared one is gone", async () => {
     const dive = await create({ siteName: "Karpata", rating: 4 });
     const response = await call("PUT", `/api/dives/${dive.id}`, {

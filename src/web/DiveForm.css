@@ -1,0 +1,172 @@
+.form {
+  padding: 0 var(--gutter) var(--space-5);
+}
+
+.form-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.form-top > .choices {
+  margin-left: auto;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  display: block;
+  padding-bottom: var(--space-1);
+}
+
+.field-date {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-unit,
+.field-hint {
+  color: var(--muted);
+}
+
+.field-hint,
+.field-error {
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+}
+
+.field-error {
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea {
+  display: block;
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-1) 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.field select option {
+  background: var(--bg);
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field .grows {
+  field-sizing: content;
+  resize: none;
+}
+
+.select {
+  position: relative;
+}
+
+.select select {
+  padding-right: var(--space-3);
+  appearance: none;
+}
+
+.select::after {
+  content: "▾";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.field [aria-invalid="true"] {
+  border-bottom: 3px solid var(--ink);
+}
+
+.field-name textarea {
+  font-size: var(--text-name);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--track-name);
+}
+
+.form details {
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.form summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.form summary::before {
+  content: "+";
+  width: var(--space-3);
+}
+
+.form details[open] summary::before {
+  content: "–";
+}
+
+.group {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-weight: 600;
+}
+
+.form-problem {
+  margin-top: var(--space-4);
+  font-weight: 600;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 700px) {
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-actions .button {
+    flex: 1 1 100%;
+  }
+}

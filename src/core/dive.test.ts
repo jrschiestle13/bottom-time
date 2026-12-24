@@ -29,6 +29,11 @@ describe("diveFieldsSchema", () => {
     expect(accepts({ entryTime })).toBe(false);
   });
 
+  it.each(["siteName", "notes", "place"])("rejects a blank %s, which should be left out", (key) => {
+    expect(accepts({ [key]: "  " })).toBe(false);
+    expect(accepts({ [key]: "Salt Pier" })).toBe(true);
+  });
+
   it("catches values in the wrong unit", () => {
     expect(accepts({ minWaterTempCelsius: 300.15 })).toBe(false);
     expect(accepts({ maxWaterTempCelsius: 82 })).toBe(false);

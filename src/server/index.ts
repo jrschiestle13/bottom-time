@@ -52,7 +52,10 @@ const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {
   return (await getDive(db, id))
-    ? new HttpError(409, "This dive was changed somewhere else. Reload it and try again.")
+    ? new HttpError(
+        409,
+        "This dive was changed somewhere else, so this wasn't saved. Open it again to see it as it is now.",
+      )
     : new HttpError(404, "There is no such dive.");
 }
 

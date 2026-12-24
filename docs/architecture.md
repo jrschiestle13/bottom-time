@@ -8,6 +8,7 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | ---------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Language         | TypeScript throughout          | One language for parsing, UI and server                                                        |
 | UI               | React + Vite                   | Best library support for the 3D and map pieces                                                 |
+| Pages            | wouter                         | Addresses for a handful of pages, in 2 KB                                                      |
 | Validation       | Zod                            | One schema gives types and import checks                                                       |
 | Globe and map    | MapLibre GL JS                 | Has a globe that turns into a flat map as you zoom: exactly the feature wanted, in one library |
 | Dive route in 3D | three.js via react-three-fiber | Mature; the route is a coloured line in space                                                  |
@@ -79,6 +80,8 @@ Each dive has a version that goes up on every save. A change made from an old co
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused
 too, so nothing is dropped silently. Writes must be sent as JSON, which stops another website from
 changing dives through the owner's login.
+
+The app loads every dive once and keeps them in memory, since a whole log without its time series is small.
 
 `npm run dev` runs the app, the Worker and a local database together, with no account. Its data is in
 `.cloudflare/`, which git ignores; delete that folder to start again. `npm run sample` fills an empty one

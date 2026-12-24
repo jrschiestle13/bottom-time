@@ -108,6 +108,13 @@ other sizes. Long names step down, then wrap, with a line height of 1. They are 
 - **Loading:** the page's rules and headings at once, with the values left blank. No spinner.
 - **Error:** said in words, next to what caused it, with what to do. There is no error red.
 
+## Forms
+
+- A label above, a 1 px rule below, no box. The site name is typed at `--text-name`.
+- Nothing is marked "optional", because everything is. The page says so once, at the top.
+- The unit is in the label. A hint or an error sits under the field; the rule of a field with an error is
+  thicker.
+
 ## The instruments
 
 - **Water columns:** each dive hangs from the surface, as deep as it went.

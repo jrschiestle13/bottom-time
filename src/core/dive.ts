@@ -3,6 +3,18 @@ import { z } from "zod";
 /** Wide enough for hot springs and ice. Catches unconverted kelvin, and Fahrenheit from warm water. */
 const temperature = z.number().min(-5).max(60);
 
+const text = z.string().trim().min(1);
+const pressure = z.number().min(0).max(400);
+
+const tankSchema = z.strictObject({
+  volumeLiters: z.number().positive().max(50).optional(),
+  material: z.enum(["steel", "aluminium"]).optional(),
+  /** 21 is air. */
+  oxygenPercent: z.number().min(1).max(100).optional(),
+  startBar: pressure.optional(),
+  endBar: pressure.optional(),
+});
+
 /**
  * What can be recorded about a dive. See docs/data-model.md for the full plan.
  *
@@ -23,7 +35,13 @@ export const diveFieldsSchema = z.strictObject({
   /** Offset from UTC at the dive site, when known. No place has ever been 16 hours away. */
   utcOffsetMinutes: z.number().int().min(-960).max(960).optional(),
 
-  siteName: z.string().optional(),
+  /** The diver's own count. Data, not an id: it can be missing, repeated or changed. */
+  diveNumber: z.number().int().positive().optional(),
+
+  siteName: text.optional(),
+  /** The island, town or area, such as Bonaire. */
+  place: text.optional(),
+  country: text.optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
 
@@ -32,9 +50,25 @@ export const diveFieldsSchema = z.strictObject({
   avgDepthMeters: z.number().nonnegative().optional(),
   minWaterTempCelsius: temperature.optional(),
   maxWaterTempCelsius: temperature.optional(),
+  airTempCelsius: z.number().min(-60).max(60).optional(),
+
+  visibilityMeters: z.number().nonnegative().max(200).optional(),
+  current: z.enum(["none", "light", "moderate", "strong"]).optional(),
+  waterType: z.enum(["salt", "fresh", "brackish"]).optional(),
+  entryType: z.enum(["shore", "boat"]).optional(),
+
+  tanks: z.array(tankSchema).optional(),
+  weightKilograms: z.number().nonnegative().max(100).optional(),
+  suit: text.optional(),
+
+  buddies: z.array(text).optional(),
+  guide: text.optional(),
+  diveCenter: text.optional(),
+  /** Objects, so a count or a link to a reference record can be added later. */
+  wildlife: z.array(z.strictObject({ name: text })).optional(),
 
   rating: z.number().int().min(1).max(5).optional(),
-  notes: z.string().optional(),
+  notes: text.optional(),
 });
 
 export type DiveFields = z.infer<typeof diveFieldsSchema>;
