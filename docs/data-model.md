@@ -40,8 +40,13 @@ wins, then what was typed for the other, then what the imports say. The other is
 `combined`, with the fields it filled, so it can be taken out again; edits made in between stay with the
 first. If the other was a combined dive, taking it out gives that combined dive back.
 If a restored backup has brought another dive with its id, it gets a new one. If it has brought one import
-under two parts, that goes with the last of them to leave. Pairs that were turned down are kept under
-`differentFrom`. A dive can name at most 100 others in each; of the turned down ones the oldest makes room.
+under two parts, that goes with the last of them to leave.
+
+A tank typed for one of the two and imported for the other is put together one detail at a time, such as a
+typed size and the watch's pressures. `tanksHaveGaps` says so, until a tank is changed by hand.
+
+Pairs that were turned down are kept under `differentFrom`. A dive can name at most 100 others in each; of the
+turned down ones the oldest makes room.
 
 ## In the database
 

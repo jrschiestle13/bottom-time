@@ -227,6 +227,42 @@ describe("combining two dives", () => {
     });
   });
 
+  describe("with a tank typed for one and imported for the other", () => {
+    const hand = dive("a", {}, undefined, { tanks: [{ volumeLiters: 12 }] });
+    const suunto = dive("b", { tanks: [{ startBar: 200, endBar: 50 }] }, "suunto");
+    const both = [{ volumeLiters: 12, startBar: 200, endBar: 50 }];
+    const shown = ({ fields, sources }: StoredDive) => shownFields(fields, sources);
+
+    it.each([
+      [hand, suunto],
+      [suunto, hand],
+    ])("shows both, and undoes it exactly", (first, second) => {
+      const [one] = regroup([first, second], combine(first, second), 2);
+      const [part] = one?.fields.combined ?? [];
+      if (!one || !part) throw new Error("nothing to undo");
+      expect(shown(one).tanks).toEqual(both);
+      // Something else was changed in between.
+      const fields = typedFrom({ ...shown(one), rating: 4 }, one);
+      const [left, apart] = regroup([one], separate({ ...one, fields }, part), 3);
+      expect(left?.fields).toEqual({ ...first.fields, rating: 4, differentFrom: [second.id] });
+      expect(apart?.fields).toEqual(second.fields);
+      expect(regroupSchema.safeParse(combine(first, second)).success).toBe(true);
+    });
+
+    it("doesn't bring back what was changed by hand", () => {
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      if (!one) throw new Error("nothing left");
+      const tanks = [{ volumeLiters: 12, startBar: 200 }];
+      const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
+      expect(shown(changed).tanks).toEqual(tanks);
+      // Typed over an import of its own.
+      const own = { ...suunto, fields: { tanks: [{ volumeLiters: 12 }] } };
+      const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
+      const [other] = regroup([own, ssi], combine(own, ssi), 2);
+      expect(other && shown(other).tanks).toEqual([{ volumeLiters: 12 }]);
+    });
+  });
+
   it("never puts a time with another dive's date", () => {
     const late = dive("a", { date: "2026-03-12", entryTime: "23:58" }, "ssi", {
       date: "2026-03-12",
