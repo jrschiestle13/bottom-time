@@ -37,7 +37,7 @@
 @media (max-width: 380px) {
   .header,
   .header nav {
-    gap: clamp(var(--space-1), 5vw - 8px, var(--space-2));
+    gap: var(--space-1);
     white-space: nowrap;
   }
 
