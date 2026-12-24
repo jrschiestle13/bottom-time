@@ -76,7 +76,7 @@
 
 .stats dd {
   font-size: var(--text-stat);
-  /* Large as it is, too. */
+  /* Large as they are. Larger, they would break too. */
   text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-name);

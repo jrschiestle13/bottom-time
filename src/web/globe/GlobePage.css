@@ -42,11 +42,9 @@
   list-style: none;
 }
 
-/* Columns. With larger text on a phone, what doesn't fit goes below rather than break a name within a word. */
 .globe-row,
 .globe-dive {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
@@ -59,29 +57,16 @@
   font: inherit;
   text-align: left;
   text-decoration: none;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .globe-row {
-  --count: 4.5em;
-  --depth: 4em;
-  --bar: 5 / 11;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr) 4.5em 4em;
   cursor: pointer;
 }
 
-.globe-row > :first-child,
-.globe-dive > :first-child {
-  flex: 1 1 min-content;
-  min-width: 0;
-}
-
-.globe-row > :nth-child(3) {
-  width: var(--count);
-  min-width: min-content;
-}
-
-.globe-dive > :nth-child(2) {
-  width: 7em;
+.globe-dive {
+  grid-template-columns: minmax(0, 1fr) 7em 4em;
 }
 
 .globe-page small {
@@ -101,13 +86,9 @@
 
 .globe-bar {
   container-type: inline-size;
-  /* Its share of what the numbers leave. */
-  width: calc((100% - var(--count) - var(--depth) - 3 * var(--space-2)) * var(--bar));
 }
 
 .globe-depth {
-  min-width: var(--depth, 4em);
-  margin-left: auto;
   text-align: right;
   white-space: nowrap;
 }
@@ -128,6 +109,7 @@
 .globe-chosen h2 {
   padding: var(--space-3) 0;
   font-size: var(--text-name);
+  text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-name);
   line-height: 1;
@@ -254,10 +236,43 @@
     margin-bottom: var(--space-3);
   }
 
-  .globe-row {
-    --count: 4.2em;
-    --depth: 3.8em;
-    --bar: 4 / 11;
+  /* The same columns. But where a row has no room, as with larger text, the last ones go below rather than
+     break a name within a word. */
+  .globe-row,
+  .globe-dive {
+    --count-width: 4.2em;
+    --depth-width: 3.8em;
+    display: flex;
+    flex-wrap: wrap;
+    overflow-wrap: break-word;
+  }
+
+  .globe-dive {
+    --depth-width: 4em;
+  }
+
+  .globe-row > :first-child,
+  .globe-dive > :first-child {
+    flex: 1 1 min-content;
+    min-width: 0;
+  }
+
+  .globe-bar {
+    width: calc((100% - var(--count-width) - var(--depth-width) - 3 * var(--space-2)) * 4 / 11);
+  }
+
+  .globe-row > :nth-child(3) {
+    min-width: var(--count-width);
+    white-space: nowrap;
+  }
+
+  .globe-dive > :nth-child(2) {
+    width: 7em;
+  }
+
+  .globe-depth {
+    min-width: var(--depth-width);
+    margin-left: auto;
   }
 
   .globe-large {

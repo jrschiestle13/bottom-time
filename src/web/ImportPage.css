@@ -37,6 +37,7 @@
 .import-rows h2 {
   flex-basis: 100%;
   font-size: var(--text-name);
+  text-size-adjust: 100%;
   font-weight: 600;
   line-height: 1;
   letter-spacing: var(--track-name);

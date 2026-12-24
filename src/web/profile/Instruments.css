@@ -56,6 +56,7 @@
 
 .reading-depth {
   font-size: var(--text-reading);
+  text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-tight);
   line-height: 0.85;
