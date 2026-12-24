@@ -75,6 +75,9 @@ their own computer, which saves the raw response to a file; the app imports that
 never goes to Bottom Time or into a Claude session. Saving the raw response matters because the
 existing tool's CSV keeps only some of the fields.
 
+The file is JSON: `format` (`bottom-time-ssi-export`), `version`, `exportedAt`, and `responses`, holding
+each answer untouched under the name of its request, `get_divelog` and `get_wildlife_vars`.
+
 Fields seen: dive number, site, date, entry time, duration, max and average depth, temperatures,
 notes, weight, tank, gas, start and end pressure, gear, wildlife ids, dive centre, and depth and
 temperature series (`depthDataset`, `tempDataset`; format unverified).

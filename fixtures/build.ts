@@ -5,6 +5,9 @@ const STEP = 10;
 /** How long the watch keeps recording after surfacing. */
 const ON_THE_SURFACE = 300;
 const METRES_PER_DEGREE = 111_320;
+/** Seconds after the minute that every recording starts, to test that they aren't lost. */
+const START_SECOND = 37.25;
+const DEVICE = { Name: "My watch", SerialNumber: "SYNTHETIC-0001" };
 
 const round = (value: number, digits = 0) => Number(value.toFixed(digits));
 const kelvin = (celsius: number) => round(celsius + 273.15, 2);
@@ -65,8 +68,8 @@ function position(route: NonNullable<Watch["route"]>, progress: number) {
 }
 
 /** Local time at the dive site with its offset, as the watch writes it. */
-function timestamps(dive: WatchDive, startSecond: number) {
-  const start = Date.parse(`${dive.date}T${dive.entryTime}:00.000Z`) + startSecond * 1000 + 510;
+function timestamps(dive: WatchDive) {
+  const start = Date.parse(`${dive.date}T${dive.entryTime}:00.000Z`) + START_SECOND * 1000;
   const offset = Math.abs(dive.utcOffsetMinutes);
   const pad = (value: number) => String(value).padStart(2, "0");
   const zone = `${dive.utcOffsetMinutes < 0 ? "-" : "+"}${pad(Math.floor(offset / 60))}:${pad(offset % 60)}`;
@@ -74,8 +77,8 @@ function timestamps(dive: WatchDive, startSecond: number) {
     new Date(start + Math.round(seconds * 1000)).toISOString().replace("Z", zone);
 }
 
-/** What an importer should find in the file, worked out separately from how the file says it. */
-export interface Expected {
+/** What an importer should find in the file, in the app's own units. */
+interface Expected {
   file: string;
   startedAt: string;
   durationSeconds: number;
@@ -89,13 +92,13 @@ export interface Expected {
 }
 
 /** One dive the way the Suunto app exports it. Formats and traps: docs/research.md. */
-export function suuntoFile(made: MadeUpDive): { content: string; expected: Expected } | undefined {
+function suuntoFile(made: MadeUpDive): { content: string; expected: Expected } | undefined {
   const { watch } = made;
   if (!watch) return undefined;
   const dive = made.dive as WatchDive;
   const { tank, route } = watch;
 
-  const at = timestamps(dive, watch.startSecond);
+  const at = timestamps(dive);
   const profile = depths(dive);
   const breathed = profile.map((depth) => 1 + depth / 10);
   const allBreathed = mean(breathed) * breathed.length;
@@ -103,35 +106,40 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   const add = (seconds: number, values: Record<string, unknown>) =>
     samples.push({ ...values, TimeISO8601: at(seconds) });
 
-  const cylinders = (bar: number) => ({
+  const cylinders = (bar: number | null) => ({
     // The watch always lists five, whether or not anything is paired with them.
     Cylinders: [0, 1, 2, 3, 4].map((GasNumber) => ({
       GasNumber,
-      Pressure: GasNumber === 0 ? pascal(bar) : null,
+      Pressure: GasNumber === 0 && bar !== null ? pascal(bar) : null,
     })),
   });
 
-  if (route) {
-    add(0, {
-      DiveRouteOrigin: { Altitude: 0, Latitude: dive.latitude, Longitude: dive.longitude },
-      DiveRouteQuality: 1,
-    });
-  }
+  // Without a position the watch writes 0, 0, and still calls the quality good.
+  add(0, {
+    DiveRouteOrigin: {
+      Altitude: 0,
+      Latitude: route ? dive.latitude : 0,
+      Longitude: route ? dive.longitude : 0,
+    },
+    DiveRouteQuality: 1,
+  });
   add(0.04, { DiveEvents: { GasSwitch: { GasNumber: 0 } } });
 
   let used = 0;
-  let endBar = tank?.start ?? 0;
+  let startBar: number | undefined;
+  let endBar = 0;
   const temperatures: number[] = [];
   const track: { X: number; Y: number }[] = [];
   profile.forEach((depth, index) => {
     const second = index * STEP;
     used += breathed[index] ?? 0;
     if (tank) endBar = round(tank.start - ((tank.start - tank.end) * used) / allBreathed, 2);
+    startBar ??= endBar;
     add(second + 0.2, {
       Ceiling: 0,
       Depth: depth,
       DeviceInternalAbsPressure: 101_300,
-      ...(tank && cylinders(endBar)),
+      ...cylinders(tank ? endBar : null),
     });
 
     const { minWaterTempCelsius: coldest, maxWaterTempCelsius: warmest } = dive;
@@ -151,12 +159,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
     }
   });
 
-  // Back on the surface: the tank is still paired, and the regulator gets purged.
-  if (tank) {
-    add(dive.durationSeconds + 20, { Depth: 0, ...cylinders(endBar - 2) });
-    add(dive.durationSeconds + ON_THE_SURFACE - 10, { Depth: 0, ...cylinders(0.14) });
-  }
-  // Satellites are found again. The first fix is poor, and these are in radians.
+  // Back on the surface, satellites are found again. The first fix is poor, and these are in radians.
   const exit = route ? position(route, 1) : { X: 0, Y: 0 };
   const fix = (seconds: number, error: number) => {
     const latitude = dive.latitude + (exit.Y + error) / METRES_PER_DEGREE;
@@ -170,6 +173,11 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   };
   fix(dive.durationSeconds + 8, 45);
   fix(dive.durationSeconds + 20, 6);
+  // The tank is still paired, and the regulator gets purged.
+  if (tank) {
+    add(dive.durationSeconds + 30, { Depth: 0, ...cylinders(endBar - 2) });
+    add(dive.durationSeconds + ON_THE_SURFACE - 10, { Depth: 0, ...cylinders(0.2) });
+  }
 
   const average = round(mean(profile), 2);
   const coldest = Math.min(...temperatures);
@@ -179,9 +187,9 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
     DateTime: at(0),
     Depth: { Max: dive.maxDepthMeters },
     DepthAverage: average,
-    Device: { Info: { HW: "SYNTHETIC", SW: "2.51.28" }, Name: "Ocean", SerialNumber: watch.serial },
-    DiveTime: dive.durationSeconds,
-    Duration: dive.durationSeconds + ON_THE_SURFACE,
+    Device: { Info: { HW: "SYNTHETIC", SW: "0.0.0" }, ...DEVICE },
+    DiveTime: dive.durationSeconds + 0.3,
+    Duration: dive.durationSeconds + ON_THE_SURFACE + 0.641,
     Notes: "",
     // Min and Max are the wrong way round in the real files too.
     Temperature: { Max: kelvin(coldest), Min: kelvin(warmest) },
@@ -199,7 +207,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
       avgDepthMeters: average,
       minWaterTempCelsius: coldest,
       maxWaterTempCelsius: warmest,
-      ...(tank && { tank: { startBar: pressureAtStart(tank, breathed, allBreathed), endBar } }),
+      ...(tank && startBar !== undefined && { tank: { startBar, endBar } }),
       ...(route && {
         entry: { latitude: dive.latitude, longitude: dive.longitude },
         route: {
@@ -212,21 +220,15 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   };
 }
 
-const pressureAtStart = (
-  tank: NonNullable<Watch["tank"]>,
-  breathed: number[],
-  allBreathed: number,
-) => round(tank.start - ((tank.start - tank.end) * (breathed[0] ?? 0)) / allBreathed, 2);
-
 /** An activity from the same watch that isn't a dive. */
-export const runFile = () =>
+const runFile = () =>
   `${JSON.stringify({
     DeviceLog: {
       Header: {
         ActivityType: 3,
         DateTime: "2026-03-14T06:30:00.000-04:00",
         Duration: 1800,
-        Device: { Name: "Ocean", SerialNumber: "SYNTHETIC-0001" },
+        Device: DEVICE,
       },
       Samples: [],
     },
@@ -242,7 +244,7 @@ const ANIMALS = {
 };
 
 /** The file our own export script saves: SSI's answers, untouched, under the name of each question. */
-export function ssiExport(logbook: MadeUpDive[]): string {
+function ssiExport(logbook: MadeUpDive[]): string {
   const sites = new Map<number, string>();
   const details = logbook.flatMap(({ dive, ssi }) => {
     if (!ssi) return [];
@@ -275,19 +277,23 @@ export function ssiExport(logbook: MadeUpDive[]): string {
   )}\n`;
 }
 
+const wholeOrNull = (value: number | undefined) => (value === undefined ? null : round(value));
+
 function ssiDive(dive: MadeUpDive["dive"], ssi: Ssi, number: number) {
-  const start = Date.parse(`${dive.date}T${dive.entryTime}:00Z`) + (ssi.minutesLate ?? 0) * 60_000;
+  const start =
+    Date.parse(`${dive.date}T${dive.entryTime ?? "00:00"}:00Z`) + (ssi.minutesLate ?? 0) * 60_000;
   const [date, time] = new Date(start).toISOString().split("T");
   return {
     odin_user_log_nr: number,
     odin_user_log_dive_sites_id: ssi.site ?? null,
     odin_user_log_date: date,
-    odin_user_log_entry_time: time?.slice(0, 5),
-    odin_user_log_divetime: Math.round((dive.durationSeconds ?? 0) / 60),
+    odin_user_log_entry_time: dive.entryTime ? time?.slice(0, 5) : null,
+    odin_user_log_divetime:
+      dive.durationSeconds === undefined ? null : Math.round(dive.durationSeconds / 60),
     odin_user_log_depth_m: dive.maxDepthMeters ?? null,
     odin_user_log_avg_depth_m: null,
-    odin_user_log_watertemp_c: round(dive.minWaterTempCelsius ?? 0),
-    odin_user_log_watertemp_max_c: round(dive.maxWaterTempCelsius ?? 0),
+    odin_user_log_watertemp_c: wholeOrNull(dive.minWaterTempCelsius),
+    odin_user_log_watertemp_max_c: wholeOrNull(dive.maxWaterTempCelsius),
     odin_user_log_comment: dive.notes ?? "",
     odin_user_log_weight_kg: ssi.weightKg ?? null,
     odin_user_log_var_tanktype_id: ssi.tank?.typeId ?? null,

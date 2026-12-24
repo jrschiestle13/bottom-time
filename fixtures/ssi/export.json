@@ -6,6 +6,10 @@
   "get_divelog": {
    "logbook_sites": [
     {
+     "odin_dive_sites_id": 9013,
+     "odin_dive_sites_name": "Blue Grotto"
+    },
+    {
      "odin_dive_sites_id": 9001,
      "odin_dive_sites_name": "Blue Corner"
     },
@@ -57,6 +61,31 @@
    "logbook_details": [
     {
      "odin_user_log_nr": 1,
+     "odin_user_log_dive_sites_id": 9013,
+     "odin_user_log_date": "2013-08-17",
+     "odin_user_log_entry_time": null,
+     "odin_user_log_divetime": null,
+     "odin_user_log_depth_m": null,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": null,
+     "odin_user_log_watertemp_max_c": null,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 2,
      "odin_user_log_dive_sites_id": 9001,
      "odin_user_log_date": "2014-05-03",
      "odin_user_log_entry_time": "09:30",
@@ -84,7 +113,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 2,
+     "odin_user_log_nr": 3,
      "odin_user_log_dive_sites_id": 9002,
      "odin_user_log_date": "2014-05-03",
      "odin_user_log_entry_time": "13:10",
@@ -111,7 +140,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 3,
+     "odin_user_log_nr": 4,
      "odin_user_log_dive_sites_id": 9003,
      "odin_user_log_date": "2014-05-04",
      "odin_user_log_entry_time": "10:00",
@@ -136,7 +165,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 4,
+     "odin_user_log_nr": 5,
      "odin_user_log_dive_sites_id": 9004,
      "odin_user_log_date": "2016-09-18",
      "odin_user_log_entry_time": "08:45",
@@ -163,7 +192,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 5,
+     "odin_user_log_nr": 6,
      "odin_user_log_dive_sites_id": 9005,
      "odin_user_log_date": "2016-09-18",
      "odin_user_log_entry_time": "11:20",
@@ -191,7 +220,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 6,
+     "odin_user_log_nr": 7,
      "odin_user_log_dive_sites_id": 9006,
      "odin_user_log_date": "2017-08-06",
      "odin_user_log_entry_time": "14:00",
@@ -216,7 +245,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 7,
+     "odin_user_log_nr": 8,
      "odin_user_log_dive_sites_id": 9007,
      "odin_user_log_date": "2018-03-11",
      "odin_user_log_entry_time": "10:15",
@@ -241,7 +270,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 8,
+     "odin_user_log_nr": 9,
      "odin_user_log_dive_sites_id": 9008,
      "odin_user_log_date": "2019-06-22",
      "odin_user_log_entry_time": "09:00",
@@ -268,7 +297,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 9,
+     "odin_user_log_nr": 10,
      "odin_user_log_dive_sites_id": 9009,
      "odin_user_log_date": "2019-06-22",
      "odin_user_log_entry_time": "11:45",
@@ -293,7 +322,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 10,
+     "odin_user_log_nr": 11,
      "odin_user_log_dive_sites_id": 9010,
      "odin_user_log_date": "2026-03-12",
      "odin_user_log_entry_time": "10:07",
@@ -320,7 +349,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 11,
+     "odin_user_log_nr": 12,
      "odin_user_log_dive_sites_id": 9011,
      "odin_user_log_date": "2026-03-12",
      "odin_user_log_entry_time": "11:53",
@@ -349,7 +378,7 @@
      "odin_user_log_tempDataset": []
     },
     {
-     "odin_user_log_nr": 12,
+     "odin_user_log_nr": 13,
      "odin_user_log_dive_sites_id": 9012,
      "odin_user_log_date": "2026-08-02",
      "odin_user_log_entry_time": "14:20",

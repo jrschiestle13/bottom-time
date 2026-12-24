@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { diveFieldsSchema } from "../src/core/dive";
 import { buildFiles } from "./build";
@@ -10,6 +10,9 @@ interface Sample {
   TimeISO8601: string;
   Depth?: number;
   Cylinders?: { Pressure: number | null }[];
+  DiveRouteOrigin?: { Latitude: number; Longitude: number };
+  DiveRoute?: { X: number; Y: number; Z: number };
+  Latitude?: number;
 }
 
 describe("fixtures", () => {
@@ -23,6 +26,13 @@ describe("fixtures", () => {
     expect(logbook.some(({ dive }) => Object.keys(dive).length === 0)).toBe(true);
   });
 
+  it("holds no other data files, so a real export can't slip in", () => {
+    const found = readdirSync("fixtures", { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && !/\.(ts|md)$/.test(entry.name))
+      .map((entry) => `${entry.parentPath}/${entry.name}`.replaceAll("\\", "/"));
+    expect(found.sort()).toEqual([...files.keys()].map((path) => `fixtures/${path}`).sort());
+  });
+
   it("only ever carries a made-up serial number", () => {
     const serials = [...files.values()].flatMap(
       (text) => text.match(/"SerialNumber":"[^"]*"/g) ?? [],
@@ -30,13 +40,46 @@ describe("fixtures", () => {
     expect(new Set(serials)).toEqual(new Set(['"SerialNumber":"SYNTHETIC-0001"']));
   });
 
-  it("has the traps the importer has to survive", () => {
-    const { Header, Samples } = JSON.parse(files.get("suunto/bonaire-1-tank-and-route.json") ?? "")
-      .DeviceLog as { Header: { Temperature: { Min: number; Max: number } }; Samples: Sample[] };
-    expect(Header.Temperature.Min).toBeGreaterThan(Header.Temperature.Max);
-    const times = Samples.map((sample) => Date.parse(sample.TimeISO8601));
-    expect(times).not.toEqual(times.toSorted((a, b) => a - b));
-    const pressures = Samples.flatMap((sample) => sample.Cylinders?.[0]?.Pressure ?? []);
-    expect(pressures.at(-1)).toBeLessThan(100_000);
+  describe("has the traps an importer has to survive", () => {
+    const read = (name: string) =>
+      JSON.parse(files.get(`suunto/${name}.json`) ?? "").DeviceLog as {
+        Header: { DiveTime: number; Temperature: { Min: number; Max: number } };
+        Samples: Sample[];
+      };
+    const full = read("bonaire-1-tank-and-route");
+    const plain = read("silfra-no-tank-no-route");
+    const pressures = ({ Samples }: typeof full) =>
+      Samples.flatMap(({ Cylinders }) => (Cylinders ? [Cylinders[0]?.Pressure] : []));
+
+    it("swapped temperatures, in Kelvin", () => {
+      expect(full.Header.Temperature.Min).toBeGreaterThan(full.Header.Temperature.Max);
+      expect(full.Header.Temperature.Max).toBeGreaterThan(270);
+    });
+
+    it("readings out of order, by less than a second", () => {
+      const times = full.Samples.map((sample) => Date.parse(sample.TimeISO8601));
+      const back = times.map((time, index) => (times[index - 1] ?? time) - time);
+      expect(Math.max(...back)).toBeGreaterThan(0);
+      expect(Math.max(...back)).toBeLessThan(1000);
+    });
+
+    it("a tank that empties after the dive, and one that was never there", () => {
+      expect(pressures(full).at(-1)).toBeLessThan(100_000);
+      expect(new Set(pressures(plain))).toEqual(new Set([null]));
+    });
+
+    it("an origin in degrees, fixes in radians, and 0, 0 for no position", () => {
+      const origin = ({ Samples }: typeof full) =>
+        Samples.flatMap((sample) => sample.DiveRouteOrigin ?? [])[0];
+      expect(origin(full)).toMatchObject({ Latitude: 12.1044, Longitude: -68.2889 });
+      expect(origin(plain)).toMatchObject({ Latitude: 0, Longitude: 0 });
+      const fix = full.Samples.find((sample) => sample.Latitude !== undefined);
+      expect(((fix?.Latitude ?? 0) * 180) / Math.PI).toBeCloseTo(12.1, 1);
+    });
+
+    it("a route in some files and not in others", () => {
+      expect(full.Samples.some((sample) => sample.DiveRoute)).toBe(true);
+      expect(plain.Samples.some((sample) => sample.DiveRoute)).toBe(false);
+    });
   });
 });

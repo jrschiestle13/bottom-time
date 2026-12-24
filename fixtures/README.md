@@ -13,8 +13,8 @@ diver and the serial number are not. Never put a real export in this folder (see
 The Suunto and SSI files are written by `npm run fixtures`. Change `logbook.ts` or `build.ts`, not the
 files; a test checks that they match.
 
-Three dives are in both the Suunto and SSI files, with times that differ by a few minutes, for testing
-that they end up as one dive.
+Three dives are in both the Suunto and SSI files, for testing that they end up as one dive. In two of
+them the times differ by a few minutes.
 
 ## See them in the app
 
@@ -31,7 +31,7 @@ one.
 
 The Suunto files follow real Ocean exports as described in `docs/research.md`, including their mistakes:
 swapped temperatures, mixed units, readings out of order, a tank that empties after the dive. How often
-a real file records the route is a guess.
+a real file records the route, and what it writes when no tank is paired, are guesses.
 
 The SSI file has the fields an existing open-source tool reads. How SSI marks an empty field, and what its
 depth series look like, are guesses until there is a real export.
