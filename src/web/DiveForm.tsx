@@ -183,6 +183,8 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const wildlifeBox = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
+  /** Whether it was last saved with the button at the top, so what went wrong is said there. */
+  const [fromTop, setFromTop] = useState(false);
   const shown = useRef(true);
 
   if (shownUnits !== units) {
@@ -264,7 +266,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     if ("errors" in result || errors.entryTime) {
       setErrors(errors);
       setRefusals((count) => count + 1);
-      setProblem("Not saved yet. Fix the fields marked above.");
+      setProblem("Not saved yet. Fix the marked fields.");
       if (Object.keys(errors).some((key) => !COMMON.includes(key as FieldKey))) {
         setOpen(true);
       }
@@ -272,6 +274,12 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     }
     attempt("saved", () => onSave(result.fields, another));
   };
+
+  const whatWentWrong = problem && (
+    <p role="alert" className="form-problem">
+      {problem}
+    </p>
+  );
 
   const text = (key: TextKey, label: string, props: Partial<TextProps> = {}) => (
     <TextField
@@ -311,6 +319,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        setFromTop(false);
         save(false);
       }}
     >
@@ -335,7 +344,22 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           </button>
         )}
         <UnitsSwitch />
+        {/* Mostly for a small change to a field near the top. */}
+        {onDelete && (
+          <button
+            type="button"
+            className="button"
+            aria-disabled={busy}
+            onClick={() => {
+              setFromTop(true);
+              save(false);
+            }}
+          >
+            Save dive
+          </button>
+        )}
       </div>
+      {fromTop && whatWentWrong}
 
       <div className="fields">
         {text("siteName", "Dive site", {
@@ -447,11 +471,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
         </Group>
       </details>
 
-      {problem && (
-        <p role="alert" className="form-problem">
-          {problem}
-        </p>
-      )}
+      {!fromTop && whatWentWrong}
       <div className="form-actions">
         <button type="submit" className="button button-main" aria-disabled={busy}>
           Save dive
@@ -463,8 +483,10 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
             aria-disabled={busy}
             onClick={() => {
               // Asking during a save would be for nothing.
-              if (!busy && window.confirm("Delete this dive for good?"))
+              if (!busy && window.confirm("Delete this dive for good?")) {
+                setFromTop(false);
                 attempt("deleted", onDelete);
+              }
             }}
           >
             Delete dive

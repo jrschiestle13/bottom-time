@@ -68,6 +68,12 @@ const open = (path: string) => {
   render(<App />);
   return userEvent.setup();
 };
+/** While editing there are two of these. */
+const saveAt = (where: "top" | "bottom") => {
+  const buttons = screen.getAllByRole("button", { name: "Save dive" });
+  expect(buttons).toHaveLength(2);
+  return buttons[where === "top" ? 0 : 1] as HTMLElement;
+};
 const sent = (method: string) => calls.filter((call) => call.startsWith(method));
 
 beforeEach(() => {
@@ -226,7 +232,7 @@ describe("training dives", () => {
     expect(screen.queryByLabelText("Course")).toBeNull();
     await user.selectOptions(purpose, "Training");
     await user.type(await screen.findByLabelText("Course"), "Rescue Diver");
-    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await user.click(saveAt("bottom"));
     expect(await screen.findByText("Training: Rescue Diver")).toBeTruthy();
     expect(log[0]?.fields).toMatchObject({ purpose: "training", course: "Rescue Diver" });
 
@@ -381,7 +387,7 @@ describe("the database of dive sites", () => {
     log = [dive("watch", { latitude: 12.0851, longitude: -68.2829, maxDepthMeters: 14 })];
     const user = open("/dives/watch/edit");
     await user.click(await screen.findByRole("button", { name: /^Salt Pier/ }));
-    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await user.click(saveAt("bottom"));
     await waitFor(() => {
       expect(log[0]?.fields).toMatchObject({ siteName: "Salt Pier", latitude: 12.0851 });
     });
@@ -400,15 +406,31 @@ describe("editing a dive", () => {
   it("never saves over a newer version", async () => {
     const user = await edit();
     log = log.map((one) => ({ ...one, version: 2, fields: { siteName: "Changed elsewhere" } }));
-    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await user.click(saveAt("bottom"));
     expect((await screen.findByRole("alert")).textContent).toContain("changed somewhere else");
     // The log has been loaded again by now, with the newer version.
-    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await user.click(saveAt("bottom"));
     await waitFor(() => expect(sent("PUT")).toHaveLength(2));
     await screen.findByRole("alert");
     expect(log[0]?.fields.siteName).toBe("Changed elsewhere");
     // What was typed is still there to copy.
     expect(screen.getByDisplayValue("Town Pier")).toBeTruthy();
+  });
+
+  it("saves from the top too, and says there what went wrong", async () => {
+    const user = await edit();
+    const first = await screen.findByDisplayValue("Town Pier");
+    const isAboveFields = (one: Element) =>
+      Boolean(one.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING);
+    instead = () => Promise.reject(new TypeError("offline"));
+    await user.click(saveAt("top"));
+    expect(isAboveFields(await screen.findByRole("alert"))).toBe(true);
+    await user.click(saveAt("bottom"));
+    await waitFor(() => expect(isAboveFields(screen.getByRole("alert"))).toBe(false));
+    instead = undefined;
+    await user.click(saveAt("top"));
+    await screen.findByRole("heading", { name: "Town Pier" });
+    expect(log[0]?.fields.siteName).toBe("Town Pier");
   });
 
   const warnsOnClosing = () => {
@@ -424,7 +446,7 @@ describe("editing a dive", () => {
     expect(window.location.pathname).toBe("/dives/reef/edit");
     expect(warnsOnClosing()).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await user.click(saveAt("bottom"));
     await screen.findByRole("heading", { name: "Town Pier" });
     expect(warnsOnClosing()).toBe(false);
     await user.click(screen.getByRole("link", { name: "Dives" }));

@@ -71,6 +71,8 @@ Is yours missing? Type its name anyway, and it comes up next time.
 **Training or fun** marks the dives you made for a certification, with the course if you like. Once a dive is marked as training, the
 list of dives can show only those. Leave it open if you don't know: that isn't taken for fun.
 
+**Edit**, on a dive, opens the same form. It can be saved from the top as well as from the bottom.
+
 ## Import from Suunto and SSI
 
 **Import**, at the bottom of every page, takes several files at once and shows what is in them before it adds

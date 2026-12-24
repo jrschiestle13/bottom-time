@@ -153,6 +153,11 @@
   font-weight: 600;
 }
 
+/* Close to the button at the top, and not to the fields. */
+.form-top + .form-problem {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;
