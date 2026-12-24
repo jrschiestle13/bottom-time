@@ -379,6 +379,16 @@ describe("combining two dives", () => {
       });
     });
 
+    it("keeps what was filled when it joins a dive without tanks, though another's were cleared", () => {
+      const rejected = dive("c", { tanks: [{ oxygenPercent: 32 }] }, "ssi", { cleared: ["tanks"] });
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [three] = one ? regroup([one, rejected], combine(one, rejected), 3) : [];
+      if (!three) throw new Error("nothing left");
+      const nothing = dive("n", {});
+      const [all] = regroup([nothing, three], combine(nothing, three), 4);
+      expect(all && shown(all).tanks).toEqual(both);
+    });
+
     it("keeps what an import may not fill in out of sight when all that was typed is removed", () => {
       const rejected = dive("c", { tanks: [{ oxygenPercent: 32 }] }, "ssi", { cleared: ["tanks"] });
       const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
