@@ -28,10 +28,12 @@ merges silently.
 
 ## In the database
 
-Three tables: `dives`, `sources` and `sites`. The descriptive fields of each are one JSON column, checked
-by the schema in `src/core` before it is written, so adding an optional field needs no migration.
+Three tables: `dives`, `sources` and `sites`. The descriptive fields of each are one JSON column, so
+adding an optional field needs no migration. A schema in `src/core` checks them before they are written.
+Only dives have one so far; sites and sources get theirs with the features that write them.
 `dives` holds only what was typed in Bottom Time; what an import said stays in `sources`. A source's kind
-and its id in the other app are unique together, so importing it twice can't make two.
+and its key are unique together, so importing it twice can't make two. The key is the dive's id in the
+other app if it has one. Suunto's files don't, so there the importer has to work one out.
 
 ## Fields
 

@@ -188,8 +188,8 @@ function suuntoFile(made: MadeUpDive): { content: string; expected: Expected } |
     Depth: { Max: dive.maxDepthMeters },
     DepthAverage: average,
     Device: { Info: { HW: "SYNTHETIC", SW: "0.0.0" }, ...DEVICE },
-    DiveTime: dive.durationSeconds + 0.3,
-    Duration: dive.durationSeconds + ON_THE_SURFACE + 0.641,
+    DiveTime: dive.durationSeconds + 0.4,
+    Duration: dive.durationSeconds + ON_THE_SURFACE + 0.875,
     Notes: "",
     // Min and Max are the wrong way round in the real files too.
     Temperature: { Max: kelvin(coldest), Min: kelvin(warmest) },
@@ -280,6 +280,8 @@ function ssiExport(logbook: MadeUpDive[]): string {
 const wholeOrNull = (value: number | undefined) => (value === undefined ? null : round(value));
 
 function ssiDive(dive: MadeUpDive["dive"], ssi: Ssi, number: number) {
+  // How SSI writes a partial date isn't known, and filling it in would be a guess.
+  if (dive.date?.length !== 10) throw new Error(`SSI dive ${number} needs a full date.`);
   const start =
     Date.parse(`${dive.date}T${dive.entryTime ?? "00:00"}:00Z`) + (ssi.minutesLate ?? 0) * 60_000;
   const [date, time] = new Date(start).toISOString().split("T");

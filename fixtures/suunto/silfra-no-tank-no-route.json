@@ -1,4 +1,4 @@
-{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-08-02T14:20:37.250+00:00","Depth":{"Max":16.8},"DepthAverage":9.97,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":2177.3,"Duration":2477.641,"Notes":"","Temperature":{"Max":275.55,"Min":276.05}},"Samples":[
+{"DeviceLog":{"Header":{"ActivityType":51,"DateTime":"2026-08-02T14:20:37.250+00:00","Depth":{"Max":16.8},"DepthAverage":9.97,"Device":{"Info":{"HW":"SYNTHETIC","SW":"0.0.0"},"Name":"My watch","SerialNumber":"SYNTHETIC-0001"},"DiveTime":2177.4,"Duration":2477.875,"Notes":"","Temperature":{"Max":275.55,"Min":276.05}},"Samples":[
 {"DiveRouteOrigin":{"Altitude":0,"Latitude":0,"Longitude":0},"DiveRouteQuality":1,"TimeISO8601":"2026-08-02T14:20:37.250+00:00"},
 {"DiveEvents":{"GasSwitch":{"GasNumber":0}},"TimeISO8601":"2026-08-02T14:20:37.290+00:00"},
 {"Ceiling":0,"Depth":0,"DeviceInternalAbsPressure":101300,"Cylinders":[{"GasNumber":0,"Pressure":null},{"GasNumber":1,"Pressure":null},{"GasNumber":2,"Pressure":null},{"GasNumber":3,"Pressure":null},{"GasNumber":4,"Pressure":null}],"TimeISO8601":"2026-08-02T14:20:37.450+00:00"},

@@ -1,4 +1,4 @@
--- Descriptive fields live in the JSON `data` columns, checked by the schemas in src/core before they
+-- Descriptive fields live in the JSON `data` columns, to be checked by a schema in src/core before they
 -- are written. A new optional field then needs no migration. See docs/data-model.md.
 
 CREATE TABLE sites (
@@ -21,8 +21,10 @@ CREATE INDEX dives_site ON dives (site_id);
 CREATE TABLE sources (
   id TEXT PRIMARY KEY,
   dive_id TEXT NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('suunto', 'ssi')),
-  -- Identifies the dive within its source, so importing it again finds the same row.
+  -- 'suunto' or 'ssi' for now. Checked by the app, because SQLite can't change a CHECK later.
+  kind TEXT NOT NULL,
+  -- Identifies the dive within its source, so importing it again finds the same row. Worked out by the
+  -- importer where the file has no id of its own.
   external_id TEXT NOT NULL,
   data TEXT NOT NULL CHECK (json_valid(data)),
   UNIQUE (kind, external_id)
