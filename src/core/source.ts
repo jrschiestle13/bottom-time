@@ -45,7 +45,7 @@ const packedSchema = z
 
 /** The larger parts of an import, which are only fetched when they are needed. */
 export const sourceFilesSchema = z.strictObject({
-  /** The file as it was imported. */
+  /** The file as it was imported, or the dive's part of one that holds many. */
   original: packedSchema,
   /** What `Series` describes, if there was any. */
   series: packedSchema.optional(),
@@ -72,7 +72,7 @@ export interface Series {
 export interface Found {
   source: FoundSource;
   series: Series;
-  /** The part of the file that is about this dive, exactly as it was. */
+  /** The file, or everything in it that is about this dive. */
   original: string;
 }
 

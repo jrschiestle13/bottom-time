@@ -39,10 +39,12 @@ they are written; sites get theirs with the feature that writes them.
 
 A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
 id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
-moment the dive started. SSI isn't known to give one either, so there it is the date and time, or the dive
-number for want of a time, and a count if that still isn't unique.
+moment the dive started. SSI isn't known to give one either, so there it is the date and time, or for
+want of a time the date, site, depth and dive time, and a count if that still isn't unique. Changing one of
+those in SSI makes it a new dive here. The dive number is no use: adding an older dive may move it along.
 
 `source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
+An SSI export holds the whole logbook, so each dive gets its own part of it.
 Both are compressed with gzip in the browser and kept as base64 text, split across rows of 900,000
 characters. Text, because D1 hands binary data to a Worker as a list of numbers, which would use up its
 10 ms.

@@ -123,7 +123,7 @@ export function ImportPage() {
   const added = shown.filter(({ state }) => state === "added").length;
   const left = shown.filter(({ state }) => state === "skipped").length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
-  let summary = `Nothing to add from ${left === 1 ? "this file" : "these files"}.`;
+  let summary = "Nothing to add.";
   if (busy) summary = "Working…";
   else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
   else if (waiting.length > 0) summary = `${countDives(waiting.length)} to add${skipped}.`;
@@ -152,8 +152,8 @@ export function ImportPage() {
         }}
       >
         <p>
-          Choose JSON files from the Suunto app, or the file from the SSI export script, or drop
-          them here. You see what is in them before anything is added.
+          Choose or drop JSON files from the Suunto app, or the file that the SSI export script
+          saved. You see what is in them before anything is added.
         </p>
         <button
           type="button"
@@ -205,9 +205,12 @@ export function ImportPage() {
               <Link
                 href="/dives"
                 className="button button-main"
-                // Takes the place of the button that was just pressed, and so its focus.
+                // Takes the place of the button that was just pressed, and so its focus, unless
+                // that has moved on in the meantime.
                 ref={(link: HTMLAnchorElement | null) => {
-                  if (link && pressed.current) link.focus();
+                  if (link && pressed.current && document.activeElement === document.body) {
+                    link.focus();
+                  }
                   if (link) pressed.current = false;
                 }}
               >
@@ -230,7 +233,8 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
-  const { minWaterTempCelsius: cold, siteName } = fields ?? {};
+  const { minWaterTempCelsius: cold, siteName, diveNumber } = fields ?? {};
+  const numbered = diveNumber === undefined ? undefined : `Dive ${diveNumber}`;
   const when = date && [formatDate(date), entryTime].filter(Boolean).join(", ");
   const extras = [
     found?.series.tankBar && "tank pressure",
@@ -238,7 +242,7 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
   ].filter(Boolean);
   return (
     <li className={state === "skipped" ? "import-skipped" : ""}>
-      <h2>{siteName ?? when ?? fileName}</h2>
+      <h2>{siteName ?? when ?? numbered ?? fileName}</h2>
       {found && (
         <p>
           {siteName && <span>{when ?? "No date"}</span>}

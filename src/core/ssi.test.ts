@@ -44,6 +44,75 @@ describe("reading an SSI export", () => {
     expect(new Set(found.map(({ source }) => source.key)).size).toBe(found.length);
   });
 
+  it("reads every field, in our units", () => {
+    const all = {
+      nr: 7,
+      dive_sites_id: 9004,
+      date: "2016-09-18",
+      entry_time: "08:45",
+      divetime: 44,
+      depth_m: 29.6,
+      avg_depth_m: 15.2,
+      watertemp_c: 26,
+      watertemp_max_c: 27,
+      weight_kg: 5,
+      var_tanktype_id: 20,
+      tank_vol_l: 12,
+      ean: true,
+      ean_percent: 32,
+      pressure_start_bar: 205,
+      pressure_end_bar: 60,
+      divecenter_confirmed_name: "Made Up Divers",
+      comment: "Trucks and boots",
+      animal_ids: [9103],
+    };
+    expect(changed(all)?.source).toEqual({
+      kind: "ssi",
+      key: "2016-09-18 08:45",
+      fields: {
+        diveNumber: 7,
+        date: "2016-09-18",
+        entryTime: "08:45",
+        siteName: "SS Thistlegorm",
+        durationSeconds: 2640,
+        maxDepthMeters: 29.6,
+        avgDepthMeters: 15.2,
+        minWaterTempCelsius: 26,
+        maxWaterTempCelsius: 27,
+        weightKilograms: 5,
+        tanks: [
+          {
+            volumeLiters: 12,
+            material: "aluminium",
+            oxygenPercent: 32,
+            startBar: 205,
+            endBar: 60,
+          },
+        ],
+        diveCenter: "Made Up Divers",
+        notes: "Trucks and boots",
+        wildlife: [{ name: expect.stringMatching(/^[A-Z]/) }],
+      },
+    });
+  });
+
+  it("knows a dive without a time again after SSI has renumbered it", () => {
+    const keys = (dives: Record<string, unknown>[]) => {
+      const file = JSON.parse(content);
+      file.responses.get_divelog.logbook_details = dives;
+      return read(JSON.stringify(file)).map(({ source }) => source.key);
+    };
+    const dive = (nr: number, depth: number) => ({
+      odin_user_log_date: "2009-07-01",
+      odin_user_log_nr: nr,
+      odin_user_log_depth_m: depth,
+    });
+    const [old] = keys([dive(5, 12)]);
+    const [added, moved] = keys([dive(5, 30), dive(6, 12)]);
+    expect(moved).toBe(old);
+    expect(added).not.toBe(old);
+  });
+
   it("keeps old dives apart that have nothing to tell them apart", () => {
     const file = JSON.parse(content);
     const log = file.responses.get_divelog;
@@ -75,7 +144,7 @@ describe("reading an SSI export", () => {
         depth_m: "0",
         watertemp_c: 0,
         watertemp_max_c: "warm",
-        entry_time: "",
+        entry_time: "00:00:00",
         date: "0000-00-00",
         comment: "  ",
         animal_ids: null,
@@ -89,6 +158,58 @@ describe("reading an SSI export", () => {
   it("reads numbers written as text, and a time with seconds", () => {
     const { fields } = changed({ depth_m: "24.1", entry_time: "09:30:00" })?.source ?? {};
     expect(fields).toMatchObject({ maxDepthMeters: 24.1, entryTime: "09:30" });
+  });
+
+  it("keeps lists it doesn't know, once", () => {
+    const file = JSON.parse(content);
+    file.responses.get_divelog.logbook_buddies = [{ id: 4 }];
+    file.responses.get_wildlife_vars.wildlife.plant = [{ id: 5 }];
+    const [first, second] = read(JSON.stringify(file)).map(({ original }) => JSON.parse(original));
+    expect(first.others).toEqual({
+      get_divelog: { logbook_buddies: [{ id: 4 }] },
+      get_wildlife_vars: { wildlife: { plant: [{ id: 5 }] } },
+    });
+    expect(second.others).toBeUndefined();
+  });
+
+  it("loses only the odd part of a tank", () => {
+    const tank = { tank_vol_l: 80, var_tanktype_id: 20, pressure_start_bar: 200 };
+    const { fields } = changed(tank)?.source ?? {};
+    expect(fields?.tanks).toEqual([{ material: "aluminium", startBar: 200 }]);
+  });
+
+  it("reads the gas only when the dive is ticked as nitrox, however that is written", () => {
+    const oxygen = (ean: unknown) =>
+      changed({ ean, ean_percent: "32" })?.source.fields.tanks?.[0]?.oxygenPercent;
+    expect([true, 1, "1"].map(oxygen)).toEqual([32, 32, 32]);
+    expect([false, 0, "0", null, ""].map(oxygen)).toEqual(Array(5).fill(undefined));
+  });
+
+  it("makes no names of ids that aren't plain values", () => {
+    const { fields } = changed({ animal_ids: [{ id: 9101 }, null, "9101"] })?.source ?? {};
+    expect(fields?.wildlife).toEqual([{ name: "Green turtle" }]);
+  });
+
+  it("isn't stopped by values of the wrong kind", () => {
+    const odd = { toString: 1, valueOf: 1 };
+    const found = changed({ dive_sites_id: odd, nr: odd, animal_ids: [odd], var_tanktype_id: odd });
+    expect(found?.source.fields.maxDepthMeters).toBeGreaterThan(0);
+  });
+
+  it("refuses files made to fill up the memory", () => {
+    const deep = content.replace(
+      '"logbook_details": [',
+      `$&{"x":${"[".repeat(9999)}${"]".repeat(9999)}},`,
+    );
+    expect(deep).not.toBe(content);
+    expect(readFile(deep)).toEqual({ problem: expect.stringContaining("damaged") });
+    const file = JSON.parse(content);
+    const log = file.responses.get_divelog;
+    log.logbook_sites = [{ odin_dive_sites_id: 1, x: "x".repeat(1_000_000) }];
+    log.logbook_details = Array(101).fill({ odin_user_log_dive_sites_id: 1 });
+    expect(readFile(JSON.stringify(file))).toEqual({
+      problem: expect.stringContaining("too large"),
+    });
   });
 
   it("explains an export it can't use", () => {

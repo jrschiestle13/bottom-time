@@ -86,12 +86,13 @@ temperature series (`depthDataset`, `tempDataset`; format unverified).
 
 What `src/core/ssi.ts` does with it, until a real export says more:
 
-- **Zero counts as not given.** How SSI writes an empty number isn't known, and zero may be it.
+- **Zero counts as not given,** and so does a time of 00:00. How SSI writes an empty number isn't known,
+  and zero may be it.
 - Tank types are 19 for steel and 20 for aluminium. The numbers for conditions aren't known, so those
   aren't read.
 - The gas is only read when the dive is ticked as nitrox. Otherwise it may be air, or not filled in.
-- Depth and temperature series and gear stay unread, but nothing is lost: each dive keeps its part of the
-  export as it was.
+- Depth and temperature series and gear stay unread, but are kept: each dive keeps its own entry, its site
+  and its animals. Lists that nothing reads yet are kept once, with the first dive in the file.
 
 ## SSI: QR codes
 
