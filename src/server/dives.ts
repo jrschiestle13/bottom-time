@@ -1,7 +1,13 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { SavedDive } from "../core/backup";
 import type { Regroup } from "../core/match";
-import { type SourceFiles, type SourceKind, sourceName, type Typed } from "../core/source";
+import {
+  type Source,
+  type SourceFiles,
+  type SourceKind,
+  sourceName,
+  type Typed,
+} from "../core/source";
 
 /** Characters of a file in one row. D1 allows 2 MB in a row, and in a value sent with a statement. */
 const PART = 900_000;
@@ -73,7 +79,7 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
 
   const diveRows: { id: string; version: number; data: Typed }[] = [];
   const sourceRows: unknown[] = [];
-  const parts: { source_id: string; name: string; part: number; data: string }[] = [];
+  const parts: FilePart[] = [];
   for (const { id, version, fields, sources } of dives) {
     const missing = sources.filter((source) => !haveSources.has(sourceName(source)));
     if (haveDives.has(id) || (sources.length > 0 && missing.length === 0)) continue;
@@ -82,12 +88,7 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
     for (const { files, ...source } of missing) {
       haveSources.add(sourceName(source));
       sourceRows.push({ ...source, dive_id: id });
-      for (const [name, data] of Object.entries(files)) {
-        for (let part = 0; part * PART < data.length; part++) {
-          const piece = data.slice(part * PART, (part + 1) * PART);
-          parts.push({ source_id: source.id, name, part, data: piece });
-        }
-      }
+      parts.push(...partsOf(source.id, files));
     }
   }
   if (diveRows.length === 0) return [];
@@ -108,7 +109,32 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
          FROM json_each(?)`,
       )
       .bind(JSON.stringify(sourceRows)),
+    ...insertParts(db, parts),
   ];
+  // All or nothing.
+  await db.batch(statements);
+  return diveRows.map(({ id }) => id);
+}
+
+interface FilePart {
+  source_id: string;
+  name: string;
+  part: number;
+  data: string;
+}
+
+const partsOf = (source_id: string, files: SourceFiles): FilePart[] =>
+  Object.entries(files).flatMap(([name, data]) =>
+    Array.from({ length: Math.ceil(data.length / PART) }, (_, part) => ({
+      source_id,
+      name,
+      part,
+      data: data.slice(part * PART, (part + 1) * PART),
+    })),
+  );
+
+function insertParts(db: D1Database, parts: FilePart[]): D1PreparedStatement[] {
+  const statements: D1PreparedStatement[] = [];
   for (let from = 0; from < parts.length; ) {
     let to = from;
     let size = 0;
@@ -125,9 +151,39 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
     );
     from = to;
   }
-  // All or nothing.
-  await db.batch(statements);
-  return diveRows.map(({ id }) => id);
+  return statements;
+}
+
+/**
+ * Puts what a file says now in place of what an import of it said before, all or nothing. What was typed for
+ * the dive isn't touched. It gets a new id, because devices keep the readings of the old one, and so that doing this
+ * from an old copy of the log finds nothing. Returns false if there is no such import.
+ */
+export async function replaceSource(
+  db: D1Database,
+  id: string,
+  now: Omit<Source, "kind"> & { files: SourceFiles },
+): Promise<boolean> {
+  const there = await db.prepare("SELECT 1 FROM sources WHERE id = ?").bind(id).first();
+  if (!there) return false;
+  await db.batch([
+    // So that an edit made from an old copy is refused.
+    db
+      .prepare(
+        // What was typed can name its imports, always in a list. The end of the list or a comma after it tells an id
+        // from the name of a field, and the quotes from what is in a text.
+        `UPDATE dives SET version = version + 1,
+           data = replace(replace(data, ?2 || ',', ?3 || ','), ?2 || ']', ?3 || ']')
+         WHERE id = (SELECT dive_id FROM sources WHERE id = ?1)`,
+      )
+      .bind(id, JSON.stringify(id), JSON.stringify(now.id)),
+    db.prepare("DELETE FROM source_files WHERE source_id = ?").bind(id),
+    db
+      .prepare("UPDATE sources SET id = ?, external_id = ?, data = ? WHERE id = ?")
+      .bind(now.id, now.key, JSON.stringify(now.fields), id),
+    ...insertParts(db, partsOf(now.id, now.files)),
+  ]);
+  return true;
 }
 
 /**

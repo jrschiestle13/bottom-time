@@ -4,9 +4,10 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import { carriersOf, type Found, sourceName, withOthers } from "../core/source";
+import { matchImports } from "../core/reimport";
+import { carriersOf, type Found, type Source, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
-import { addDives } from "./api";
+import { addDives, compareReadings, hasReadings, replaceImport } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -19,9 +20,13 @@ interface Item {
   id: string;
   fileName: string;
   found?: Found;
-  /** Waiting to be added, added, not wanted, or not possible to add. */
-  state: "new" | "added" | "left out" | "skipped";
-  /** Why it isn't going to be added. */
+  /** Waiting to be added, added, brought up to date, not wanted, or not possible to add. */
+  state: "new" | "added" | "updated" | "left out" | "skipped";
+  /** What it said when it was left out or put back by hand. Said something else since, it is to be decided anew. */
+  decidedOn?: string;
+  /** The import in the log that this file takes the place of. */
+  replaces?: string;
+  /** Why it isn't going to be added, or what adding it would do. */
   message?: string;
   /** Where its file waits on this device, if it was shared from another app. */
   shared?: string;
@@ -30,6 +35,25 @@ interface Item {
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
+const LOOKING = "Looking in your log…";
+const OUTDATED = "Already in your log. This file has changes. What you typed stays.";
+const LOSS = "This file lacks some of what is there now, and updating would lose that.";
+const LACKING = `Already in your log, with changes. ${LOSS}`;
+const UNSURE =
+  "Your log has an older import from SSI that may be this dive. Add this only if it's a different one.";
+const DOUBTFUL =
+  "Your log has a dive at this time, but not enough agrees to tell if it is the same one. Update it only if it is.";
+const FAILED =
+  "Already in your log, but its readings couldn't be compared, so updating may lose some. Choose the file again to try once more.";
+
+type Comparison = "same" | "other" | "lacking" | "failed";
+/** Whether there is still something to decide about it. */
+const isOpen = (state: Item["state"]) => state === "new" || state === "left out";
+
+const isDecided = ({ decidedOn, message = "" }: Item) => decidedOn === message;
+const hasFailed = ({ message }: Item) => message?.startsWith(FAILED);
+
+const inOneLine = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
 
 /** Whether the server would take it. */
 const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
@@ -83,15 +107,54 @@ export function ImportPage() {
     };
   }, []);
 
-  const logged = new Set(dives?.flatMap(({ stored }) => stored.sources.map(sourceName)));
-  // Checked while showing, because the log may arrive after the files.
-  const shown = items.map(
-    (item): Item =>
-      item.state === "new" && item.found && logged.has(sourceName(item.found.source))
-        ? { ...item, state: "skipped", message: ALREADY }
-        : item,
+  const logged = dives?.flatMap(({ stored }) => stored.sources) ?? [];
+  const matches = matchImports(
+    items.flatMap(({ found, state }) => (found && isOpen(state) ? found : [])),
+    logged,
   );
+  /** For each item and its import in the log, how the readings over time there compare with the file's. */
+  const [readings, setReadings] = useState<Record<string, Comparison>>({});
+  const toCompare: { pair: string; before: Source; found: Found }[] = [];
+  // Checked while showing, because the log may arrive after the files.
+  const shown = items.map((item): Item => {
+    const { id, found, state } = item;
+    const match = found && matches.get(found);
+    if (!match) return item;
+    /** Only done if asked for, since it may not be what is wanted. */
+    const inDoubt = (change: { message: string; replaces?: string }): Item => ({
+      ...item,
+      ...change,
+      state: item.decidedOn === change.message ? state : "left out",
+    });
+    if (match === "unsure") return inDoubt({ message: UNSURE });
+    const { before, isCurrent, isDoubtful, lacksSome } = match;
+    // With the import's id too, since an update gives it another.
+    const pair = `${id} ${before.id}`;
+    const compared = hasReadings(before) ? readings[pair] : "same";
+    if (!compared) {
+      toCompare.push({ pair, before, found });
+      return { ...item, state: "skipped", message: LOOKING };
+    }
+    if (isCurrent && compared === "same") return { ...item, state: "skipped", message: ALREADY };
+    const replaces = before.id;
+    const losesSome = lacksSome || compared === "lacking";
+    const loss = losesSome ? ` ${LOSS}` : "";
+    if (isDoubtful) return inDoubt({ replaces, message: DOUBTFUL + loss });
+    if (compared === "failed") return inDoubt({ replaces, message: FAILED + loss });
+    if (losesSome) return inDoubt({ replaces, message: LACKING });
+    return { ...item, replaces, message: OUTDATED };
+  });
+  const [next] = toCompare;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one after another, each once
+  useEffect(() => {
+    if (!next) return;
+    const know = (comparison: Comparison) =>
+      setReadings((all) => ({ ...all, [next.pair]: comparison }));
+    compareReadings(next.before.id, next.found.series).then(know, () => know("failed"));
+  }, [next?.pair]);
   const waiting = shown.filter(({ state }) => state === "new");
+  const toUpdate = waiting.filter(({ replaces }) => replaces).length;
+  const toAdd = waiting.length - toUpdate;
 
   // Reloading would drop what was chosen here.
   const wouldLose = busy || waiting.some(({ shared }) => !shared);
@@ -107,12 +170,30 @@ export function ImportPage() {
     setFailure(undefined);
     // Chosen by hand, as the message asks.
     if (files.some(({ path }) => !path)) setWasTooMuch(false);
-    const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
+    const seen = new Set<string>();
+    // What is done with can be chosen again, in another file that says more. So can what is to be tried again.
+    const replaceable = new Set<string>();
+    for (const item of shown) {
+      const { found, state } = item;
+      if (!found) continue;
+      const isWaiting = state === "new" || (state === "left out" && isDecided(item));
+      const canStay = isWaiting && !hasFailed(item);
+      (canStay ? seen : replaceable).add(sourceName(found.source));
+    }
+    // It can also be listed again as the same as another one.
+    for (const name of seen) replaceable.delete(name);
     for (const { file, path } of files) {
       const show = async () => {
         const read = await readItems(file, path, seen);
         // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
-        setItems((all) => [...all, ...read]);
+        const replaced = new Set<string>();
+        for (const { found } of read) {
+          const name = found && sourceName(found.source);
+          // Only once, or a second file with the same dive would take the place of the first.
+          if (name && replaceable.delete(name)) replaced.add(name);
+        }
+        const isReplaced = ({ found }: Item) => found && replaced.has(sourceName(found.source));
+        setItems((all) => [...all.filter((item) => !isReplaced(item)), ...read]);
         await new Promise((done) => setTimeout(done));
       };
       await (path ? readOnce(path, show) : show());
@@ -143,9 +224,10 @@ export function ImportPage() {
   // A shared file goes once nothing in it is waiting to be added.
   useEffect(() => {
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
-    for (const { shared, state, message } of shown) {
+    for (const item of shown) {
+      const { shared, state, message } = item;
       // An old copy can't tell what is in the log.
-      const isUnsure = copyFrom && message === ALREADY;
+      const isUnsure = (copyFrom && message === ALREADY) || message === LOOKING || hasFailed(item);
       if (shared && (state === "new" || isUnsure)) files.delete(shared);
     }
     for (const path of files) forgetShared(path);
@@ -156,8 +238,9 @@ export function ImportPage() {
 
   /** Leaves a dive out, or takes it back in. */
   const toggle = (id: string) => {
-    const isOut = items.find((item) => item.id === id)?.state === "left out";
-    mark(id, { state: isOut ? "new" : "left out" });
+    const { state, message = "" } = shown.find((item) => item.id === id) ?? {};
+    const isOut = state === "left out";
+    mark(id, { state: isOut ? "new" : "left out", decidedOn: message });
     // With nothing left to add, why adding failed no longer matters.
     if (!isOut && waiting.length === 1) setFailure(undefined);
   };
@@ -191,6 +274,13 @@ export function ImportPage() {
         if (fits(dive)) packed.set(found.id, dive);
         else setLost(true);
       }
+      for (const { id, replaces } of waiting) {
+        const [source] = packed.get(id)?.sources ?? [];
+        if (!replaces || !source) continue;
+        await replaceImport(replaces, source);
+        packed.delete(id);
+        mark(id, { state: "updated" });
+      }
       await addDives([...packed.values()], (sent, added) =>
         setItems((all) =>
           all.map((item) => {
@@ -212,14 +302,24 @@ export function ImportPage() {
   };
 
   const added = shown.filter(({ state }) => state === "added").length;
+  const updated = shown.filter(({ state }) => state === "updated").length;
   const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
-  let summary = "Nothing to add.";
+  // Left out by the app, which says why.
+  const undecided = shown.some((item) => item.state === "left out" && !isDecided(item));
+  let summary = undecided ? "Nothing to add yet. See below." : "Nothing to add.";
   if (busy) summary = "Working…";
-  else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
-  else if (waiting.length > 0) summary = `${countDives(waiting.length)} to add${skipped}.`;
-  else if (added > 0) summary = `Added ${countDives(added)}${skipped}.`;
+  else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
+  else if (waiting.length > 0)
+    summary = `${inOneLine(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${countDives(toUpdate)} to update`)}${skipped}.`;
+  else if (added + updated > 0)
+    summary = `${inOneLine(added && `${countDives(added)} added`, updated && `${countDives(updated)} updated`)}${skipped}.`;
+
+  let buttonText = `Add ${toAdd} and update ${countDives(toUpdate)}`;
+  if (next) buttonText = LOOKING;
+  else if (toUpdate === 0) buttonText = `Add ${countDives(toAdd)}`;
+  else if (toAdd === 0) buttonText = `Update ${countDives(toUpdate)}`;
 
   return (
     <>
@@ -245,7 +345,7 @@ export function ImportPage() {
       >
         <p>
           Choose or drop JSON files from the Suunto app, or the file that the SSI export script
-          saved. You see what is in them before anything is added.
+          saved. You see what is in them before anything changes.
         </p>
         <button
           type="button"
@@ -289,7 +389,7 @@ export function ImportPage() {
           </div>
           {isFailing && (
             <p role="alert" className="import-line">
-              {failure} What isn't added yet is still listed here.
+              {failure} What isn't done yet is still listed here.
             </p>
           )}
           {lost && !isFailing && (
@@ -299,16 +399,16 @@ export function ImportPage() {
             </p>
           )}
           <div className="import-actions">
-            {waiting.length > 0 ? (
+            {waiting.length > 0 || next ? (
               <button
                 type="button"
                 className="button button-main"
-                aria-disabled={busy || !dives}
+                aria-disabled={busy || !dives || next !== undefined}
                 onClick={() => {
-                  if (!busy && dives) add();
+                  if (!busy && dives && !next) add();
                 }}
               >
-                Add {countDives(waiting.length)}
+                {buttonText}
               </button>
             ) : (
               <Link
@@ -339,7 +439,7 @@ export function ImportPage() {
 }
 
 function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
-  const { id, fileName, found, state, message } = item;
+  const { id, fileName, found, state, message, replaces } = item;
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
@@ -351,7 +451,12 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
     found?.series.tankBar && "tank pressure",
     found?.series.route && "the route you swam",
   ].filter(Boolean);
+  let label = "Leave out";
+  // Nobody answered that yet, so there is nothing to put back.
+  if (state === "left out")
+    label = isDecided(item) ? "Put back" : replaces ? "Update anyway" : "Add anyway";
   const canLeaveOut = state === "new" || state === "left out";
+  const outcome = state === "added" ? "Added." : state === "updated" ? "Updated." : message;
   return (
     <li className={["left out", "skipped"].includes(state) ? "import-skipped" : ""}>
       <h2>{name}</h2>
@@ -375,13 +480,13 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
               aria-disabled={!toggle}
               onClick={() => toggle?.(id)}
             >
-              {state === "new" ? "Leave out" : "Put back"}
+              {label}
               <span className="visually-hidden"> {name}</span>
             </button>
           )}
         </div>
       )}
-      {(message || state === "added") && <p className="import-outcome">{message ?? "Added."}</p>}
+      {outcome && <p className="import-outcome">{outcome}</p>}
     </li>
   );
 }

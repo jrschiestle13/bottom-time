@@ -140,6 +140,8 @@ export interface Found {
   original: string;
   /** What nothing reads, and no dive owns. The same for every dive in the file. */
   others?: string;
+  /** The key that an earlier version of the app gave this dive. */
+  formerKey?: string;
 }
 
 /** The original to save, with what no dive owns. */

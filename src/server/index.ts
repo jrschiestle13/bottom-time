@@ -3,7 +3,7 @@ import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
 import { regroupSchema } from "../core/match";
-import { typedSchema } from "../core/source";
+import { sourceFilesSchema, sourceSchema, typedSchema } from "../core/source";
 import {
   addDives,
   deleteDive,
@@ -11,6 +11,7 @@ import {
   hasDive,
   listDives,
   regroupDives,
+  replaceSource,
   updateDive,
 } from "./dives";
 import { isLoggedIn, type LoginEnv } from "./login";
@@ -72,6 +73,7 @@ async function readBody<T>(
 
 const updateSchema = z.strictObject({ version: versionSchema, fields: typedSchema });
 const addSchema = z.strictObject({ dives: z.array(savedDiveSchema) });
+const sourceUpdateSchema = sourceSchema.omit({ kind: true }).extend({ files: sourceFilesSchema });
 const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {
@@ -110,6 +112,13 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];
+  if (sourceId && request.method === "PUT") {
+    const found = await readBody(request, sourceUpdateSchema, MAX_ADD_BYTES);
+    if (!(await replaceSource(env.DB, sourceId, found))) {
+      throw new HttpError(404, "There is no such import.");
+    }
+    return new Response(null, { status: 204 });
+  }
   if (sourceId) {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
     const files = await getSourceFiles(env.DB, sourceId);

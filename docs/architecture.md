@@ -104,7 +104,7 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   It asks to log in again, in a window of its own so that nothing typed is lost, and doesn't bring up the copy. A copy
   that is already on the screen stays.
 - **Shared files** arrive as a POST to `/share`, which only the service worker answers. It holds them on the device until
-  they are added or left out, also through a login. Another website could send files there too, so nothing is added
+  they are added or left out, by the owner or by the app, also through a login. Another website could send files there too, so nothing is added
   before the owner says so, any of them can be left out, and at most 50 files and 20 MB wait, the newest ones. One larger than 5 MB
   isn't taken this way, nor an SSI export, since a small one can unfold into more than a browser can hold. One that the page didn't get through isn't tried again. After a day they are
   dropped the next time the app opens.
@@ -123,6 +123,7 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
 | `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
+| `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ id, key, fields, files }`, with a new id, so that no device takes readings that it kept for the new ones, and an old copy of the log finds nothing to change |
 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused

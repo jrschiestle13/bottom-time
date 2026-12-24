@@ -2,9 +2,11 @@ import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
 import { hasLine } from "../core/profile";
+import { lacks } from "../core/reimport";
 import {
   alsoDifferent,
   type Series,
+  type Source,
   type SourceFiles,
   type StoredDive,
   same,
@@ -181,8 +183,9 @@ export async function fetchEverything(): Promise<SavedDive[]> {
 }
 
 /** Nothing is read from SSI's series yet. */
-export const withReadings = ({ sources }: StoredDive) =>
-  sources.filter(({ kind }) => kind !== "ssi");
+export const hasReadings = ({ kind }: Pick<Source, "kind">) => kind !== "ssi";
+
+export const withReadings = ({ sources }: StoredDive) => sources.filter(hasReadings);
 
 export const mayHaveSeries = (dive: StoredDive) => withReadings(dive).length > 0;
 
@@ -217,6 +220,26 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
   }
   if (damaged) throw new DamagedReadings("The readings are damaged, or there are too many.");
   return undefined;
+}
+
+/** Puts what a file says now in place of what an import of it said before. */
+export async function replaceImport(
+  id: string,
+  { kind: _, ...now }: SavedDive["sources"][number],
+): Promise<void> {
+  await send<void>("PUT", `/sources/${id}`, now);
+}
+
+/** How the readings of an import in the log compare with these. */
+export async function compareReadings(
+  id: string,
+  series: Series,
+): Promise<"same" | "other" | "lacking"> {
+  const packed = await packedSeries(id);
+  const stored = packed ? JSON.parse(await unpack(packed, MOST_CHARACTERS)) : {};
+  const given = JSON.parse(JSON.stringify(series));
+  if (same(stored, given)) return "same";
+  return lacks(stored, given) ? "lacking" : "other";
 }
 
 /**

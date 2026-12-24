@@ -7,9 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
-import type { Found, Series, StoredDive } from "../core/source";
+import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
 import { App } from "./App";
 import { fakeCaches } from "./fake-caches";
+import * as packing from "./pack";
 
 // A busy computer can take longer than the usual second.
 configure({ asyncUtilTimeout: 3000 });
@@ -19,7 +20,13 @@ configure({ asyncUtilTimeout: 3000 });
 
 const suuntoFile = readFileSync("fixtures/suunto/kona-night-tomorrow-in-utc.json", "utf8");
 
-const KONA = "SYNTHETIC-0001@2026-10-10T04:41:37.250Z";
+/** The log has the readings of that file too. */
+const keepsReadings = () => {
+  const { found } = readFile(suuntoFile) as { found: [Found] };
+  vi.spyOn(packing, "unpack").mockResolvedValue(JSON.stringify(found[0].series));
+  stored = { original: "H4sI", series: "H4sI" };
+};
+const suuntoSource = () => (readFile(suuntoFile) as { found: [Found] }).found[0].source;
 let log: StoredDive[];
 let calls: string[];
 const siteTable = [
@@ -27,6 +34,8 @@ const siteTable = [
   "Salt Pier\tBonaire\tCaribbean Netherlands\t12.0836\t-68.2836\t",
   "SS Thistlegorm\tSouth Sinai\tEgypt\t27.81409\t33.92005\t",
 ].join("\n");
+/** The files of every import. */
+let stored: SourceFiles;
 /** What the log answers instead, for as long as it is set. */
 let instead: (() => Response | Promise<Response>) | undefined;
 /** Holds back answers until it is called. */
@@ -45,7 +54,7 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   await hold;
   if (instead) return instead();
   const sent = body ? JSON.parse(String(body)) : undefined;
-  if (address.includes("/sources/")) return Response.json({ original: "" });
+  if (address.includes("/sources/")) return Response.json(stored);
   if (method === "GET") return Response.json(log);
   if (method === "POST") {
     const added = sent.dives.filter((one: StoredDive) => !log.some(({ id }) => id === one.id));
@@ -86,6 +95,7 @@ beforeEach(() => {
   );
   log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
   calls = [];
+  stored = { original: "" };
   instead = undefined;
   hold = undefined;
   vi.stubGlobal("fetch", answer);
@@ -761,14 +771,8 @@ describe("without a connection", () => {
 
   it("keeps a shared dive while only an old copy says that it is in the log", async () => {
     const caches = install(true);
-    log = [
-      {
-        ...dive("known", {}),
-        sources: [
-          { id: "00000000-0000-4000-8000-000000000001", kind: "suunto", key: KONA, fields: {} },
-        ],
-      },
-    ];
+    keepsReadings();
+    log = [{ ...dive("known", {}), sources: [{ ...suuntoSource(), id: "import" }] }];
     open("/dives");
     await waitFor(async () => expect((await kept(caches))?.dives).toHaveLength(1));
     goOffline();
@@ -869,7 +873,7 @@ describe("without a connection", () => {
     const user = open("/import?shared");
     // Here it always does: this stand-in for a browser can't pack a file.
     const add = async () => user.click(await screen.findByRole("button", { name: "Add 1 dive" }));
-    const why = () => screen.queryByText(/isn't added yet is still listed/);
+    const why = () => screen.queryByText(/isn't done yet is still listed/);
     await add();
     await waitFor(() => expect(why()).toBeTruthy());
     await user.click(screen.getByRole("button", { name: /^Leave out/ }));
@@ -878,6 +882,7 @@ describe("without a connection", () => {
     expect(why()).toBeNull();
 
     // It was saved after all, and only the answer got lost.
+    keepsReadings();
     const { found } = readFile(suuntoFile) as { found: Found[] };
     log = found.map(({ source }) => ({
       ...dive("saved", {}),
@@ -893,6 +898,151 @@ describe("without a connection", () => {
     fireEvent.change(chooser as Element, { target: { files: [new File([next], "two.json")] } });
     await screen.findByText(/^1 dive to add/);
     expect(why()).toBeNull();
+  });
+});
+
+describe("choosing a file whose dive is in the log", () => {
+  const inLog = (fields: DiveFields = suuntoSource().fields) => {
+    const known = { ...suuntoSource(), id: "import", fields };
+    log = [{ ...dive("known", { notes: "Mantas" }), sources: [known] }];
+  };
+  const choose = async (text = suuntoFile) => {
+    await screen.findByRole("button", { name: /^Choose/ });
+    const chooser = document.querySelector('input[type="file"]') as Element;
+    fireEvent.change(chooser, { target: { files: [new File([text], "one.json")] } });
+  };
+
+  beforeEach(() => {
+    // This stand-in for a browser can't pack a file.
+    vi.spyOn(packing, "pack").mockResolvedValue("H4sI");
+    keepsReadings();
+  });
+
+  it("offers to update what an earlier version of the app read less of", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog(less);
+    const user = open("/import");
+    await choose();
+    const button = await screen.findByRole("button", { name: "Update 1 dive" });
+    const usual = answer.getMockImplementation() as typeof answer;
+    answer.mockImplementation(async (address, init) => {
+      if (init?.method !== "PUT") return usual(address, init);
+      calls.push(`PUT ${address}`);
+      inLog();
+      return new Response(null, { status: 204 });
+    });
+    await user.click(button);
+    expect(await screen.findByText("1 dive updated.")).toBeTruthy();
+    answer.mockImplementation(usual);
+    expect(sent("PUT")).toEqual(["PUT /api/sources/import"]);
+    expect(sent("POST")).toEqual([]);
+  });
+
+  it("offers it when the readings over time are all that differs", async () => {
+    inLog();
+    vi.spyOn(packing, "unpack").mockResolvedValue("{}");
+    open("/import");
+    await choose();
+    expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+  });
+
+  it("offers nothing when all is the same, however often, and still sees a change", async () => {
+    inLog();
+    open("/import");
+    for (const _ of [1, 2]) {
+      await choose();
+      expect(await screen.findByText("Nothing to add.")).toBeTruthy();
+      expect(await screen.findAllByText("Already in your log.")).toHaveLength(1);
+    }
+    const { maxDepthMeters = 0 } = suuntoSource().fields;
+    inLog();
+    const changed = JSON.parse(suuntoFile);
+    changed.DeviceLog.Header.Depth.Max = maxDepthMeters + 1;
+    await choose(JSON.stringify(changed));
+    expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+  });
+
+  it("keeps a dive that is waiting, however often its file is chosen", async () => {
+    log = [];
+    open("/import");
+    for (const summary of [
+      "1 dive to add.",
+      "1 dive to add, 1 skipped.",
+      "1 dive to add, 2 skipped.",
+    ]) {
+      await choose();
+      expect(await screen.findByText(summary)).toBeTruthy();
+    }
+  });
+
+  it("leaves it out at first when something would be lost", async () => {
+    inLog({ ...suuntoSource().fields, visibilityMeters: 20 });
+    const user = open("/import");
+    await choose();
+    await screen.findByText(/lacks some of what is there now/);
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Update anyway/ }));
+    expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Leave out/ }));
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+  });
+
+  it("says what would be lost, also beside another doubt", async () => {
+    inLog({ ...suuntoSource().fields, visibilityMeters: 20 });
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));
+    open("/import");
+    await choose();
+    // What would be lost is said beside what couldn't be compared.
+    await screen.findByText(/couldn't be compared.*lacks some/);
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+  });
+
+  it("takes a fuller file after one that lacks something", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog({ ...less, visibilityMeters: 20 });
+    open("/import");
+    await choose();
+    await screen.findByText(/lacks some of what is there now/);
+    await choose();
+    await waitFor(() => expect(screen.getAllByText(/lacks some of what/)).toHaveLength(1));
+    expect(screen.queryByText("The same dive as another one here.")).toBeNull();
+  });
+
+  it("says so when the readings can't be compared", async () => {
+    inLog();
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));
+    open("/import");
+    await choose();
+    expect(await screen.findByText(/couldn't be compared/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Add|Update) \d/ })).toBeNull();
+    // Trying again takes the place of the first try.
+    keepsReadings();
+    await choose();
+    expect(await screen.findByText("Already in your log.")).toBeTruthy();
+    expect(screen.queryByText(/couldn't be compared/)).toBeNull();
+  });
+
+  it("doesn't offer an update as harmless when the readings can't be compared", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog(less);
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));
+    open("/import");
+    await choose();
+    await screen.findByText(/couldn't be compared/);
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Update anyway/ })).toBeTruthy();
+  });
+
+  it("warns when the file has a shorter profile", async () => {
+    inLog();
+    const { found } = readFile(suuntoFile) as { found: Found[] };
+    const series = JSON.parse(JSON.stringify(found[0]?.series));
+    const [name] = Object.keys(series).filter((key) => Array.isArray(series[key]));
+    series[name as string].push(series[name as string].at(-1));
+    vi.spyOn(packing, "unpack").mockResolvedValue(JSON.stringify(series));
+    open("/import");
+    await choose();
+    expect(await screen.findByText(/lacks some of what is there now/)).toBeTruthy();
   });
 });
 

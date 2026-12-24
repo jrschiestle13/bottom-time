@@ -1,6 +1,7 @@
 import type { DiveFields } from "./dive";
 import { isNumber, type Loose, object, plausible, plausibleTank } from "./loose";
 import { roundDegrees } from "./places";
+import { countedKey } from "./reimport";
 import type { Found, ReadResult } from "./source";
 
 // SSI's numbers for what is chosen from a list. How they are known: docs/research.md.
@@ -35,20 +36,34 @@ export function readSsi(file: unknown): ReadResult {
 
   const others = notUnderstood(responses, log);
 
-  const repeats = new Map<string, number>();
+  // Old dives may have too little to tell them apart. They still are different entries in SSI.
+  const counter = () => {
+    const repeats = new Map<string, number>();
+    return (key: string) => {
+      const repeat = (repeats.get(key) ?? 0) + 1;
+      repeats.set(key, repeat);
+      return countedKey(key, repeat);
+    };
+  };
+  const numbered = counter();
+  // Every dive counted for these.
+  const numberedFormer = counter();
   const found: Found[] = [];
   let characters = 0;
   for (const entry of log.logbook_details) {
     const dive = object(entry);
     if (!dive) continue;
-    const { source, ...rest } = readDive(dive, { sites, animals, buddies });
+    const { source, formerKey = "", ...rest } = readDive(dive, { sites, animals, buddies });
     characters += rest.original.length;
     if (characters > MAX_CHARACTERS) return { problem: TOO_LARGE };
-    // Old dives may have too little to tell them apart. They still are different entries in SSI.
-    const repeat = (repeats.get(source.key) ?? 0) + 1;
-    repeats.set(source.key, repeat);
-    const key = repeat > 1 ? `${source.key} again ${repeat}` : source.key;
-    found.push({ ...rest, source: { ...source, key }, ...(others && { others }) });
+    const former = numberedFormer(formerKey);
+    const key = numbered(source.key);
+    found.push({
+      ...rest,
+      source: { ...source, key },
+      ...(key !== former && { formerKey: former }),
+      ...(others && { others }),
+    });
   }
   return found.length > 0 ? { found } : { problem: "There are no dives in this SSI export." };
 }
@@ -124,6 +139,8 @@ function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {
   const about = ["dive_sites_id", "depth_m", "divetime"]
     .map((name) => idOf(get(name)) || "?")
     .join(" ");
+  // Never the dive's number, which can move to another dive when an older one is added.
+  const formerKey = `${date ?? "?"} ${entryTime ?? about}`;
 
   const fields: { [Key in keyof DiveFields]: unknown } = {
     date,
@@ -158,10 +175,10 @@ function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {
   return {
     source: {
       kind: "ssi",
-      // Without an id, never the dive's number, which can move to another dive when an older one is added.
-      key: idOf(told(get("id"))) || `${date ?? "?"} ${entryTime ?? about}`,
+      key: idOf(told(get("id"))) || formerKey,
       fields: plausible(fields),
     },
+    formerKey,
     series: {},
     // Everything in the export about this dive, including what isn't read yet.
     original: JSON.stringify({
