@@ -137,11 +137,11 @@ export function ImportPage() {
     }
     if (isCurrent && compared === "same") return { ...item, state: "skipped", message: ALREADY };
     const replaces = before.id;
-    const wouldLose = lacksSome || compared === "lacking";
-    const loss = wouldLose ? ` ${LOSS}` : "";
+    const losesSome = lacksSome || compared === "lacking";
+    const loss = losesSome ? ` ${LOSS}` : "";
     if (isDoubtful) return inDoubt({ replaces, message: DOUBTFUL + loss });
     if (compared === "failed") return inDoubt({ replaces, message: FAILED + loss });
-    if (wouldLose) return inDoubt({ replaces, message: LACKING });
+    if (losesSome) return inDoubt({ replaces, message: LACKING });
     return { ...item, replaces, message: OUTDATED };
   });
   const [next] = toCompare;
@@ -452,7 +452,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
     found?.series.route && "the route you swam",
   ].filter(Boolean);
   let label = "Leave out";
-  // Nobody took it out, so there is nothing to put back.
+  // Nobody answered that yet, so there is nothing to put back.
   if (state === "left out")
     label = isDecided(item) ? "Put back" : replaces ? "Update anyway" : "Add anyway";
   const canLeaveOut = state === "new" || state === "left out";
