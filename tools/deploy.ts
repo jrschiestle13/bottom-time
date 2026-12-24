@@ -24,12 +24,14 @@ if (wrong.length > 0) {
 
 const run = (...args: string[]) => {
   const { status } = spawnSync("npx", ["cf", ...args], {
-    stdio: "inherit",
+    // Never asks anything: "No" to updating the database would still end well, and the new version would
+    // then go online without the tables it needs.
+    stdio: ["ignore", "inherit", "inherit"],
     // On Windows, npx is a script that only a shell can start.
     shell: process.platform === "win32",
   });
   if (status !== 0) {
-    console.error("Stopped there. What was online before still is.");
+    console.error("\nStopped there. What was online before still is.");
     process.exit(status ?? 1);
   }
 };
