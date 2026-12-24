@@ -279,6 +279,11 @@ describe("reading an SSI export", () => {
     // Two at the same time were told apart by their order.
     const former = ["2009-07-01 09:15", "2009-07-01 09:15 again 2"];
     expect(found.map(({ formerKey }) => formerKey)).toEqual(former);
+    // One without an id counts only its like for its key now.
+    log.logbook_details.push(dive);
+    const [, , noId] = read(JSON.stringify(file));
+    expect(noId?.source.key).toBe("2009-07-01 09:15");
+    expect(noId?.formerKey).toBe("2009-07-01 09:15 again 3");
   });
 
   it("keeps old dives apart that have nothing to tell them apart", () => {

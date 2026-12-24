@@ -37,12 +37,17 @@ export function readSsi(file: unknown): ReadResult {
   const others = notUnderstood(responses, log);
 
   // Old dives may have too little to tell them apart. They still are different entries in SSI.
-  const repeats = new Map<string, number>();
-  const numbered = (key: string) => {
-    const repeat = (repeats.get(key) ?? 0) + 1;
-    repeats.set(key, repeat);
-    return countedKey(key, repeat);
+  const counter = () => {
+    const repeats = new Map<string, number>();
+    return (key: string) => {
+      const repeat = (repeats.get(key) ?? 0) + 1;
+      repeats.set(key, repeat);
+      return countedKey(key, repeat);
+    };
   };
+  const numbered = counter();
+  // Every dive counted for these.
+  const numberedFormer = counter();
   const found: Found[] = [];
   let characters = 0;
   for (const entry of log.logbook_details) {
@@ -51,8 +56,8 @@ export function readSsi(file: unknown): ReadResult {
     const { source, formerKey = "", ...rest } = readDive(dive, { sites, animals, buddies });
     characters += rest.original.length;
     if (characters > MAX_CHARACTERS) return { problem: TOO_LARGE };
-    const former = numbered(formerKey);
-    const key = source.key === formerKey ? former : numbered(source.key);
+    const former = numberedFormer(formerKey);
+    const key = numbered(source.key);
     found.push({
       ...rest,
       source: { ...source, key },

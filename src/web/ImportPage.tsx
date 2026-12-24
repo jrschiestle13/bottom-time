@@ -22,8 +22,8 @@ interface Item {
   found?: Found;
   /** Waiting to be added, added, brought up to date, not wanted, or not possible to add. */
   state: "new" | "added" | "updated" | "left out" | "skipped";
-  /** Whether it was left out or put back by hand. */
-  isDecided?: boolean;
+  /** What it said when it was left out or put back by hand. Said something else since, it is to be decided anew. */
+  decidedOn?: string;
   /** The import in the log that this file takes the place of. */
   replaces?: string;
   /** Why it isn't going to be added, or what adding it would do. */
@@ -37,18 +37,21 @@ const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
 const LOOKING = "Looking in your log…";
 const OUTDATED = "Already in your log. This file has changes. What you typed stays.";
-const LACKING =
-  "Already in your log. This file has changes, but lacks some of what is there now. Updating would lose that.";
+const LOSS = "This file lacks some of what is there now, and updating would lose that.";
+const LACKING = `Already in your log, with changes. ${LOSS}`;
 const UNSURE =
-  "Your log has a dive on this day that may be the same one. Add this only if it's a different dive.";
+  "Your log has an older import from SSI that may be this dive. Add this only if it's a different one.";
 const DOUBTFUL =
-  "Your log has a dive at this time with another site, depth or dive time. Update it only if it's the same dive.";
+  "Your log has a dive at this time, but not enough agrees to tell if it is the same one. Update it only if it is.";
 const FAILED =
-  "Already in your log, but its readings couldn't be compared. Choose the file again to try once more.";
+  "Already in your log, but its readings couldn't be compared, so updating may lose some. Choose the file again to try once more.";
 
 type Comparison = "same" | "other" | "lacking" | "failed";
 /** Whether there is still something to decide about it. */
 const isOpen = (state: Item["state"]) => state === "new" || state === "left out";
+
+const isDecided = ({ decidedOn, message = "" }: Item) => decidedOn === message;
+const hasFailed = ({ message }: Item) => message?.startsWith(FAILED);
 
 const inOneLine = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
 
@@ -118,10 +121,10 @@ export function ImportPage() {
     const match = found && matches.get(found);
     if (!match) return item;
     /** Only done if asked for, since it may not be what is wanted. */
-    const inDoubt = (change: Partial<Item>): Item => ({
+    const inDoubt = (change: { message: string; replaces?: string }): Item => ({
       ...item,
       ...change,
-      state: item.isDecided ? state : "left out",
+      state: item.decidedOn === change.message ? state : "left out",
     });
     if (match === "unsure") return inDoubt({ message: UNSURE });
     const { before, isCurrent, isDoubtful, lacksSome } = match;
@@ -134,9 +137,11 @@ export function ImportPage() {
     }
     if (isCurrent && compared === "same") return { ...item, state: "skipped", message: ALREADY };
     const replaces = before.id;
-    if (isDoubtful) return inDoubt({ replaces, message: DOUBTFUL });
-    if (compared === "failed") return inDoubt({ replaces, message: FAILED });
-    if (lacksSome || compared === "lacking") return inDoubt({ replaces, message: LACKING });
+    const wouldLose = lacksSome || compared === "lacking";
+    const loss = wouldLose ? ` ${LOSS}` : "";
+    if (isDoubtful) return inDoubt({ replaces, message: DOUBTFUL + loss });
+    if (compared === "failed") return inDoubt({ replaces, message: FAILED + loss });
+    if (wouldLose) return inDoubt({ replaces, message: LACKING });
     return { ...item, replaces, message: OUTDATED };
   });
   const [next] = toCompare;
@@ -168,12 +173,15 @@ export function ImportPage() {
     const seen = new Set<string>();
     // What is done with can be chosen again, in another file that says more. So can what is to be tried again.
     const replaceable = new Set<string>();
-    for (const { found, state, message, isDecided } of shown) {
+    for (const item of shown) {
+      const { found, state } = item;
       if (!found) continue;
-      const isWaiting = state === "new" || (state === "left out" && isDecided);
-      const canStay = isWaiting && message !== FAILED;
+      const isWaiting = state === "new" || (state === "left out" && isDecided(item));
+      const canStay = isWaiting && !hasFailed(item);
       (canStay ? seen : replaceable).add(sourceName(found.source));
     }
+    // It can also be listed again as the same as another one.
+    for (const name of seen) replaceable.delete(name);
     for (const { file, path } of files) {
       const show = async () => {
         const read = await readItems(file, path, seen);
@@ -216,10 +224,10 @@ export function ImportPage() {
   // A shared file goes once nothing in it is waiting to be added.
   useEffect(() => {
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
-    for (const { shared, state, message } of shown) {
+    for (const item of shown) {
+      const { shared, state, message } = item;
       // An old copy can't tell what is in the log.
-      const isUnsure =
-        (copyFrom && message === ALREADY) || message === LOOKING || message === FAILED;
+      const isUnsure = (copyFrom && message === ALREADY) || message === LOOKING || hasFailed(item);
       if (shared && (state === "new" || isUnsure)) files.delete(shared);
     }
     for (const path of files) forgetShared(path);
@@ -230,8 +238,9 @@ export function ImportPage() {
 
   /** Leaves a dive out, or takes it back in. */
   const toggle = (id: string) => {
-    const isOut = shown.find((item) => item.id === id)?.state === "left out";
-    mark(id, { state: isOut ? "new" : "left out", isDecided: true });
+    const { state, message = "" } = shown.find((item) => item.id === id) ?? {};
+    const isOut = state === "left out";
+    mark(id, { state: isOut ? "new" : "left out", decidedOn: message });
     // With nothing left to add, why adding failed no longer matters.
     if (!isOut && waiting.length === 1) setFailure(undefined);
   };
@@ -298,7 +307,7 @@ export function ImportPage() {
   const skipped = left > 0 ? `, ${left} skipped` : "";
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   // Left out by the app, which says why.
-  const undecided = shown.some(({ state, isDecided }) => state === "left out" && !isDecided);
+  const undecided = shown.some((item) => item.state === "left out" && !isDecided(item));
   let summary = undecided ? "Nothing to add yet. See below." : "Nothing to add.";
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
@@ -430,7 +439,7 @@ export function ImportPage() {
 }
 
 function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
-  const { id, fileName, found, state, message, isDecided, replaces } = item;
+  const { id, fileName, found, state, message, replaces } = item;
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
@@ -445,7 +454,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
   let label = "Leave out";
   // Nobody took it out, so there is nothing to put back.
   if (state === "left out")
-    label = isDecided ? "Put back" : replaces ? "Update anyway" : "Add anyway";
+    label = isDecided(item) ? "Put back" : replaces ? "Update anyway" : "Add anyway";
   const canLeaveOut = state === "new" || state === "left out";
   const outcome = state === "added" ? "Added." : state === "updated" ? "Updated." : message;
   return (

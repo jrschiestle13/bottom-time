@@ -15,27 +15,27 @@ export type Match =
   | {
       before: Source;
       isCurrent: boolean;
-      /** Only the time says that it is the same dive, and what else is known differs. */
+      /** Only the time says that it is the same dive, and nothing else that is known does. */
       isDoubtful: boolean;
       lacksSome: boolean;
     }
   | "unsure";
 
 /**
- * Finds the import in the log for each dive in the files. By the key that an earlier version of the app gave it only if
- * that leaves no doubt, because dives at the same time shared one, and what was typed would end up with another dive.
+ * Finds the import in the log for each dive in the files. By a key that says only when an SSI dive was, just if that
+ * leaves no doubt, because dives at the same time share one, and what was typed would end up with another dive.
  */
 export function matchImports<T extends Found>(files: T[], imports: Source[]): Map<T, Match> {
   const matches = new Map<T, Match>();
   const free = new Set(imports);
   const match = (found: T, before: Source) => {
-    const { kind, key, fields } = found.source;
-    // SSI's key is the time if a dive has no id there.
-    const isByTime = before.key !== key || (kind === "ssi" && !found.formerKey);
+    const { key, fields } = found.source;
+    const known = traits(fields);
+    const isAlike = known ? known === traits(before.fields) : same(before.fields, fields);
     matches.set(found, {
       before,
       isCurrent: before.key === key && same(before.fields, fields),
-      isDoubtful: isByTime && traits(before.fields) !== traits(fields),
+      isDoubtful: isByTime(before) && !isAlike,
       lacksSome: lacks(before.fields, fields),
     });
     free.delete(before);
@@ -43,48 +43,40 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
   const byKey = new Map(imports.map((one) => [sourceName(one), one]));
   for (const found of files) {
     const before = byKey.get(sourceName(found.source));
-    if (!before) continue;
-    match(found, before);
+    if (before && (!isByTime(before) || same(before.fields, found.source.fields)))
+      match(found, before);
   }
 
-  const groups = new Map<string, T[]>();
-  for (const found of files) {
-    if (!found.formerKey || matches.has(found)) continue;
-    const key = withoutCount(found.formerKey);
-    const group = groups.get(key);
-    if (group) group.push(found);
-    else groups.set(key, [found]);
-  }
-  for (const [key, group] of groups) {
-    const kind = group[0]?.source.kind;
-    const olds = [...free].filter((one) => one.kind === kind && withoutCount(one.key) === key);
-    const [only, ...others] = olds;
-    if (!only) continue;
-    if (group.length === 1 && others.length === 0) {
-      for (const found of group) match(found, only);
+  const left = files.filter((found) => found.source.kind === "ssi" && !matches.has(found));
+  const olds = [...free].filter(isByTime);
+  const oldsAt = groupBy(olds, ({ key }) => withoutCount(key));
+  const leftAt = groupBy(left, ({ source, formerKey }) => withoutCount(formerKey ?? source.key));
+  for (const [time, group] of leftAt) {
+    const there = oldsAt.get(time) ?? [];
+    const [found, ...rivals] = group;
+    const [before, ...others] = there;
+    if (!found || !before) continue;
+    if (rivals.length === 0 && others.length === 0) {
+      match(found, before);
       continue;
     }
-    const oldsBy = byTraits(olds, ({ fields }) => fields);
-    for (const [known, alike] of byTraits(group, ({ source }) => source.fields)) {
+    const oldsBy = groupBy(there, ({ fields }) => traits(fields));
+    for (const [known, alike] of groupBy(group, ({ source }) => traits(source.fields))) {
       const [found, rival] = alike;
       const [before, other] = oldsBy.get(known) ?? [];
-      if (!found || rival || !before || other) continue;
-      match(found, before);
+      if (known && found && !rival && before && !other) match(found, before);
     }
   }
 
-  // What is left may be a dive that was corrected in SSI since, the time included.
-  const days = new Set([...free].filter(isByDay).map(({ fields }) => fields.date));
-  for (const found of files) {
-    const { kind, fields } = found.source;
-    if (kind === "ssi" && !matches.has(found) && days.has(fields.date))
-      matches.set(found, "unsure");
+  // An import that is still left may be any of the other dives, since even a date can be corrected in SSI.
+  if (olds.some((one) => free.has(one))) {
+    for (const found of left) if (!matches.has(found)) matches.set(found, "unsure");
   }
   return matches;
 }
 
-/** Whether its key came from when the dive was, and not from SSI's id. */
-const isByDay = ({ kind, key }: Source) => kind === "ssi" && /^(\?|\d{4}-\d{2}-\d{2}) /.test(key);
+/** Whether its key says when the dive was, for want of SSI's id. Only those have a space in them. */
+const isByTime = ({ kind, key }: Source) => kind === "ssi" && key.includes(" ");
 
 /** What tells dives at the same time apart, if anything is known. */
 function traits({ siteName, maxDepthMeters, durationSeconds }: DiveFields): string | undefined {
@@ -92,15 +84,13 @@ function traits({ siteName, maxDepthMeters, durationSeconds }: DiveFields): stri
   return known.some((one) => one !== undefined) ? JSON.stringify(known) : undefined;
 }
 
-/** Without those that nothing is known of. */
-function byTraits<T>(dives: T[], fieldsOf: (dive: T) => DiveFields): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const dive of dives) {
-    const known = traits(fieldsOf(dive));
-    if (known === undefined) continue;
-    const group = groups.get(known);
-    if (group) group.push(dive);
-    else groups.set(known, [dive]);
+function groupBy<T, Key>(all: T[], keyOf: (one: T) => Key): Map<Key, T[]> {
+  const groups = new Map<Key, T[]>();
+  for (const one of all) {
+    const key = keyOf(one);
+    const group = groups.get(key);
+    if (group) group.push(one);
+    else groups.set(key, [one]);
   }
   return groups;
 }

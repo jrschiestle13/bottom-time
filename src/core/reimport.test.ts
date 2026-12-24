@@ -62,15 +62,40 @@ describe("finding the import of a dive in a file", () => {
     expect(pairs([found("77", 1)], log)).toEqual({ 77: "unsure" });
   });
 
-  it("asks when a dive on the same day may have been corrected since", () => {
-    const day = { date: "2009-07-01" };
-    const file = { ...found("76", 1, { ...day, ...deep }), formerKey: "2009-07-01 5 30 40" };
-    expect(pairs([file], [old("a", "2009-07-01 5 12 40", { ...day, ...shallow })])).toEqual({
-      76: "unsure",
-    });
-    expect(pairs([file], [old("a", "2009-07-02 09:15", { date: "2009-07-02" })])).toEqual({});
+  it("asks when an old import is left that may be a dive that was corrected since", () => {
+    const file = { ...found("76", 1, deep), formerKey: "2009-07-02 5 30 40" };
+    for (const key of ["2009-07-02 5 12 40", "2009-07-01 09:15", "? 5 30 40", "2009 ? 12 ?"]) {
+      expect(pairs([file], [old("a", key, shallow)])).toEqual({ 76: "unsure" });
+    }
     // Known by its id, so it is another dive.
-    expect(pairs([file], [old("a", "75", day)])).toEqual({});
+    expect(pairs([file], [old("a", "75", shallow)])).toEqual({});
+    // Explained by a dive in the file.
+    const other = found("77", 1, shallow);
+    expect(pairs([file, other], [old("a", FORMER, shallow)])).toEqual({ 77: "a" });
+  });
+
+  it("never asks about a dive from a watch", () => {
+    const watch: Found = {
+      source: { kind: "suunto", key: "9 1", fields: {} },
+      series: {},
+      original: "",
+    };
+    expect(pairs([watch], [old("a", FORMER)])).toEqual({});
+  });
+
+  it("knows dives without an id again if nothing changed, and never by their order", () => {
+    const [one, two] = [FORMER, countedKey(FORMER, 2)];
+    const noId = (key: string, fields: DiveFields): Found => ({
+      ...found(key, 1, fields),
+      formerKey: undefined,
+    });
+    const log = [old("a", one, shallow), old("b", two, deep)];
+    expect(pairs([noId(one, shallow), noId(two, deep)], log)).toEqual({ [one]: "a", [two]: "b" });
+    expect(pairs([noId(one, deep), noId(two, shallow)], log)).toEqual({ [one]: "b", [two]: "a" });
+    expect(pairs([noId(one, {}), noId(two, {})], [old("a", one), old("b", two)])).toEqual({
+      [one]: "a",
+      [two]: "b",
+    });
   });
 
   it("is doubtful when only the time says that it is the same dive", () => {
@@ -81,10 +106,20 @@ describe("finding the import of a dive in a file", () => {
     expect(doubt(found("76", 1, deep), [old("a", FORMER, shallow)])).toBe(true);
     expect(doubt(found("76", 1, deep), [old("a", FORMER, deep)])).toBe(false);
     expect(doubt(found("76", 1), [old("a", FORMER)])).toBe(false);
+    expect(doubt(found("77", 1, { notes: "B" }), [old("a", FORMER, { notes: "A" })])).toBe(true);
     expect(doubt(found("76", 1, deep), [old("a", "76", shallow)])).toBe(false);
     // Without an id at SSI, the time and its order are all there is.
     const { formerKey: _, ...noId } = found(FORMER, 1, deep);
     expect(doubt(noId, [old("a", FORMER, shallow)])).toBe(true);
+  });
+
+  it("copes with thousands of dives at different times", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => i);
+    const files = many.map((i) => ({ ...found(`${i}`, 1, shallow), formerKey: `? ? ${i} ?` }));
+    const log = many.map((i) => old(`${i}`, `? ? ${i} ?`, shallow));
+    const started = performance.now();
+    expect(matchImports(files, log).size).toBe(5000);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("copes with thousands of dives at the same time", () => {

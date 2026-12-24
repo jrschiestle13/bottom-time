@@ -913,6 +913,19 @@ describe("choosing a file whose dive is in the log", () => {
     expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
   });
 
+  it("keeps a dive that is waiting, however often its file is chosen", async () => {
+    log = [];
+    open("/import");
+    for (const summary of [
+      "1 dive to add.",
+      "1 dive to add, 1 skipped.",
+      "1 dive to add, 2 skipped.",
+    ]) {
+      await choose();
+      expect(await screen.findByText(summary)).toBeTruthy();
+    }
+  });
+
   it("leaves it out at first when something would be lost", async () => {
     inLog({ ...suuntoSource().fields, visibilityMeters: 20 });
     const user = open("/import");
@@ -922,6 +935,16 @@ describe("choosing a file whose dive is in the log", () => {
     await user.click(screen.getByRole("button", { name: /^Update anyway/ }));
     expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /^Leave out/ }));
+    expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
+  });
+
+  it("says what would be lost, also beside another doubt", async () => {
+    inLog({ ...suuntoSource().fields, visibilityMeters: 20 });
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));
+    open("/import");
+    await choose();
+    // What would be lost is said beside what couldn't be compared.
+    await screen.findByText(/couldn't be compared.*lacks some/);
     expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
   });
 
