@@ -120,6 +120,26 @@ describe("fixtures", () => {
       expect(waters(full, 100, 200)).toHaveLength(100);
     });
 
+    it("a thermometer that is slow to follow", () => {
+      const coldest = Math.min(
+        ...full.Samples.flatMap(({ Temperature }) => Temperature ?? []).slice(0, 1200),
+      );
+      const when = (is: (sample: Sample) => boolean) =>
+        Date.parse(full.Samples.find(is)?.TimeISO8601 ?? "");
+      const deepest = Math.max(...full.Samples.map(({ Depth }) => Depth ?? 0));
+      const late =
+        when(({ Temperature }) => Temperature === coldest) - when(({ Depth }) => Depth === deepest);
+      expect(late).toBeGreaterThan(60_000);
+    });
+
+    it("satellite fixes some metres from the end of the route", () => {
+      const end = full.Samples.findLast(({ DiveRoute }) => DiveRoute)?.DiveRoute;
+      const fix = full.Samples.findLast(({ Latitude }) => Latitude !== undefined);
+      const north = (((fix?.Latitude ?? 0) * 180) / Math.PI - 12.1044) * 111_320;
+      expect(Math.abs(north - (end?.Y ?? 0))).toBeGreaterThan(5);
+      expect(Math.abs(north - (end?.Y ?? 0))).toBeLessThan(20);
+    });
+
     it("a safety stop that is announced, begins and ends", () => {
       const events = full.Samples.flatMap(({ DiveEvents }) => {
         const { State, Notify } = DiveEvents ?? {};

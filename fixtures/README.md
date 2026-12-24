@@ -34,14 +34,20 @@ one.
 
 ## How true to life they are
 
-The Suunto files have every field and kind of reading that three real Ocean exports had, in the same order and as far
-apart in time, with the same mistakes: swapped temperatures that also cover the time after the dive, mixed units, readings out of
-order, a route that ends some metres from the satellite fixes. Every value is made up. No real file had a tank sensor, so the tank pressure,
+The Suunto files have every field and kind of reading that three real Ocean exports had, in the same order, with the same
+mistakes: swapped temperatures that also cover the time after the dive, mixed units, readings out of
+order, a route that ends some metres from the satellite fixes. The first one also has them as far apart in time. Every value is made up.
+No real file had a tank sensor, so the tank pressure,
 and how it falls when the regulator is purged after the dive, follow other people's notes in `docs/research.md`. What the
 watch works out by itself, such as the time left without a decompression stop, is only roughly right. **Never plan a dive with it.**
 
-With a real export in `private/`, this shows whether a made-up file still has the same fields, and that no value from the
-real one is in it:
+With a real export in `private/`, this shows where the made-up files, taken together, differ from it in shape. It also looks for
+anything copied from it: long numbers, readings that are the same eight times in a row, a position less than a kilometre
+away, and days and serial numbers anywhere in the repository. It lists the fields with the same text on both sides, for you to look
+through: a name or a note must not be there.
+
+It can't tell that a single short number, such as the greatest depth, is the same, that a curve only looks alike, or that a
+name is somewhere else in the repository.
 
 ```bash
 npm run fixtures:compare -- suunto private/*.json

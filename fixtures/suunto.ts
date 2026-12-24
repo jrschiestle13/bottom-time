@@ -20,7 +20,7 @@ const DEVICE = {
   SerialNumber: "SYNTHETIC-0001",
 };
 
-const round = (value: number, digits = 0) => Number(value.toFixed(digits));
+export const round = (value: number, digits = 0) => Number(value.toFixed(digits));
 const kelvin = (celsius: number) => round(celsius + 273.15, 2);
 const pascal = (bar: number) => Math.round(bar * 100_000);
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -171,11 +171,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   add(0.02, { DiveEvents: { DiveState: "Diving" } });
   add(0.04, { DiveEvents: { GasSwitch: { GasNumber: 0 } } });
   add(0, { Events: [{ ArrayBegin: 0, Lap: { Type: "Start" } }] }, 0.05);
-  add(
-    0,
-    { Events: [{ ArrayBegin: 0, Activity: { ActivityType: SCUBA, CustomModeId: "51" } }] },
-    0.05,
-  );
+  add(0, { Events: [{ Activity: { ActivityType: SCUBA, CustomModeId: "51" } }] }, 0.05);
 
   // Every ten seconds: the depth, and what the watch works out from it. That part is only roughly right.
   const breathed = profile.map((depth) => 1 + depth / 10);
@@ -184,10 +180,11 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   let startBar: number | undefined;
   let endBar = 0;
   let load = 0;
+  const isNight = Number(dive.entryTime.slice(0, 2)) >= 18;
   const addDepth = (second: number, depth: number, bar: number | undefined) => {
     load += (depth - load) / 120;
     const isUnder = depth > 1;
-    const light = isUnder ? 20_000 / (1 + depth) : 25_000;
+    const light = (isUnder ? 20_000 / (1 + depth) : 25_000) * (isNight ? 0.001 : 1);
     add(second + 0.2, {
       AmbientIlluminance: round(light, 1),
       BrightnessDisplayIntensity: isUnder ? 0.3 : 1,
@@ -228,10 +225,14 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   const satellites = surfaced + UNTIL_SATELLITES;
   const { east: exitEast, north: exitNorth } = route ? position(route, 1) : { east: 0, north: 0 };
   let swum = 0;
+  /** What a thermometer read during the dive, as far as the file says. */
+  const during: number[] = [];
   for (let second = 8; second < stopped - 1; second += every) {
     const isUp = second > surfaced;
     const isFound = second > satellites + 5;
     if (isFound) swum += 0.2 * every;
+    const temperature = water[second] ?? 0;
+    if (!isUp) during.push(temperature);
     add(
       second + 0.1,
       {
@@ -242,7 +243,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
         Power: null,
         SeaLevelPressure: null,
         Speed: isFound ? round(0.2 + 0.1 * Math.sin(second / 5), 2) : null,
-        Temperature: kelvin(water[second] ?? 0),
+        Temperature: kelvin(temperature),
         VerticalSpeed: isUp ? round(0.05 * Math.sin(second / 4), 2) : null,
       },
       // Written after the depth of the same moment, or even the next one.
@@ -251,7 +252,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   }
   for (let second = 8; second < stopped - 1; second += every * 4) {
     const BatteryCharge = round(0.86 - (0.05 * second) / stopped, 2);
-    add(second + 0.1, { BatteryCharge, BatteryCurrent: -0.01, BatteryVoltage: 4.25 });
+    add(second + 0.1, { BatteryCharge, BatteryCurrent: -0.01, BatteryVoltage: 4.25 }, 0.4);
   }
 
   // The route, in metres from where it began. It goes on for a while after surfacing. The numbers have the long tails
@@ -331,11 +332,9 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
     distance: Math.round(swum),
     diveTime: surfaced + 0.4,
     duration: stopped + 0.875,
-    climb: watch.everySecond ? 10 : null,
-    // Probably what the diver made of it, from 1 to 5. Not everyone says.
-    feeling: watch.everySecond ? 4 : null,
+    climb: watch.climb ?? null,
+    feeling: watch.feeling ?? null,
   };
-  const during = water.slice(0, surfaced + 1);
   const log = {
     Header: header(local(0), summary),
     Samples: [],

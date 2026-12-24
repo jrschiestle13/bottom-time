@@ -1,7 +1,5 @@
 import type { MadeUpDive, Ssi } from "./logbook.ts";
-import { type Expected, runFile, suuntoFile } from "./suunto.ts";
-
-const round = (value: number, digits = 0) => Number(value.toFixed(digits));
+import { type Expected, round, runFile, suuntoFile } from "./suunto.ts";
 
 const ANIMALS = {
   9101: "green_turtle",

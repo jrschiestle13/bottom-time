@@ -2,79 +2,140 @@
 //
 //   npm run fixtures:compare -- suunto private/*.json
 //
-// Says which fields only one side has, and whether a value from a real file is in a made-up one. Prints no values.
+// Says where the two differ in shape, and looks for anything copied from a real file. Names fields, and prints no
+// values. What it can't find is in the README.
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
 
-/** Every value in a file, by the path to it, such as `DeviceLog.Samples[].Depth`. */
-function* values(value: unknown, path = ""): Generator<[path: string, value: unknown]> {
-  if (Array.isArray(value)) {
-    for (const entry of value) yield* values(entry, `${path}[]`);
-  } else if (value && typeof value === "object") {
-    for (const [key, entry] of Object.entries(value)) yield* values(entry, `${path}.${key}`);
-  } else {
-    yield [path, value];
-  }
+/** How many readings in a row are the same only if one was copied from the other. */
+const RUN = 8;
+/** Closer than this, a made-up position is too close to a real one, in kilometres. */
+const TOO_CLOSE = 1;
+
+interface Position {
+  path: string;
+  latitude: number;
+  longitude: number;
 }
 
-/** Long enough that both sides don't have it by chance: 8 digits, or text with a digit in it. */
-const isTelling = (path: string, value: unknown) =>
-  typeof value === "number"
-    ? // The route has thousands of 32-bit numbers. They look long, but some are the same by chance.
-      !(path.includes(".DiveRoute.") && Math.fround(value) === value) &&
-      String(Math.abs(value)).replace(/\D|0+$/g, "").length >= 8
-    : typeof value === "string" && value.length >= 5 && /\d/.test(value);
-
-/** Parts of a value that give a dive away on their own: the day, and the position to about 100 metres. */
-function partsOf(path: string, value: unknown): string[] {
-  if (typeof value === "number" && value !== 0 && /(Lat|Long)itude$/.test(path)) {
-    // As small as this, it may be in radians.
-    return [`${path.slice(-9)} ${value.toFixed(Math.abs(value) < Math.PI ? 5 : 3)}`];
-  }
-  return typeof value === "string" ? (/^\d{4}-\d\d-\d\d/.exec(value) ?? []).slice(0, 1) : [];
+interface Survey {
+  /** Each object by its path and its keys, and each value by its path and its type. */
+  shapes: Set<string>;
+  /** Long numbers and rows of readings, with the path to them. */
+  copies: Map<string, string>;
+  texts: Map<string, string>;
+  positions: Position[];
 }
 
-function survey(files: string[]) {
-  const types = new Map<string, Set<string>>();
-  const telling = new Map<unknown, string>();
-  for (const file of files) {
-    for (const [path, value] of values(JSON.parse(readFileSync(file, "utf8")))) {
-      types.set(path, (types.get(path) ?? new Set()).add(value === null ? "null" : typeof value));
-      if (isTelling(path, value)) telling.set(value, path);
-      for (const part of partsOf(path, value)) telling.set(part, path);
+function survey(files: string[]): Survey {
+  const result: Survey = { shapes: new Set(), copies: new Map(), texts: new Map(), positions: [] };
+  for (const [index, file] of files.entries()) {
+    try {
+      look(JSON.parse(readFileSync(file, "utf8")), "", new Map(), result);
+    } catch {
+      // The error itself may quote the file.
+      throw new Error(`File ${index + 1} couldn't be read as JSON.`);
     }
   }
-  return { types, telling };
+  return result;
+}
+
+/** `latest` has the last few numbers at each path of this file. */
+function look(value: unknown, path: string, latest: Map<string, number[]>, found: Survey) {
+  if (Array.isArray(value)) {
+    for (const entry of value) look(entry, `${path}[]`, latest, found);
+    return;
+  }
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value);
+    found.shapes.add(`${path || "."} {${keys.toSorted().join(", ")}}`);
+    const numberAt = (name: RegExp) =>
+      Number(Object.entries(value).find(([key]) => name.test(key))?.[1]);
+    const latitude = numberAt(/lat(itude)?$/i);
+    const longitude = numberAt(/(lon|lng|long|longitude)$/i);
+    if (latitude || longitude) found.positions.push({ path, latitude, longitude });
+    for (const [key, entry] of Object.entries(value)) look(entry, `${path}.${key}`, latest, found);
+    return;
+  }
+  found.shapes.add(`${path}: ${value === null ? "null" : typeof value}`);
+  if (typeof value === "string" && value.trim()) found.texts.set(value.trim(), path);
+  if (typeof value !== "number") return;
+  // The route has thousands of 32-bit numbers. They look long, but a few are the same by chance.
+  const isShort = Math.fround(value) === value;
+  if (!isShort && String(Math.abs(value)).replace(/\D|0+$/g, "").length >= 8) {
+    found.copies.set(`${value}`, path);
+  }
+  const run = [...(latest.get(path) ?? []), value].slice(-RUN);
+  latest.set(path, run);
+  // Counting up in whole numbers proves nothing, nor does staying the same.
+  if (new Set(run.filter((number) => !Number.isInteger(number))).size > RUN / 2) {
+    found.copies.set(`${path} ${run}`, `${path}, ${RUN} in a row`);
+  }
+}
+
+/** Numbers this small are taken for radians. As degrees they would be in the open sea off Ghana. */
+const inDegrees = ({ latitude, longitude }: Position) =>
+  Math.abs(latitude) < Math.PI / 2 && Math.abs(longitude) < Math.PI
+    ? [(latitude * 180) / Math.PI, (longitude * 180) / Math.PI]
+    : [latitude, longitude];
+
+/** Kilometres between two positions, near enough for ones that are close. */
+function apart(one: Position, other: Position) {
+  const [north = 0, east = 0] = inDegrees(one);
+  const [otherNorth = 0, otherEast = 0] = inDegrees(other);
+  const narrower = Math.cos((north * Math.PI) / 180);
+  return Math.hypot(north - otherNorth, (east - otherEast) * narrower) * 111.32;
 }
 
 const [folder = "", ...realFiles] = process.argv.slice(2);
-if (realFiles.length === 0)
+if (realFiles.length === 0) {
   throw new Error("Name a folder of fixtures/ and at least one real file.");
-const madeUpFiles = readdirSync(new URL(`${folder}/`, import.meta.url)).map(
-  (name) => `fixtures/${folder}/${name}`,
-);
+}
 const real = survey(realFiles);
-const madeUp = survey(madeUpFiles);
-
-const list = (title: string, lines: string[]) =>
-  console.log(`${title}: ${lines.length || "none"}${lines.map((line) => `\n  ${line}`).join("")}`);
-
-console.log(`${madeUpFiles.map((file) => basename(file)).join(", ")}\n`);
-const missing = (from: typeof real, other: typeof real) =>
-  [...from.types.keys()].filter((path) => !other.types.has(path));
-list("Only in the real files", missing(real, madeUp));
-list("Only in the made-up files", missing(madeUp, real));
-list(
-  "Of another type",
-  [...real.types].flatMap(([path, types]) => {
-    const others = madeUp.types.get(path);
-    const extra = [...types].filter((type) => others && !others.has(type));
-    return extra.length > 0 ? `${path} is sometimes ${extra.join(", ")} in the real files` : [];
-  }),
+const madeUp = survey(
+  readdirSync(new URL(`${folder}/`, import.meta.url)).map((name) => `fixtures/${folder}/${name}`),
 );
-const shared = [...real.telling].filter(([value]) => madeUp.telling.has(value));
+
+function list(title: string, lines: string[]) {
+  const all = [...new Set(lines)];
+  console.log(`${title}: ${all.length || "none"}${all.map((line) => `\n  ${line}`).join("")}`);
+  return all.length;
+}
+
 list(
-  "The same telling value in both",
-  shared.map(([, path]) => path),
+  "Only in real files",
+  [...real.shapes].filter((shape) => !madeUp.shapes.has(shape)),
 );
-if (shared.length > 0) process.exitCode = 1;
+list(
+  "Only in made-up files",
+  [...madeUp.shapes].filter((shape) => !real.shapes.has(shape)),
+);
+list(
+  "The same text in both. Fine for words of the format, but not for a name or a note",
+  [...real.texts].flatMap(([text, path]) => (madeUp.texts.has(text) ? path : [])),
+);
+
+// Everything in the repository, since a real value could also be in the source of these files or in the docs.
+const everywhere = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"])
+  .toString()
+  .split("\n")
+  .filter((name) => /\.(ts|tsx|md|json)$/.test(name))
+  .map((name) => ({ name, content: readFileSync(name, "utf8") }));
+/** Texts with a number in them, such as a serial number. Of a time only the day, since every second is in there. */
+const telling = new Map(
+  [...real.texts]
+    .filter(([text]) => text.length >= 5 && /\d/.test(text))
+    .map(([text, path]) => [/^\d{4}-\d\d-\d\d(?=T)/.exec(text)?.[0] ?? text, path]),
+);
+const leaks = [
+  ...[...real.copies].flatMap(([copy, path]) => (madeUp.copies.has(copy) ? path : [])),
+  ...real.positions.flatMap((one) =>
+    madeUp.positions.some((other) => apart(one, other) < TOO_CLOSE) ? `${one.path}, position` : [],
+  ),
+  ...[...telling].flatMap(([text, path]) =>
+    everywhere.flatMap(({ name, content }) =>
+      content.includes(text) ? `${path}, in ${name}` : [],
+    ),
+  ),
+];
+if (list("LEAKED from a real file", leaks) > 0) process.exitCode = 1;
