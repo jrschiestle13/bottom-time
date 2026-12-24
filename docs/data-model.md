@@ -1,6 +1,6 @@
 # Data model
 
-`src/core/dive.ts` is a first sketch. This is where it is heading.
+`src/core/dive.ts` has the fields that can be saved today. This is where it is heading.
 
 ## A dive and its sources
 
@@ -25,6 +25,13 @@ never overwrites an edit.
 An imported dive that overlaps an existing one in time is offered as the same dive, for
 confirmation. Without a time, same date and similar depth and duration is a suggestion only. Nothing
 merges silently.
+
+## In the database
+
+Three tables: `dives`, `sources` and `sites`. The descriptive fields of each are one JSON column, checked
+by the schema in `src/core` before it is written, so adding an optional field needs no migration.
+`dives` holds only what was typed in Bottom Time; what an import said stays in `sources`. A source's kind
+and its id in the other app are unique together, so importing it twice can't make two.
 
 ## Fields
 

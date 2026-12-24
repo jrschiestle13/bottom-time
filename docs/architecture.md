@@ -48,7 +48,8 @@ free part. So when it's turned on, the app keeps its own running total and refus
 
 ### Deploying
 
-GitHub Actions deploys with Wrangler. Cloudflare's own GitHub integration isn't used: this keeps
+GitHub Actions deploys with `cf`, Cloudflare's command-line tool, which replaces Wrangler for projects
+built with Vite. Cloudflare's own GitHub integration isn't used: this keeps
 deploys behind our CI, and avoids depending on its support for SHA-256 repositories (see below).
 The API token is a secret of a GitHub environment, `production`, that only `main` can use, so neither a
 branch nor a fork can read it. Claude sessions never hold it; they run the app locally on synthetic
@@ -62,6 +63,25 @@ sheet and accept files, so the intended flow is: Suunto app → share the dive's
 That may be all the phone app that's needed. If not, the same code can be wrapped for Android.
 
 ## Shape of the code
+
+`src/server` is the Worker: a small JSON API and nothing else. `cloudflare.config.ts` describes it, and
+`migrations/` holds the database changes, applied in order and never edited once live.
+
+| Request | Does |
+| --- | --- |
+| `GET /api/dives` | Every dive |
+| `POST /api/dives` | Saves a new dive from its fields. `{}` is a valid dive |
+| `GET /api/dives/:id` | One dive |
+| `PUT /api/dives/:id` | Replaces all fields. Body: `{ version, fields }` |
+| `DELETE /api/dives/:id` | Deletes the dive and its sources. Body: `{ version }` |
+
+Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
+was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused
+too, so nothing is dropped silently. Writes must be sent as JSON, which stops another website from
+changing dives through the owner's login.
+
+`npm run dev` runs the app, the Worker and a local database together, with no account. Its data is in
+`.cloudflare/`, which git ignores; delete that folder to start again.
 
 `src/core` is pure TypeScript and knows nothing about React, the browser or Cloudflare. Importers
 are functions from file contents to a common "imported dive" shape. Parsing runs in the browser, so

@@ -5,10 +5,11 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "npm run db:migrate && vite",
+    "db:migrate": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
@@ -24,9 +25,13 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "cf": "^1.4.0",
+    "miniflare": "^5.20261217.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

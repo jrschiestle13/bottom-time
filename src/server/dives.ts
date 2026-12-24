@@ -1,0 +1,56 @@
+import type { D1Database } from "@cloudflare/workers-types";
+import type { Dive, DiveFields } from "../core/dive";
+
+interface Row {
+  id: string;
+  version: number;
+  data: string;
+}
+
+const COLUMNS = "id, version, data";
+
+// Rows were checked against the schema when they were written, so they are not checked again here:
+// one odd row must not hide the rest of the log.
+const toDive = (row: Row): Dive => ({ ...JSON.parse(row.data), id: row.id, version: row.version });
+
+export async function listDives(db: D1Database): Promise<Dive[]> {
+  const { results } = await db.prepare(`SELECT ${COLUMNS} FROM dives`).all<Row>();
+  return results.map(toDive);
+}
+
+export async function getDive(db: D1Database, id: string): Promise<Dive | undefined> {
+  const row = await db.prepare(`SELECT ${COLUMNS} FROM dives WHERE id = ?`).bind(id).first<Row>();
+  return row ? toDive(row) : undefined;
+}
+
+export async function createDive(db: D1Database, fields: DiveFields): Promise<Dive> {
+  const id = crypto.randomUUID();
+  await db
+    .prepare("INSERT INTO dives (id, data) VALUES (?, ?)")
+    .bind(id, JSON.stringify(fields))
+    .run();
+  return { ...fields, id, version: 1 };
+}
+
+/** Replaces every field. Returns nothing if the dive is gone or has changed since `version`. */
+export async function updateDive(
+  db: D1Database,
+  id: string,
+  version: number,
+  fields: DiveFields,
+): Promise<Dive | undefined> {
+  const { meta } = await db
+    .prepare("UPDATE dives SET data = ?, version = version + 1 WHERE id = ? AND version = ?")
+    .bind(JSON.stringify(fields), id, version)
+    .run();
+  return meta.changes ? { ...fields, id, version: version + 1 } : undefined;
+}
+
+/** Deletes the dive and its sources. Returns false if it is gone or has changed since `version`. */
+export async function deleteDive(db: D1Database, id: string, version: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare("DELETE FROM dives WHERE id = ? AND version = ?")
+    .bind(id, version)
+    .run();
+  return meta.changes > 0;
+}

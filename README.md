@@ -15,7 +15,7 @@ underwater routes from a dive computer, and QR codes for sharing dives with budd
 
 ## Development
 
-Needs Node 22 or later.
+Needs Node 22.19 or later. Everything runs on your own computer, with no account.
 
 ```bash
 npm ci
