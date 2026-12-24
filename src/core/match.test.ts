@@ -2,7 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import type { DiveFields } from "./dive";
-import { combine, likelyPairs, type Regroup, regroup, sameDay, separate } from "./match";
+import {
+  combine,
+  likelyPairs,
+  type Regroup,
+  regroup,
+  regroupSchema,
+  sameDay,
+  separate,
+} from "./match";
 import { readFile } from "./read";
 import { type SourceKind, type StoredDive, shownFields, type Typed, typedFrom } from "./source";
 
@@ -261,6 +269,32 @@ describe("combining two dives", () => {
       ["new", []],
     ]);
     expect(to[0]?.fields.differentFrom).toEqual(["new"]);
+  });
+
+  it("keeps an import until the last part that names it leaves", () => {
+    const [part] = one.fields.combined ?? [];
+    if (!part) throw new Error("nothing to undo");
+    // Combined again after a backup came back with the dive that had left.
+    const twice = { ...one, fields: { ...one.fields, combined: [part, { ...part }] } };
+    const ids = (dive: StoredDive | undefined) => dive?.sources.map(({ id }) => id);
+    const imports = part.sources;
+    const [left, apart] = regroup([twice], separate(twice, part, "new"), 3);
+    expect(ids(left)).toEqual(expect.arrayContaining(imports));
+    expect(ids(apart)).toEqual([]);
+    const [last] = left?.fields.combined ?? [];
+    if (!left || !last) throw new Error("nothing left");
+    const [, own] = regroup([left], separate(left, last), 4);
+    expect(ids(own)).toEqual(imports);
+  });
+
+  it("can still be undone when it names as many other dives as fit", () => {
+    const [part] = one.fields.combined ?? [];
+    if (!part) throw new Error("nothing to undo");
+    const differentFrom = Array.from({ length: 100 }, (_, index) => `dive-${index}`);
+    const change = separate({ ...one, fields: { ...one.fields, differentFrom } }, part);
+    expect(regroupSchema.safeParse(change).success).toBe(true);
+    const named = change.to[0]?.fields.differentFrom;
+    expect([named?.length, named?.[0], named?.at(-1)]).toEqual([100, "dive-1", "b"]);
   });
 
   it("keeps two parts with one id apart", () => {

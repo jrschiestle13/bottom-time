@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type DiveFields, type DiveKey, FIELD_KEYS, versionSchema } from "./dive";
 import {
+  alsoDifferent,
   type Combined,
   idSchema,
   isOneOf,
@@ -85,8 +86,14 @@ function answersOf(
 }
 
 const isTurnedDown = (a: Answers, b: Answers) =>
-  [...a.differentFrom].some((id) => b.ids.has(id)) ||
-  [...b.differentFrom].some((id) => a.ids.has(id));
+  meet(a.differentFrom, b.ids) || meet(b.differentFrom, a.ids);
+
+/** Without copying either, since this runs for every two dives of a day. */
+function meet(a: Set<string>, b: Set<string>): boolean {
+  const [few, many] = a.size < b.size ? [a, b] : [b, a];
+  for (const id of few) if (many.has(id)) return true;
+  return false;
+}
 
 type Shown = Pick<DiveFields, "date" | "entryTime" | "durationSeconds" | "maxDepthMeters">;
 
@@ -227,7 +234,13 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
 export function separate(dive: StoredDive, part: Combined, id = part.id): Regroup {
   const { combined = [], cleared = [], differentFrom = [], ...typed } = dive.fields;
   const sourcesOf = (ids: string[]) => dive.sources.filter(({ id }) => ids.includes(id));
-  const left = dive.sources.filter(({ id }) => !part.sources.includes(id));
+  // After a backup was restored, two parts can name one import. It goes with the last of them.
+  // Not by its id, which two parts can share as well.
+  const others = combined.filter((other) => other !== part);
+  const leaving = dive.sources
+    .filter(({ id }) => part.sources.includes(id))
+    .filter(({ id }) => !others.some((other) => other.sources.includes(id)));
+  const left = dive.sources.filter((source) => !leaving.includes(source));
 
   const theirs = shownFields(part.fields, sourcesOf(part.sources));
   // If half of a position was changed since, neither half leaves.
@@ -246,22 +259,19 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   };
   // Another part may have something for the gaps this leaves.
   const gaps = part.filled.filter(leaves);
-  const others = combined
-    // Not by its id, which two parts can share after a backup was restored.
-    .filter((other) => other !== part)
-    .map((other) => {
-      const own = { fields: other.fields, sources: sourcesOf(other.sources) };
-      const next = fillGaps({ fields, sources: left }, own);
-      const filled = next.filled.filter((key) => gaps.includes(key));
-      const { cleared: nextCleared = [] } = next.fields;
-      const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
-      fields = {
-        ...fields,
-        ...pick(next.fields, filled),
-        ...(nowCleared.length > 0 && { cleared: nowCleared }),
-      };
-      return { ...other, filled: [...new Set([...other.filled, ...filled])] };
-    });
+  const remaining = others.map((other) => {
+    const own = { fields: other.fields, sources: sourcesOf(other.sources) };
+    const next = fillGaps({ fields, sources: left }, own);
+    const filled = next.filled.filter((key) => gaps.includes(key));
+    const { cleared: nextCleared = [] } = next.fields;
+    const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
+    fields = {
+      ...fields,
+      ...pick(next.fields, filled),
+      ...(nowCleared.length > 0 && { cleared: nowCleared }),
+    };
+    return { ...other, filled: [...new Set([...other.filled, ...filled])] };
+  });
   return {
     from: [versionOf(dive)],
     to: [
@@ -269,13 +279,13 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
         id: dive.id,
         fields: {
           ...fields,
-          differentFrom: [...new Set([...differentFrom, id])],
-          ...(others.length > 0 && { combined: others }),
+          differentFrom: alsoDifferent(differentFrom, id),
+          ...(remaining.length > 0 && { combined: remaining }),
         },
         sources: idsOf(left),
       },
       // An import that was in the log before a backup was restored isn't here.
-      { id, fields: part.fields, sources: idsOf(sourcesOf(part.sources)) },
+      { id, fields: part.fields, sources: idsOf(leaving) },
     ],
   };
 }

@@ -92,7 +92,7 @@ What `src/core/ssi.ts` does with it, until a real export says more:
   aren't read.
 - The gas is only read when the dive is ticked as nitrox. Otherwise it may be air, or not filled in.
 - Depth and temperature series and gear stay unread, but are kept: each dive keeps its own entry, its site
-  and its animals. Whatever nothing reads yet is kept once, with the first dive that is added
+  and its animals. Whatever nothing reads yet is kept once, with the smallest dive that is added
   from the file. Sites and animals that no dive mentions are left out.
 
 ## SSI: QR codes
