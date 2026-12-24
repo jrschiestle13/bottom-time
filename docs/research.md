@@ -63,7 +63,7 @@ degrees and satellite fixes in radians, five empty tank slots, no id. New from t
 - The watch cools down after surfacing. In one file the header's lowest temperature was 0.7 °C below any reading from the dive,
   so the readings come first.
 - `NoDecTime` is in seconds, stops at 6000, and is 0 at the surface. `DiveRouteDistance` is the way between all points of the
-  route, up and down included. A safety stop is `At Safety Stop` over and over, and ends with one active `Stop done`.
+  route, up and down and the swim after surfacing included. A safety stop is `At Safety Stop` over and over, and ends with one active `Stop done`.
 - Not read yet: time to surface with every depth, the fastest ascent, and `Feeling`, which may be the diver's own
   rating (#86).
 - `Z` is up to 2.6 m off `Depth`. The end of the route was 10 to 20 m from the first satellite fix after surfacing.

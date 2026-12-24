@@ -100,15 +100,25 @@ describe("reading a Suunto file", () => {
     );
   });
 
-  it("doesn't join a stop that was left to the next one", () => {
+  it.each([
+    ["went deep again", { Depth: 14 }],
+    [
+      "was told of the next",
+      { DiveEvents: { State: { Active: true, Type: "Safety Stop Ahead" } } },
+    ],
+  ])("doesn't join a stop that was left to the next one, when the diver %s", (_, after) => {
     const whole = read(text("bonaire-1-tank-and-route.json")).series.safetyStops;
     const { series } = read(
       changed(({ Samples }) => {
-        const early = Samples[Math.floor(Samples.length / 4)].TimeISO8601;
-        Samples.push({
-          TimeISO8601: early,
-          DiveEvents: { State: { Active: true, Type: "At Safety Stop" } },
-        });
+        const { TimeISO8601 } = Samples[Math.floor(Samples.length / 4)];
+        for (const sample of Samples) {
+          if (sample.Depth > 9) sample.Depth = 9;
+          if (sample.DiveEvents?.State?.Type === "Safety Stop Ahead") sample.DiveEvents = {};
+        }
+        Samples.push(
+          { TimeISO8601, DiveEvents: { State: { Active: true, Type: "At Safety Stop" } } },
+          { TimeISO8601, ...after },
+        );
       }),
     );
     expect(series.safetyStops).toEqual(whole);

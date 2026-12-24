@@ -428,6 +428,11 @@ describe("a dive from a watch", () => {
     expect(screen.queryByText(/No-deco time/)).toBeNull();
   });
 
+  it("doesn't round a very short stop down to nothing", async () => {
+    await show({ depthMeters, safetyStops: [{ from: 1500, to: 1520 }] });
+    expect(screen.getByText(/Safety stop/).textContent).toBe("Safety stop under 1 min");
+  });
+
   it("says nothing about them when the watch didn't", async () => {
     await show({ depthMeters, route });
     expect(screen.queryByText(/Safety stop|No-deco|^Route/)).toBeNull();
