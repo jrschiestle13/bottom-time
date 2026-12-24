@@ -19,6 +19,10 @@ export const tankSchema = z.strictObject({
 /** Licences that allow showing a picture here, with credit. Not the ones that forbid changing it. */
 export const LICENCES = ["CC0", "CC BY", "CC BY-SA", "CC BY-NC", "CC BY-NC-SA"] as const;
 
+/** Only iNaturalist's public picture store, whatever a restored backup says. */
+export const PHOTO_ADDRESS =
+  /^https:\/\/inaturalist-open-data\.s3\.amazonaws\.com\/photos\/\d+\/\w+\.\w+$/;
+
 /** Which species an animal is, as chosen from iNaturalist by the diver. */
 const speciesSchema = z.strictObject({
   taxonId: z.number().int().positive(),
@@ -26,10 +30,7 @@ const speciesSchema = z.strictObject({
   /** Someone else's picture of one, always shown with its credit. */
   photo: z
     .strictObject({
-      // Only iNaturalist's public picture store, whatever a restored backup says.
-      url: z
-        .string()
-        .regex(/^https:\/\/inaturalist-open-data\.s3\.amazonaws\.com\/photos\/\d+\/\w+\.\w+$/),
+      url: z.string().regex(PHOTO_ADDRESS),
       by: text,
       licence: z.enum(LICENCES),
     })

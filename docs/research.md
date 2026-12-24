@@ -140,8 +140,8 @@ already in the owner's SSI log could share the site as well. Unverified with the
 - **Dive sites:** Wikimedia Commons, whose API returns licence and author with the image. Commons
   advises against linking directly to its files.
 - **How wildlife uses it** (`src/core/animals.ts`): the browser asks iNaturalist only when the owner looks an
-  animal up, and the species they pick is kept on every dive with that name. Pictures are shown straight
+  animal up, and the species they pick is kept on every dive that has that name then. Pictures are shown straight
   from iNaturalist's public store on Amazon, because keeping copies needs R2 (see architecture.md).
   Licences that forbid changes are left out, since small pictures are cropped.
-- For both, once there is somewhere to keep them: save a copy with author, licence and source link,
-  show the credit, and mark the image as a reference photo so it is never mistaken for one from the dive.
+- For both: always show the credit, and mark the image as a reference photo so it is never mistaken for one
+  from the dive. Once there is somewhere to keep them, save a copy with author, licence and source link.

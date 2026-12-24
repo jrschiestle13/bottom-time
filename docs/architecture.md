@@ -107,6 +107,14 @@ an import can be previewed before anything is saved.
   dived, but not when, nor anything else about the dive. The browser also tells them the app's address (as
   `Origin`). Their credits are on the map.
 
+### Wildlife
+
+- **Looking up a species** sends what is in the search field to `api.inaturalist.org`, and the app's address
+  with it (as `Origin`). That happens only when the button is pressed.
+- **Reference photos come from iNaturalist's store at Amazon** (`inaturalist-open-data.s3.amazonaws.com`)
+  each time they are shown, until there is somewhere to keep copies. So Amazon can tell which species
+  someone looks at, but nothing about the dives.
+
 ## This repository uses SHA-256
 
 Its commit ids are 64 characters, not the usual 40. Tools that assume SHA-1 fail with errors like

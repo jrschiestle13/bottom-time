@@ -1,4 +1,4 @@
-import { type Dive, type DiveFields, LICENCES, type Species } from "./dive";
+import { type Dive, type DiveFields, LICENCES, PHOTO_ADDRESS, type Species } from "./dive";
 import { oldestFirst, plain } from "./logbook";
 
 /** An animal seen on one or more dives, going by its name. */
@@ -37,7 +37,7 @@ export function withSpecies(
   wildlife: DiveFields["wildlife"] = [],
   key: string,
   species: Species | undefined,
-): DiveFields["wildlife"] {
+): NonNullable<DiveFields["wildlife"]> {
   return wildlife.map((animal) =>
     animalKey(animal.name) === key ? { name: animal.name, ...(species && { species }) } : animal,
   );
@@ -54,6 +54,10 @@ export function knownAnimals(animals: Animal[], list: string): string[] {
     .slice(0, 4)
     .map(({ name }) => name);
 }
+
+/** The list with its last line, the one being typed, replaced by a name, and room for the next. */
+export const finishLast = (list: string, name: string) =>
+  `${[...list.split("\n").slice(0, -1), name].join("\n")}\n`;
 
 /** A species that iNaturalist suggests for a name. */
 export interface Suggestion extends Species {
@@ -91,9 +95,10 @@ function readPhoto(photo: Loose): Species["photo"] {
   const code = words(photo.license_code).toUpperCase().replace("-", " ");
   const licence = LICENCES.find((known) => known === code);
   const url = words(photo.medium_url);
-  // "(c) Someone, some rights reserved (CC BY), uploaded by Someone"
+  // "(c) Someone, some rights reserved (CC BY), uploaded by Someone", or without the first name.
   const credit = words(photo.attribution);
-  const by = /^\(c\) (.+?), (?:some|no) rights reserved/.exec(credit)?.[1] ?? credit;
-  const stored = url.startsWith("https://inaturalist-open-data.s3.amazonaws.com/photos/");
-  return licence && stored && by ? { url, by, licence } : undefined;
+  const [, author, sender] =
+    /^(?:\(c\) (.+?), )?(?:some|no) rights reserved(?:.*?, uploaded by (.+))?/.exec(credit) ?? [];
+  const by = author ?? sender ?? credit;
+  return licence && PHOTO_ADDRESS.test(url) && by ? { url, by, licence } : undefined;
 }

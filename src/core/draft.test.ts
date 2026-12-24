@@ -40,7 +40,7 @@ const FULL: DiveFields = {
   buddies: ["Someone"],
   guide: "Someone else",
   diveCenter: "Made Up Divers",
-  wildlife: [{ name: "Seahorse" }],
+  wildlife: [{ name: "Seahorse", species: { taxonId: 49106, latin: "Hippocampus" } }],
   rating: 5,
   notes: "Two\n\nparagraphs.",
 };
@@ -69,6 +69,15 @@ describe("the dive form", () => {
       "metric",
     );
     expect(fieldsOf(fromDraft(cleared, { maxDepthMeters: 18 }))).toEqual({});
+  });
+
+  it("keeps an animal's species when only its capitals change, and not for another animal", () => {
+    const [seahorse] = FULL.wildlife ?? [];
+    const draft = setText(toDraft(FULL, "metric"), "wildlife", "seahorse\nSeahare");
+    expect(fieldsOf(fromDraft(draft, FULL)).wildlife).toEqual([
+      { ...seahorse, name: "seahorse" },
+      { name: "Seahare" },
+    ]);
   });
 
   it("stores imperial entries as metric", () => {

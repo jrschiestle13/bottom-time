@@ -117,8 +117,15 @@
 
 .reference img {
   display: block;
-  max-width: 100%;
-  max-height: 480px;
+  /* Fixed, so that nothing below moves when it arrives. */
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  max-width: 640px;
+  object-fit: cover;
+}
+
+.reference .animal-blank {
+  display: block;
 }
 
 .reference figcaption {
@@ -138,6 +145,11 @@
   gap: var(--space-3);
 }
 
+.chooser label {
+  display: grid;
+  gap: var(--space-1);
+}
+
 .chooser input {
   display: block;
   width: 100%;
@@ -150,6 +162,12 @@
   color: inherit;
   font: inherit;
   appearance: none;
+}
+
+.chooser-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .chooser p,
@@ -165,7 +183,8 @@
 }
 
 @media (max-width: 700px) {
-  .animal-page {
+  .animal-page,
+  .chooser {
     grid-template-columns: minmax(0, 1fr);
   }
 }

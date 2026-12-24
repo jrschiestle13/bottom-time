@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { animalsIn, knownAnimals, readSuggestions, withSpecies } from "./animals";
+import { animalsIn, finishLast, knownAnimals, readSuggestions, withSpecies } from "./animals";
 import { type Dive, type DiveFields, diveFieldsSchema, type Species } from "./dive";
 
 const dive = (id: string, date: string, wildlife?: DiveFields["wildlife"]): Dive => {
@@ -51,6 +51,7 @@ describe("animals", () => {
     expect(knownAnimals(animals, "Green Turtle")).toEqual([]);
     expect(knownAnimals(animals, "Seahorse\ntur")).toEqual(["green  Turtle"]);
     expect(knownAnimals(animals, "Green turtle\ntur")).toEqual([]);
+    expect(finishLast("Seahorse\ntur", "Green turtle")).toBe("Seahorse\nGreen turtle\n");
   });
 });
 
@@ -89,6 +90,13 @@ describe("species suggestions", () => {
         photo: { url: photo("").medium_url, by: "A. Diver", licence: "CC BY-NC-SA" },
       },
     ]);
+  });
+
+  it("names whoever a picture is by, also when it is given away", () => {
+    const by = (credit: string) => read(photo("cc0", credit))?.photo?.by;
+    expect(by("no rights reserved, uploaded by A. Diver")).toBe("A. Diver");
+    expect(by("(c) A. Diver, no rights reserved (CC0), uploaded by Someone")).toBe("A. Diver");
+    expect(by("A. Diver")).toBe("A. Diver");
   });
 
   it("leaves out pictures that may not be shown, but keeps the species", () => {

@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { animalsIn, knownAnimals } from "../core/animals";
+import { animalsIn, finishLast, knownAnimals } from "../core/animals";
 import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
@@ -151,11 +151,9 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
   const known = useMemo(() => animalsIn(dives), [dives]);
-  // The line being typed, going by the end of the list.
-  const seen = draft.texts.wildlife.split("\n");
-  seen.pop();
   const animals = knownAnimals(known, draft.texts.wildlife);
   const animalsId = useId();
+  const wildlifeBox = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const shown = useRef(true);
@@ -349,9 +347,9 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
         </Group>
         <Group title="People and wildlife">
           {text("buddies", "Buddies", { rows: 3, hint: "One on each line" })}
-          {text("wildlife", "Seen", { rows: 3, hint: "One on each line" })}
+          {text("wildlife", "Seen", { box: wildlifeBox, rows: 3, hint: "One on each line" })}
           {animals.length > 0 && (
-            <div className="field-wide form-sites">
+            <div className="field-wide form-suggestions">
               <span id={animalsId}>Seen before:</span>
               <ul aria-labelledby={animalsId}>
                 {animals.map((name) => (
@@ -359,15 +357,10 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
                     <button
                       type="button"
                       className="button"
-                      onClick={(event) => {
-                        // The field itself is just before this.
-                        const field = event.currentTarget.closest(".form-sites");
-                        const box = field?.previousElementSibling?.querySelector("textarea");
-                        change(
-                          setText(draft, "wildlife", `${[...seen, name].join("\n")}\n`),
-                          "wildlife",
-                        );
-                        box?.focus();
+                      onClick={() => {
+                        const list = finishLast(draft.texts.wildlife, name);
+                        change(setText(draft, "wildlife", list), "wildlife");
+                        wildlifeBox.current?.focus();
                       }}
                     >
                       {name}
@@ -495,6 +488,8 @@ interface TextProps extends FieldProps {
   /** More than one line. */
   rows?: number;
   /** One line of text that wraps instead of being cut off. */
+  /** The text area itself, if it has several rows. */
+  box?: Ref<HTMLTextAreaElement>;
   grows?: boolean;
 }
 
@@ -505,6 +500,7 @@ function TextField({
   inputMode,
   rows,
   grows,
+  box,
   ...field
 }: TextProps) {
   return (
@@ -526,6 +522,7 @@ function TextField({
         ) : rows ? (
           <textarea
             {...props}
+            ref={box}
             rows={rows}
             value={value}
             onChange={(event) => onChange(event.target.value)}

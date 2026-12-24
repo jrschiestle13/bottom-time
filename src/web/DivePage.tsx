@@ -115,7 +115,7 @@ function Details({ dive }: { dive: Dive }) {
       <div className="dive-sections">
         {wildlife.length > 0 && (
           <Section title="Seen">
-            <ul className="plain-list">
+            <ul className="plain-list animal-links">
               {wildlife.map(({ name: animal }, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat, and nothing moves
                 <li key={index}>

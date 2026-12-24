@@ -26,6 +26,19 @@ export function WildlifePage() {
   const animal = wanted === null ? undefined : animals.find(({ key }) => key === animalKey(wanted));
 
   if (animal) return <OneAnimal key={animal.key} animal={animal} />;
+  if (!dives && wanted !== null) {
+    return (
+      <>
+        <div className="animal-top">
+          <Link href="/wildlife" className="button">
+            All wildlife
+          </Link>
+          <h1>{wanted}</h1>
+        </div>
+        <LoadProblem />
+      </>
+    );
+  }
   return (
     <>
       <title>Wildlife · Bottom Time</title>
@@ -53,7 +66,7 @@ export function WildlifePage() {
               ) : (
                 <span className="animal-blank" />
               )}
-              <span className="animal-name">{name}</span>
+              <span>{name}</span>
               <span>{countDives(dives.length)}</span>
             </Link>
           </li>
@@ -77,19 +90,27 @@ function OneAnimal({ animal }: { animal: Animal }) {
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  const close = () => {
+    setChoosing(false);
+    setFailure(undefined);
+    heading.current?.focus();
+  };
+
   const choose = async (chosen: Species | undefined) => {
     if (busy) return;
     setBusy(true);
     setFailure(undefined);
+    let done = 0;
     try {
       for (const dive of dives) {
         const wildlife = withSpecies(dive.wildlife, key, chosen);
-        await update(dive, { ...fieldsOf(dive), ...(wildlife && { wildlife }) });
+        await update(dive, { ...fieldsOf(dive), wildlife });
+        done++;
       }
-      setChoosing(false);
-      heading.current?.focus();
+      close();
     } catch (error) {
-      setFailure(messageOf(error));
+      const some = `It is changed on ${done} of the ${countDives(dives.length)}. Do it again for the rest.`;
+      setFailure(done > 0 ? `${messageOf(error)} ${some}` : messageOf(error));
     }
     setBusy(false);
   };
@@ -116,7 +137,13 @@ function OneAnimal({ animal }: { animal: Animal }) {
             </p>
           )}
           {choosing ? (
-            <Chooser name={name} busy={busy} onChoose={choose} />
+            <Chooser
+              name={name}
+              busy={busy}
+              onLook={() => setFailure(undefined)}
+              onChoose={choose}
+              onCancel={close}
+            />
           ) : (
             <div className="animal-buttons">
               <button type="button" className="button" onClick={() => setChoosing(true)}>
@@ -160,9 +187,19 @@ function OneAnimal({ animal }: { animal: Animal }) {
 type Photo = NonNullable<Species["photo"]>;
 
 /** Without telling the picture's server which app shows it. */
-const Picture = ({ photo, alt = "" }: { photo: Photo; alt?: string }) => (
-  <img src={photo.url} alt={alt} loading="lazy" referrerPolicy="no-referrer" />
-);
+function Picture({ photo, alt = "" }: { photo: Photo; alt?: string }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) return <span className="animal-blank" />;
+  return (
+    <img
+      src={photo.url}
+      alt={alt}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setMissing(true)}
+    />
+  );
+}
 
 /** Never without its credit, and never looking like the diver's own. */
 function Reference({ name, photo }: { name: string; photo: Photo }) {
@@ -194,11 +231,15 @@ async function search(query: string): Promise<Suggestion[]> {
 function Chooser({
   name,
   busy,
+  onLook,
   onChoose,
+  onCancel,
 }: {
   name: string;
   busy: boolean;
+  onLook: () => void;
   onChoose: (species: Species) => void;
+  onCancel: () => void;
 }) {
   const [query, setQuery] = useState(name);
   const [found, setFound] = useState<Suggestion[]>();
@@ -210,12 +251,16 @@ function Chooser({
     event.preventDefault();
     if (!query.trim()) return;
     const turn = ++latest.current;
+    onLook();
     setStatus("Looking…");
     let answer: Suggestion[] | undefined;
     let said = "iNaturalist can't be reached. Try again in a moment.";
     try {
       answer = await search(query.trim());
-      said = answer.length > 0 ? "Pick the one you saw." : "Nothing by that name. Try another one.";
+      said =
+        answer.length > 0
+          ? "Pick the one you saw. The pictures are reference photos from iNaturalist."
+          : "Nothing by that name. Try another one.";
     } catch {}
     if (turn !== latest.current) return;
     setFound(answer);
@@ -234,9 +279,19 @@ function Chooser({
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
-      <button type="submit" className="button">
-        Look up
-      </button>
+      <div className="chooser-buttons">
+        <button type="submit" className="button">
+          Look up
+        </button>
+        <button
+          type="button"
+          className="button"
+          aria-disabled={busy}
+          onClick={() => !busy && onCancel()}
+        >
+          Cancel
+        </button>
+      </div>
       <p role="status">{status}</p>
       <ul>
         {found?.map(({ name: common, ...species }) => (
@@ -255,6 +310,11 @@ function Chooser({
               <span>
                 {common}
                 {common !== species.latin && <small lang="la">{species.latin}</small>}
+                {species.photo && (
+                  <small>
+                    Photo by {species.photo.by}, {species.photo.licence}
+                  </small>
+                )}
               </span>
               <span>This one</span>
             </button>
