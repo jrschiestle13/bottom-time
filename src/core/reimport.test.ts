@@ -62,6 +62,17 @@ describe("finding the import of a dive in a file", () => {
     expect(pairs([found("77", 1)], log)).toEqual({ 77: "unsure" });
   });
 
+  it("asks when a dive on the same day may have been corrected since", () => {
+    const day = { date: "2009-07-01" };
+    const file = { ...found("76", 1, { ...day, ...deep }), formerKey: "2009-07-01 5 30 40" };
+    expect(pairs([file], [old("a", "2009-07-01 5 12 40", { ...day, ...shallow })])).toEqual({
+      76: "unsure",
+    });
+    expect(pairs([file], [old("a", "2009-07-02 09:15", { date: "2009-07-02" })])).toEqual({});
+    // Known by its id, so it is another dive.
+    expect(pairs([file], [old("a", "75", day)])).toEqual({});
+  });
+
   it("is doubtful when only the time says that it is the same dive", () => {
     const doubt = (file: Found, log: Source[]) => {
       const match = matchImports([file], log).get(file);

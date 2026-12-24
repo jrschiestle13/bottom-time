@@ -27,6 +27,7 @@ export type Match =
  */
 export function matchImports<T extends Found>(files: T[], imports: Source[]): Map<T, Match> {
   const matches = new Map<T, Match>();
+  const free = new Set(imports);
   const match = (found: T, before: Source) => {
     const { kind, key, fields } = found.source;
     // SSI's key is the time if a dive has no id there.
@@ -37,14 +38,13 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
       isDoubtful: isByTime && traits(before.fields) !== traits(fields),
       lacksSome: lacks(before.fields, fields),
     });
+    free.delete(before);
   };
   const byKey = new Map(imports.map((one) => [sourceName(one), one]));
-  const free = new Set(imports);
   for (const found of files) {
     const before = byKey.get(sourceName(found.source));
     if (!before) continue;
     match(found, before);
-    free.delete(before);
   }
 
   const groups = new Map<string, T[]>();
@@ -65,19 +65,26 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
       continue;
     }
     const oldsBy = byTraits(olds, ({ fields }) => fields);
-    let left = olds.length;
     for (const [known, alike] of byTraits(group, ({ source }) => source.fields)) {
       const [found, rival] = alike;
       const [before, other] = oldsBy.get(known) ?? [];
       if (!found || rival || !before || other) continue;
       match(found, before);
-      left--;
     }
-    if (left === 0) continue;
-    for (const found of group) if (!matches.has(found)) matches.set(found, "unsure");
+  }
+
+  // What is left may be a dive that was corrected in SSI since, the time included.
+  const days = new Set([...free].filter(isByDay).map(({ fields }) => fields.date));
+  for (const found of files) {
+    const { kind, fields } = found.source;
+    if (kind === "ssi" && !matches.has(found) && days.has(fields.date))
+      matches.set(found, "unsure");
   }
   return matches;
 }
+
+/** Whether its key came from when the dive was, and not from SSI's id. */
+const isByDay = ({ kind, key }: Source) => kind === "ssi" && /^(\?|\d{4}-\d{2}-\d{2}) /.test(key);
 
 /** What tells dives at the same time apart, if anything is known. */
 function traits({ siteName, maxDepthMeters, durationSeconds }: DiveFields): string | undefined {

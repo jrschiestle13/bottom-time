@@ -925,6 +925,17 @@ describe("choosing a file whose dive is in the log", () => {
     expect(screen.queryByRole("button", { name: "Update 1 dive" })).toBeNull();
   });
 
+  it("takes a fuller file after one that lacks something", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog({ ...less, visibilityMeters: 20 });
+    open("/import");
+    await choose();
+    await screen.findByText(/lacks some of what is there now/);
+    await choose();
+    await waitFor(() => expect(screen.getAllByText(/lacks some of what/)).toHaveLength(1));
+    expect(screen.queryByText("The same dive as another one here.")).toBeNull();
+  });
+
   it("says so when the readings can't be compared", async () => {
     inLog();
     vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));

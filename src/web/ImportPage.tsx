@@ -40,7 +40,7 @@ const OUTDATED = "Already in your log. This file has changes. What you typed sta
 const LACKING =
   "Already in your log. This file has changes, but lacks some of what is there now. Updating would lose that.";
 const UNSURE =
-  "Your log has a dive at this time that may be the same one. Add this only if it's a different dive.";
+  "Your log has a dive on this day that may be the same one. Add this only if it's a different dive.";
 const DOUBTFUL =
   "Your log has a dive at this time with another site, depth or dive time. Update it only if it's the same dive.";
 const FAILED =
@@ -168,9 +168,10 @@ export function ImportPage() {
     const seen = new Set<string>();
     // What is done with can be chosen again, in another file that says more. So can what is to be tried again.
     const replaceable = new Set<string>();
-    for (const { found, state, message } of shown) {
+    for (const { found, state, message, isDecided } of shown) {
       if (!found) continue;
-      const canStay = isOpen(state) && message !== FAILED;
+      const isWaiting = state === "new" || (state === "left out" && isDecided);
+      const canStay = isWaiting && message !== FAILED;
       (canStay ? seen : replaceable).add(sourceName(found.source));
     }
     for (const { file, path } of files) {
