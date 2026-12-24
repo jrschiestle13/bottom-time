@@ -23,7 +23,7 @@ export function TryAgain({ problem, retry, next }: Props) {
     isTrying.current = trying;
   });
 
-  // If this goes while it is trying, it has worked, and the button that had the focus is gone.
+  // If this goes while it is trying, the button that had the focus is gone. Mostly because it has worked.
   useEffect(
     () => () => {
       if (!isTrying.current || document.activeElement !== document.body) return;
