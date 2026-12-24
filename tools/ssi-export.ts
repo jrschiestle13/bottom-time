@@ -72,29 +72,18 @@ async function ask(
 
 /** Removes the password and sign-in token, in case SSI repeats them in an answer, such as in a link. */
 function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: number } {
-  // In a link they are encoded, in one of two ways.
-  const forms = secrets.flatMap((secret) => {
-    const encoded = [
-      encodeURIComponent(secret),
-      new URLSearchParams({ "": secret }).toString().slice(1),
-    ];
-    return [secret, ...encoded, ...encoded.map(lowerCaseCodes)];
-  });
-  // The longest first, so that no part of one is left behind.
-  const unique = [...new Set(forms)].sort((a, b) => b.length - a.length);
+  // The longer first, in case it starts with the other.
+  const longest = secrets.toSorted((a, b) => b.length - a.length);
+  const forms = new RegExp(longest.map(anyForm).join("|"), "g");
   let removed = 0;
   const clean = (value: unknown): unknown => {
     if (typeof value === "string") {
-      return unique.reduce((text, form) => {
-        const parts = text.split(form);
-        removed += parts.length - 1;
-        return parts.join("[removed]");
-      }, value);
+      return value.replace(forms, () => {
+        removed++;
+        return "[removed]";
+      });
     }
-    if (typeof value === "number" && unique.includes(String(value))) {
-      removed++;
-      return "[removed]";
-    }
+    if (typeof value === "number" && secrets.includes(String(value))) return clean(String(value));
     if (Array.isArray(value)) return value.map(clean);
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(
@@ -106,8 +95,17 @@ function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: 
   return { answer: clean(answer) as T, removed };
 }
 
-const lowerCaseCodes = (text: string) =>
-  text.replace(/%[0-9A-F]{2}/g, (code) => code.toLowerCase());
+/** Matches a text as it is, and in a link, where any of its characters can be written as a code. */
+function anyForm(text: string): string {
+  return Array.from(text, (character) => {
+    const codes = [...new TextEncoder().encode(character)]
+      .map((byte) => `%${byte.toString(16).padStart(2, "0")}`)
+      .join("")
+      .replace(/[a-f]/g, (letter) => `[${letter}${letter.toUpperCase()}]`);
+    const plain = character.replace(/[\\^$.*+?()[\]{}|/-]/, "\\$&");
+    return `(?:${plain}|${codes}${character === " " ? "|\\+" : ""})`;
+  }).join("");
+}
 
 export async function exportLogbook(
   email: string,
@@ -205,7 +203,7 @@ async function main() {
   if (!wildlife) console.log("SSI didn't give the names of the wildlife, so those are missing.");
   if (removed > 0) {
     console.log(
-      `SSI's answer repeated your password or sign-in code. That now reads [removed] (${removed} times).`,
+      `Your password or sign-in code was in the answer, and now reads [removed] (${removed} times). If your password is an ordinary word or number, that can include words in your notes.`,
     );
   }
   console.log("It holds personal details. Don't put it anywhere public, such as a GitHub issue.");
