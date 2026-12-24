@@ -169,8 +169,8 @@ type Half = Pick<StoredDive, "fields" | "sources">;
 
 /**
  * The imports that fill the gaps in one dive's typed tanks when it is combined with others, such as the
- * watch's pressures for a size typed by hand. Not where a detail of an import was removed, or its tanks
- * were cleared, because others may not bring back what is missing on purpose.
+ * watch's pressures for a size typed by hand. Once a detail of an import was removed, no further import
+ * fills them, and one whose tanks were cleared never does: what is missing on purpose mustn't come back.
  */
 function tanksFor({ fields, sources }: Half, others: Half[]): string[] {
   if (!fields.tanks) return [];

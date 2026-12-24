@@ -324,12 +324,11 @@ describe("combining two dives", () => {
       expect(left && shown(left).tanks).toEqual([{ ...both[0], volumeLiters: 15 }]);
     });
 
+    const corrected = dive("a", { tanks: [{ volumeLiters: 11 }] }, "ssi", hand.fields);
     it.each([
-      [1, 2],
-      [2, 1],
-    ])("fills a size typed over an import too, if nothing was removed", (...order) => {
-      const corrected = dive("a", { tanks: [{ volumeLiters: 11 }] }, "ssi", hand.fields);
-      const [first, second] = order[0] === 1 ? [corrected, suunto] : [suunto, corrected];
+      [corrected, suunto],
+      [suunto, corrected],
+    ])("fills a size typed over an import too, if nothing was removed", (first, second) => {
       const [one] = regroup([first, second], combine(first, second), 2);
       const part = one?.fields.combined?.[0];
       if (!one || !part) throw new Error("nothing to undo");
@@ -403,7 +402,7 @@ describe("combining two dives", () => {
       const tanks = [{ volumeLiters: 12, startBar: 200 }];
       const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
       expect(shown(changed).tanks).toEqual(tanks);
-      // Typed over an import of its own.
+      // Its own import had pressures, and they were removed.
       const own = { ...suunto, fields: { tanks: [{ volumeLiters: 12 }] } };
       const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
       const [other] = regroup([own, ssi], combine(own, ssi), 2);
