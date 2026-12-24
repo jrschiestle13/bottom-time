@@ -1,0 +1,409 @@
+{
+ "format": "bottom-time-ssi-export",
+ "version": 1,
+ "exportedAt": "2026-12-01T12:00:00.000Z",
+ "responses": {
+  "get_divelog": {
+   "logbook_sites": [
+    {
+     "odin_dive_sites_id": 9001,
+     "odin_dive_sites_name": "Blue Corner"
+    },
+    {
+     "odin_dive_sites_id": 9002,
+     "odin_dive_sites_name": "German Channel"
+    },
+    {
+     "odin_dive_sites_id": 9003,
+     "odin_dive_sites_name": "Chandelier Cave"
+    },
+    {
+     "odin_dive_sites_id": 9004,
+     "odin_dive_sites_name": "SS Thistlegorm"
+    },
+    {
+     "odin_dive_sites_id": 9005,
+     "odin_dive_sites_name": "Shark and Yolanda Reef"
+    },
+    {
+     "odin_dive_sites_id": 9006,
+     "odin_dive_sites_name": "Zenobia"
+    },
+    {
+     "odin_dive_sites_id": 9007,
+     "odin_dive_sites_name": "Lake Weissensee"
+    },
+    {
+     "odin_dive_sites_id": 9008,
+     "odin_dive_sites_name": "Point Lobos"
+    },
+    {
+     "odin_dive_sites_id": 9009,
+     "odin_dive_sites_name": "Monastery Beach"
+    },
+    {
+     "odin_dive_sites_id": 9010,
+     "odin_dive_sites_name": "Hilma Hooker"
+    },
+    {
+     "odin_dive_sites_id": 9011,
+     "odin_dive_sites_name": "Salt Pier"
+    },
+    {
+     "odin_dive_sites_id": 9012,
+     "odin_dive_sites_name": "Silfra"
+    }
+   ],
+   "logbook_details": [
+    {
+     "odin_user_log_nr": 1,
+     "odin_user_log_dive_sites_id": 9001,
+     "odin_user_log_date": "2014-05-03",
+     "odin_user_log_entry_time": "09:30",
+     "odin_user_log_divetime": 47,
+     "odin_user_log_depth_m": 24.1,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 28,
+     "odin_user_log_watertemp_max_c": 29,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [
+      9101,
+      9104
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 2,
+     "odin_user_log_dive_sites_id": 9002,
+     "odin_user_log_date": "2014-05-03",
+     "odin_user_log_entry_time": "13:10",
+     "odin_user_log_divetime": 55,
+     "odin_user_log_depth_m": 19.4,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 28,
+     "odin_user_log_watertemp_max_c": 29,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [
+      9102
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 3,
+     "odin_user_log_dive_sites_id": 9003,
+     "odin_user_log_date": "2014-05-04",
+     "odin_user_log_entry_time": "10:00",
+     "odin_user_log_divetime": 38,
+     "odin_user_log_depth_m": 9.8,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 26,
+     "odin_user_log_watertemp_max_c": 28,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 4,
+     "odin_user_log_dive_sites_id": 9004,
+     "odin_user_log_date": "2016-09-18",
+     "odin_user_log_entry_time": "08:45",
+     "odin_user_log_divetime": 44,
+     "odin_user_log_depth_m": 29.6,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 26,
+     "odin_user_log_watertemp_max_c": 27,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": 20,
+     "odin_user_log_tank_vol_l": 12,
+     "odin_user_log_ean": true,
+     "odin_user_log_ean_percent": 32,
+     "odin_user_log_pressure_start_bar": 205,
+     "odin_user_log_pressure_end_bar": 60,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "Made Up Divers",
+     "odin_user_log_animal_ids": [
+      9103
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 5,
+     "odin_user_log_dive_sites_id": 9005,
+     "odin_user_log_date": "2016-09-18",
+     "odin_user_log_entry_time": "11:20",
+     "odin_user_log_divetime": 52,
+     "odin_user_log_depth_m": 21.7,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 26,
+     "odin_user_log_watertemp_max_c": 27,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [
+      9101,
+      9103
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 6,
+     "odin_user_log_dive_sites_id": 9006,
+     "odin_user_log_date": "2017-08-06",
+     "odin_user_log_entry_time": "14:00",
+     "odin_user_log_divetime": 41,
+     "odin_user_log_depth_m": 31.2,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 20,
+     "odin_user_log_watertemp_max_c": 27,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 7,
+     "odin_user_log_dive_sites_id": 9007,
+     "odin_user_log_date": "2018-03-11",
+     "odin_user_log_entry_time": "10:15",
+     "odin_user_log_divetime": 24,
+     "odin_user_log_depth_m": 11,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 0,
+     "odin_user_log_watertemp_max_c": 2,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": 12,
+     "odin_user_log_var_tanktype_id": 19,
+     "odin_user_log_tank_vol_l": 15,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": 200,
+     "odin_user_log_pressure_end_bar": 110,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 8,
+     "odin_user_log_dive_sites_id": 9008,
+     "odin_user_log_date": "2019-06-22",
+     "odin_user_log_entry_time": "09:00",
+     "odin_user_log_divetime": 39,
+     "odin_user_log_depth_m": 19.5,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 11,
+     "odin_user_log_watertemp_max_c": 12,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": 10,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [
+      9105
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 9,
+     "odin_user_log_dive_sites_id": 9009,
+     "odin_user_log_date": "2019-06-22",
+     "odin_user_log_entry_time": "11:45",
+     "odin_user_log_divetime": 42,
+     "odin_user_log_depth_m": 16.2,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 11,
+     "odin_user_log_watertemp_max_c": 12,
+     "odin_user_log_comment": "",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 10,
+     "odin_user_log_dive_sites_id": 9010,
+     "odin_user_log_date": "2026-03-12",
+     "odin_user_log_entry_time": "10:07",
+     "odin_user_log_divetime": 44,
+     "odin_user_log_depth_m": 30.1,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 27,
+     "odin_user_log_watertemp_max_c": 28,
+     "odin_user_log_comment": "Down the buoy line, twice round the wreck.",
+     "odin_user_log_weight_kg": 6,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [
+      9101
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 11,
+     "odin_user_log_dive_sites_id": 9011,
+     "odin_user_log_date": "2026-03-12",
+     "odin_user_log_entry_time": "11:53",
+     "odin_user_log_divetime": 63,
+     "odin_user_log_depth_m": 17.8,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 27,
+     "odin_user_log_watertemp_max_c": 28,
+     "odin_user_log_comment": "Squid under the pier on the way back.",
+     "odin_user_log_weight_kg": null,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [
+      9101,
+      9104,
+      9106
+     ],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    },
+    {
+     "odin_user_log_nr": 12,
+     "odin_user_log_dive_sites_id": 9012,
+     "odin_user_log_date": "2026-08-02",
+     "odin_user_log_entry_time": "14:20",
+     "odin_user_log_divetime": 36,
+     "odin_user_log_depth_m": 16.8,
+     "odin_user_log_avg_depth_m": null,
+     "odin_user_log_watertemp_c": 2,
+     "odin_user_log_watertemp_max_c": 3,
+     "odin_user_log_comment": "Could see the whole way to the far end.",
+     "odin_user_log_weight_kg": 14,
+     "odin_user_log_var_tanktype_id": null,
+     "odin_user_log_tank_vol_l": null,
+     "odin_user_log_ean": false,
+     "odin_user_log_ean_percent": null,
+     "odin_user_log_pressure_start_bar": null,
+     "odin_user_log_pressure_end_bar": null,
+     "odin_user_log_amv_l": null,
+     "odin_user_log_gear_details": "",
+     "odin_user_log_divecenter_confirmed_name": "",
+     "odin_user_log_animal_ids": [],
+     "odin_user_log_depthDataset": [],
+     "odin_user_log_tempDataset": []
+    }
+   ]
+  },
+  "get_wildlife_vars": {
+   "wildlife": {
+    "animal": [
+     {
+      "id": "9101",
+      "title_key": "green_turtle"
+     },
+     {
+      "id": "9102",
+      "title_key": "manta_ray"
+     },
+     {
+      "id": "9103",
+      "title_key": "napoleon_wrasse"
+     },
+     {
+      "id": "9104",
+      "title_key": "grey_reef_shark"
+     },
+     {
+      "id": "9105",
+      "title_key": "harbour_seal"
+     },
+     {
+      "id": "9106",
+      "title_key": "caribbean_reef_squid"
+     }
+    ]
+   }
+  }
+ }
+}

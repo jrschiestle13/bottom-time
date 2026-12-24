@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "npm run db:migrate && vite",
     "db:migrate": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+    "sample": "node fixtures/load.ts",
+    "fixtures": "node fixtures/generate.ts",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
