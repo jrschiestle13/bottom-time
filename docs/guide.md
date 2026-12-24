@@ -23,9 +23,13 @@ globe turns into a map with satellite pictures.
 
 ![The globe with dots where dives were](guide/globe.webp)
 
-On a phone, the list is below the globe:
+On a phone, the same pages are one column:
 
-<img src="guide/phone-globe.webp" alt="The globe on a phone" width="320" />
+<p>
+  <img src="guide/phone-globe.webp" alt="The globe on a phone, with the list below it" width="250" />
+  <img src="guide/phone-dives.webp" alt="The list of dives on a phone" width="250" />
+  <img src="guide/phone-dive.webp" alt="One dive on a phone" width="250" />
+</p>
 
 ## Your dives
 

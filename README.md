@@ -13,7 +13,13 @@ underwater routes from a dive computer, and QR codes for sharing dives with budd
 | **The route you swam** | **Where it was** |
 | ![The route under water inside a ring of depths](docs/guide/dive-route.webp) | ![The same route on a satellite map](docs/guide/map.webp) |
 
-It works on a phone just as well. The [user guide](docs/guide.md) shows everything it does. All the dives in the
+<p>
+  <img src="docs/guide/phone-globe.webp" alt="The globe on a phone" width="250" />
+  <img src="docs/guide/phone-dives.webp" alt="The list of dives on a phone" width="250" />
+  <img src="docs/guide/phone-dive.webp" alt="One dive on a phone" width="250" />
+</p>
+
+The [user guide](docs/guide.md) shows everything it does. All the dives in the
 pictures are made up.
 
 **Status:** early, and not online anywhere yet. What is still planned is in the [roadmap](docs/roadmap.md) and the
