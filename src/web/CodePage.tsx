@@ -12,14 +12,14 @@ import { useUnits } from "./units";
 
 /** A dive as a QR code, for someone to scan with the SSI app. */
 export function CodePage({ id }: { id: string }) {
-  const { dives, problem } = useLog();
+  const { dives } = useLog();
   const dive = dives?.find((other) => other.id === id);
   if (dives && !dive) return <NotFound />;
   return (
     <>
       <title>Send to SSI · Bottom Time</title>
       <h1 className="heading">Send to SSI</h1>
-      {problem && <LoadProblem />}
+      <LoadProblem />
       {dive && <Code dive={dive} />}
     </>
   );
@@ -28,7 +28,8 @@ export function CodePage({ id }: { id: string }) {
 function Code({ dive }: { dive: Dive }) {
   const [units] = useUnits();
   const code = ssiCode(dive);
-  const { date, entryTime, durationSeconds = 0, maxDepthMeters = 0 } = dive;
+  const { date, entryTime, durationSeconds, maxDepthMeters } = dive;
+  const warm = (dive.minWaterTempCelsius ?? dive.maxWaterTempCelsius) !== undefined;
   const back = (
     <Link href={`/dives/${dive.id}`} className="button">
       Back to the dive
@@ -38,7 +39,7 @@ function Code({ dive }: { dive: Dive }) {
     const list = new Intl.ListFormat("en").format(code.missing);
     return (
       <div className="code">
-        <p>The SSI app needs {list}, which this dive doesn't have.</p>
+        <p>Before the SSI app can take this dive, it needs {list}.</p>
         <p className="code-buttons">
           <Link href={`/dives/${dive.id}/edit`} className="button">
             Edit the dive
@@ -55,9 +56,10 @@ function Code({ dive }: { dive: Dive }) {
         <p className="code-dive">
           {[
             dive.siteName,
-            `${formatDate(date ?? "")}, ${entryTime}`,
-            format(durationSeconds, "duration", units),
-            format(maxDepthMeters, "depth", units),
+            date && formatDate(date),
+            entryTime,
+            durationSeconds !== undefined && format(durationSeconds, "duration", units),
+            maxDepthMeters !== undefined && format(maxDepthMeters, "depth", units),
           ]
             .filter(Boolean)
             .join(", ")}
@@ -67,8 +69,9 @@ function Code({ dive }: { dive: Dive }) {
           log of whoever scans it.
         </p>
         <p className="code-small">
-          The code holds the date, time, dive time, depth and water temperature. No names, no
-          position and no notes.
+          The code holds the date, time, dive time
+          {warm ? ", depth and water temperature" : " and depth"}. No names, no position and no
+          notes.
         </p>
         {back}
       </div>

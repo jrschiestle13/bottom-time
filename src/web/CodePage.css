@@ -8,9 +8,8 @@
 /* Black on white in both themes, since not every scanner reads the opposite. */
 .code-qr {
   flex: none;
-  width: min(100%, 440px);
   /* All of it on the screen at once, also on a phone on its side. */
-  max-height: 80dvh;
+  width: min(100%, 440px, 80dvh);
 }
 
 .code-about {
@@ -19,12 +18,14 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
+  min-width: 0;
   max-width: 56ch;
 }
 
 .code-dive {
   font-size: var(--text-lead);
   letter-spacing: var(--track-lead);
+  overflow-wrap: anywhere;
 }
 
 .code-small {
