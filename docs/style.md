@@ -96,7 +96,7 @@ except in suggestions while typing, which mustn't push the form away.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
   that the rows of the dive list only become one line at 1000 px, where the names have room, and that the
-  header is more tightly spaced up to 380 px, so that it stays on one line.
+  header is more tightly spaced up to 380 px, so that it stays on one line at the normal text size.
 
 | Token | Size | Use |
 | --- | --- | --- |

@@ -1,14 +1,18 @@
+/* Each item stays on one line. With larger text they take more lines together. */
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--touch);
   padding: var(--space-2) var(--gutter);
+  white-space: nowrap;
 }
 
 .header-name {
   display: flex;
   align-items: center;
+  margin-right: auto;
   min-height: var(--touch);
   font-weight: 600;
   text-decoration: none;
@@ -17,7 +21,6 @@
 .header nav {
   display: flex;
   gap: var(--space-3);
-  margin-left: auto;
 }
 
 .header-link {
@@ -33,16 +36,11 @@
   font-weight: 600;
 }
 
-/* Everything stays on one line on the narrowest phones. Only with larger text it takes two. */
+/* So that everything fits on one line on the narrowest phones. */
 @media (max-width: 380px) {
-  .header {
-    flex-wrap: wrap;
-  }
-
   .header,
   .header nav {
     gap: var(--space-1);
-    white-space: nowrap;
   }
 
   .header .button {
@@ -78,7 +76,8 @@ main {
 
 .footer {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
   padding: 0 var(--gutter) var(--space-4);
   color: var(--muted);
 }
