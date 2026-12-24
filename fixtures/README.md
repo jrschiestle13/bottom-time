@@ -57,5 +57,5 @@ It can't tell that:
 npm run fixtures:compare -- suunto private/*.json
 ```
 
-The SSI file has the fields an existing open-source tool reads. How SSI marks an empty field, and what its
-depth series look like, are guesses until there is a real export.
+The SSI file has the fields an existing open-source tool reads. It doesn't follow the real export yet, which is
+[described](../docs/research.md) but has far more: see [#83](https://github.com/jrschiestle13/bottom-time/issues/83).
