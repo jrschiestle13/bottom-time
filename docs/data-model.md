@@ -50,10 +50,10 @@ column, so adding an optional field needs no migration. Schemas in `src/core` ch
 they are written.
 
 **A site isn't a record of its own.** A dive says everything about itself, so an old log needs no tidying
-first. On the map, dives less than 300 m apart are one site, unless their names differ. "Place them" goes
-by name instead, because those dives have no position: the same site name at the same place, and not in
-different countries. Without a place, each dive is placed alone even in one country, since many places have a "House Reef". The `sites` table and
-`dives.site_id` were made for the other way, and are empty and unused.
+first. On the map, dives less than 300 m apart are one site, unless their names differ. "Place them" goes by
+name instead, because those dives have no position: the same site name at the same place, and not in different
+countries. Without a place, each dive is placed alone even in one country, since many places have a "House
+Reef". The `sites` table and `dives.site_id` were made for the other way, and are empty and unused.
 
 A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
 id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
