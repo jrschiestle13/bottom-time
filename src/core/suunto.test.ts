@@ -262,6 +262,47 @@ describe("reading a Suunto file", () => {
       expect(Math.abs(longitude - (made?.entry?.longitude ?? 0))).toBeLessThan(0.0001);
     });
 
+    it("takes off all of the way there, north and east", () => {
+      const near = withoutStart();
+      const far = withoutStart((samples) => {
+        for (const { DiveRoute } of samples) {
+          if (DiveRoute) Object.assign(DiveRoute, { X: DiveRoute.X + 500, Y: DiveRoute.Y + 500 });
+        }
+      });
+      expect((near.latitude ?? 0) - (far.latitude ?? 0)).toBeCloseTo(0.00449, 4);
+      expect((near.longitude ?? 0) - (far.longitude ?? 0)).toBeCloseTo(0.00459, 4);
+    });
+
+    it("skips a fix that can't be right, and takes none from long after the route", () => {
+      // biome-ignore lint/suspicious/noExplicitAny: as above
+      const fixes = (samples: any[]) => samples.filter((sample) => "Latitude" in sample);
+      const near = withoutStart();
+      const { latitude } = withoutStart((samples) => {
+        Object.assign(fixes(samples)[0] ?? {}, { Latitude: 9 });
+      });
+      expect(Math.abs((latitude ?? 0) - (near.latitude ?? 0))).toBeLessThan(0.0001);
+      const late = withoutStart((samples) => {
+        for (const sample of fixes(samples)) {
+          const time = new Date(Date.parse(sample.TimeISO8601) + 3_600_000).toISOString();
+          Object.assign(sample, { TimeISO8601: time });
+        }
+      });
+      expect(late).not.toHaveProperty("latitude");
+    });
+
+    it.each([
+      [1, 179.99999, -179.99998],
+      [-1, -179.99999, 179.99998],
+    ])("finds a start on the other side of the date line (%i)", (way, fix, start) => {
+      const { longitude } = withoutStart((samples) => {
+        for (const sample of samples) {
+          if (sample.Longitude) sample.Longitude = (fix * Math.PI) / 180;
+          if (sample.DiveRoute) sample.DiveRoute.X *= way;
+        }
+      });
+      expect(longitude).toBeCloseTo(start, 5);
+    });
+
     it("says nothing when none were found later either", () => {
       const fields = withoutStart((samples) => {
         for (const sample of samples) if ("Latitude" in sample) sample.Latitude = null;
