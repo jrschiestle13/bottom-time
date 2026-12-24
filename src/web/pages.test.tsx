@@ -837,6 +837,13 @@ describe("without a connection", () => {
     await add();
     expect(await screen.findByText("Already in your log.")).toBeTruthy();
     expect(why()).toBeNull();
+
+    // Nor does it come back with the next file.
+    const next = readFileSync("fixtures/suunto/silfra-no-tank-no-route.json", "utf8");
+    const chooser = document.querySelector('input[type="file"]');
+    fireEvent.change(chooser as Element, { target: { files: [new File([next], "two.json")] } });
+    await screen.findByText(/^1 dive to add/);
+    expect(why()).toBeNull();
   });
 });
 
