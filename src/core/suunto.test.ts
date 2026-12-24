@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import expected from "../../fixtures/suunto-expected.json";
-import { readSuunto } from "./suunto";
+import { readFile } from "./read";
 
 const text = (file: string) => readFileSync(`fixtures/suunto/${file}`, "utf8");
 
 function read(content: string) {
-  const result = readSuunto(content);
+  const result = readFile(content);
   if ("problem" in result) throw new Error(result.problem);
   const [dive] = result.found;
   if (!dive || result.found.length > 1) throw new Error("not one dive");
@@ -99,7 +99,7 @@ describe("reading a Suunto file", () => {
       "when",
     ],
   ])("explains %s", (_, content, problem) => {
-    expect(readSuunto(content)).toEqual({ problem: expect.stringContaining(problem) });
+    expect(readFile(content)).toEqual({ problem: expect.stringContaining(problem) });
   });
 
   it("reads a dive with almost nothing in it, and guesses nothing", () => {

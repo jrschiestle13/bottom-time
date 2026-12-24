@@ -8,8 +8,7 @@
 }
 
 .import-over {
-  outline: 2px solid var(--signal);
-  outline-offset: calc(var(--gutter) / 2);
+  background: color-mix(in srgb, var(--signal) 20%, transparent);
 }
 
 .import-line {

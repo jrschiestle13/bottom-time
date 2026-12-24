@@ -1,19 +1,12 @@
-import { type DiveFields, diveFieldsSchema, pressure } from "./dive";
+import { pressure } from "./dive";
+import { isNumber, type Loose, number, object, plausible } from "./loose";
 import type { Readings, ReadResult, Series } from "./source";
 
-type Loose = Record<string, unknown>;
-
 const SCUBA = 51;
-const NOT_SUUNTO = "This isn't a dive from the Suunto app.";
+const NOT_SUUNTO = "This isn't a dive from the Suunto app or an SSI export.";
 
 /** Reads one file from the Suunto app's JSON export. The format and its traps: docs/research.md. */
-export function readSuunto(text: string): ReadResult {
-  let file: unknown;
-  try {
-    file = JSON.parse(text);
-  } catch {
-    return { problem: "This file is damaged, or isn't from the Suunto app." };
-  }
+export function readSuunto(file: unknown, original: string): ReadResult {
   const log = object(object(file)?.DeviceLog);
   const header = object(log?.Header);
   if (!log || !header) return { problem: NOT_SUUNTO };
@@ -67,14 +60,9 @@ export function readSuunto(text: string): ReadResult {
     ...(tanks.length > 0 && { tankBar: tanks }),
     ...(route && { route }),
   };
-  return { found: [{ source: { kind: "suunto", key, fields }, series, original: text }] };
+  return { found: [{ source: { kind: "suunto", key, fields }, series, original }] };
 }
 
-const object = (value: unknown): Loose | undefined =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Loose) : undefined;
-const isNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
-const number = (value: unknown) => (isNumber(value) ? value : undefined);
 const positive = (value: unknown) => (isNumber(value) && value > 0 ? value : undefined);
 
 // Not Math.min(...values): a long dive has more readings than a function can take arguments.
@@ -180,14 +168,4 @@ function readOrigin(samples: Sample[]) {
     }
   }
   return {};
-}
-
-/** Leaves out what can't be right, so that one odd reading doesn't lose the dive. */
-function plausible(fields: { [Key in keyof DiveFields]: unknown }): DiveFields {
-  return Object.fromEntries(
-    Object.entries(fields).flatMap(([key, value]) => {
-      const result = diveFieldsSchema.shape[key as keyof DiveFields].safeParse(value);
-      return result.success && result.data !== undefined ? [[key, result.data]] : [];
-    }),
-  ) as DiveFields;
 }

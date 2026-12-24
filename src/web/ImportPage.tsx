@@ -3,8 +3,8 @@ import { Link } from "wouter";
 import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
+import { readFile } from "../core/read";
 import { type Found, sourceName } from "../core/source";
-import { readSuunto } from "../core/suunto";
 import { format } from "../core/units";
 import { addDives } from "./api";
 import { pack } from "./pack";
@@ -35,6 +35,7 @@ export function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
+  const pressed = useRef(false);
 
   // A file dropped beside the box would open in place of the app.
   useEffect(() => {
@@ -65,7 +66,7 @@ export function ImportPage() {
       const result =
         file.size > MAX_FILE_BYTES
           ? { problem: "This file is too large to be a dive." }
-          : await file.text().then(readSuunto, () => ({
+          : await file.text().then(readFile, () => ({
               problem: "This file couldn't be opened.",
             }));
       const item = () => ({ id: crypto.randomUUID(), fileName: file.name });
@@ -92,6 +93,7 @@ export function ImportPage() {
 
   const add = async () => {
     setBusy(true);
+    pressed.current = true;
     setFailure(undefined);
     try {
       const packed: SavedDive[] = [];
@@ -150,8 +152,8 @@ export function ImportPage() {
         }}
       >
         <p>
-          Choose the JSON files you exported from the Suunto app, or drop them here. You see what is
-          in them before anything is added.
+          Choose JSON files from the Suunto app, or the file from the SSI export script, or drop
+          them here. You see what is in them before anything is added.
         </p>
         <button
           type="button"
@@ -173,6 +175,7 @@ export function ImportPage() {
             choose(files);
           }}
         />
+        {busy && shown.length === 0 && <p role="status">Reading…</p>}
       </div>
 
       {shown.length > 0 && (
@@ -204,7 +207,8 @@ export function ImportPage() {
                 className="button button-main"
                 // Takes the place of the button that was just pressed, and so its focus.
                 ref={(link: HTMLAnchorElement | null) => {
-                  if (added > 0 && document.activeElement === document.body) link?.focus();
+                  if (link && pressed.current) link.focus();
+                  if (link) pressed.current = false;
                 }}
               >
                 Go to your dives
@@ -226,16 +230,18 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
-  const { minWaterTempCelsius: cold } = fields ?? {};
+  const { minWaterTempCelsius: cold, siteName } = fields ?? {};
+  const when = date && [formatDate(date), entryTime].filter(Boolean).join(", ");
   const extras = [
     found?.series.tankBar && "tank pressure",
     found?.series.route && "the route you swam",
   ].filter(Boolean);
   return (
     <li className={state === "skipped" ? "import-skipped" : ""}>
-      <h2>{date ? [formatDate(date), entryTime].filter(Boolean).join(", ") : fileName}</h2>
+      <h2>{siteName ?? when ?? fileName}</h2>
       {found && (
         <p>
+          {siteName && <span>{when ?? "No date"}</span>}
           <span>{depth === undefined ? "No depth" : format(depth, "depth", units)}</span>
           <span>
             {duration === undefined ? "No dive time" : format(duration, "duration", units)}
