@@ -11,7 +11,7 @@ export async function workerScript(files: string[], version: string): Promise<st
   return `(() => {\nconst FILES = ${JSON.stringify(files)};\nconst VERSION = ${JSON.stringify(version)};\n${code}})();\n`;
 }
 
-/** Adds the service worker to a build. Not in `npm run dev`, where it would show old code. */
+/** Adds the service worker to a build, and the version for `version.ts`. Not in `npm run dev`, where it would show old code. */
 export function serviceWorker(): Plugin {
   return {
     name: "service-worker",
@@ -30,8 +30,14 @@ export function serviceWorker(): Plugin {
         const files = [...built.map(({ fileName }) => fileName), ...others].map((name) =>
           name === "index.html" ? "/" : `/${name}`,
         );
-        if (!files.includes("/")) throw new Error("The page is missing from the build.");
-        const source = await workerScript(files, hash.digest("hex").slice(0, 16));
+        const version = hash.digest("hex").slice(0, 16);
+        const page = bundle["index.html"];
+        if (page?.type !== "asset") throw new Error("The page is missing from the build.");
+        const name = `<meta name="version" content="${version}" />`;
+        page.source = String(page.source).replace("</head>", `  ${name}\n  </head>`);
+        // Not among the files, so that it always comes from the network.
+        this.emitFile({ type: "asset", fileName: "version.txt", source: version });
+        const source = await workerScript(files, version);
         this.emitFile({ type: "asset", fileName: "sw.js", source });
       },
     },

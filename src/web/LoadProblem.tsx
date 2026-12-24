@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLog } from "./log";
+import { useNewVersion } from "./version";
 
 /** Goes under the heading of any page that shows saved dives. */
 export function LoadProblem() {
@@ -12,6 +13,7 @@ export function LoadProblem() {
 /** At the foot of the screen on every page, so that it moves nothing while someone reads or types. */
 export function LogNotice() {
   const { copyFrom, isLoggedOut, reload } = useLog();
+  const isOutdated = useNewVersion();
   const when = copyFrom?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   if (isLoggedOut) {
     return (
@@ -25,6 +27,19 @@ export function LogNotice() {
           <a href="/" target="_blank" rel="noreferrer" className="button">
             Log in again
           </a>
+        </div>
+      </Bar>
+    );
+  }
+  if (!when && isOutdated) {
+    return (
+      <Bar>
+        <div role="status" className="notice">
+          <p>There is a new version of Bottom Time.</p>
+          {/* A form with unsaved changes asks first. */}
+          <button type="button" className="button" onClick={() => window.location.reload()}>
+            Reload
+          </button>
         </div>
       </Bar>
     );

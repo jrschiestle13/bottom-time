@@ -847,6 +847,41 @@ describe("without a connection", () => {
   });
 });
 
+describe("a page that stays open", () => {
+  const opened = Date.now();
+  const comeBack = (minutes: number) => {
+    vi.spyOn(Date, "now").mockReturnValue(opened + minutes * 60_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+
+  it("offers to reload once a newer version is online", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "version";
+    meta.content = "0123456789abcdef";
+    document.head.append(meta);
+    let latest = meta.content;
+    vi.stubGlobal("fetch", async (address: string, init?: RequestInit) =>
+      address === "/version.txt" ? new Response(latest) : answer(address, init),
+    );
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    const offer = () => screen.queryByRole("button", { name: "Reload" });
+    const settle = () => new Promise((done) => setTimeout(done, 20));
+    comeBack(2);
+    await settle();
+    expect(offer()).toBeNull();
+    // What a login in front could answer.
+    latest = "<h1>Log in</h1>";
+    comeBack(4);
+    await settle();
+    expect(offer()).toBeNull();
+    latest = "fedcba9876543210";
+    comeBack(6);
+    await waitFor(() => expect(offer()).toBeTruthy());
+    meta.remove();
+  });
+});
+
 describe("a dive from a watch", () => {
   const realFetch = globalThis.fetch;
   const seconds = [0, 60, 600, 1200, 1500, 1680, 1740];
