@@ -1,0 +1,120 @@
+.title {
+  /* The larger the letters, the further their tails hang down. */
+  padding: var(--space-3) var(--gutter) max(var(--space-4), 0.2em);
+}
+
+.title-long {
+  font-size: var(--text-title-long);
+  line-height: 1;
+}
+
+.dive-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--touch);
+  margin: 0 var(--gutter);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.dive-nothing {
+  padding: var(--space-4) var(--gutter) var(--space-5);
+  color: var(--muted);
+}
+
+.dive-main {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.dive-facts {
+  padding: 0 var(--gutter);
+}
+
+.dive-notes {
+  max-width: 28em;
+  padding: var(--space-4) 0;
+  font-size: var(--text-quote);
+  letter-spacing: var(--track-quote);
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.stats,
+.facts,
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stats div,
+.facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.stats div {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.stats dd {
+  font-size: var(--text-stat);
+  font-weight: 600;
+  letter-spacing: var(--track-name);
+  line-height: 1;
+}
+
+.stats dd,
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.facts div,
+.plain-list li {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.dive-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) calc(2 * var(--gutter));
+  padding: var(--space-5) var(--gutter);
+}
+
+.dive-sections:empty {
+  display: none;
+}
+
+.dive-sections h2 {
+  margin-bottom: var(--space-2);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .title-long-on-phone {
+    font-size: var(--text-title-long);
+    line-height: 1;
+  }
+
+  .dive-main {
+    grid-auto-flow: row;
+  }
+
+  .dive-sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

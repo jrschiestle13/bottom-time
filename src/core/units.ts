@@ -49,12 +49,27 @@ export type Measure = keyof typeof UNITS;
 
 export const unitFor = (measure: Measure, system: UnitSystem): Unit => UNITS[measure][system];
 
-/** The number alone, rounded for reading, without needless zeros: "18.3", "27". */
+/** The number alone, for editing: as precise as anyone types it, without needless zeros: "18.3", "27". */
 export function formatNumber(value: number, measure: Measure, system: UnitSystem): string {
   const { fromMetric, digits } = unitFor(measure, system);
   // Adding 0 turns -0 into 0.
   return String(Number(fromMetric(value).toFixed(digits)) + 0);
 }
+
+/** The same for reading rather than editing: fewer decimals, and depths line up, as in "18.0". */
+export function formatValue(value: number, measure: Measure, system: UnitSystem): string {
+  const { fromMetric } = unitFor(measure, system);
+  if (measure === "depth") return fromMetric(value).toFixed(system === "metric" ? 1 : 0);
+  if (WHOLE.includes(measure)) return String(Math.round(fromMetric(value)) + 0);
+  return formatNumber(value, measure, system);
+}
+
+/** Read as whole numbers. More would be noise. */
+const WHOLE: Measure[] = ["distance", "temperature", "pressure", "duration"];
+
+/** With its unit: "18.0 m", "27 °C". */
+export const format = (value: number, measure: Measure, system: UnitSystem): string =>
+  `${formatValue(value, measure, system)} ${unitFor(measure, system).symbol}`.trim();
 
 /** "3,000" is three thousand to some people and three to others, and either could be a real value. */
 export const isAmbiguous = (typed: string) => /^\s*[-−]?\d{1,3}(,\d{3})+\s*$/.test(typed);
@@ -70,4 +85,11 @@ export function parseNumber(
   if (isAmbiguous(typed) || !/^-?(\d+\.?\d*|\.\d+)$/.test(text)) return Number.NaN;
   // Floating point leaves crumbs such as 18.288000000000004.
   return Number(unitFor(measure, system).toMetric(Number(text)).toFixed(6));
+}
+
+/** A long time, in hours and minutes: "21 h 14 min". */
+export function formatDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }

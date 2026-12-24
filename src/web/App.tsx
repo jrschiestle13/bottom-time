@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
-import { Link, Redirect, Route, Router, Switch, useRoute } from "wouter";
+import { Link, Redirect, Route, Router, Switch, useLocation, useRoute } from "wouter";
 import "./App.css";
 import { AddDivePage, EditDivePage } from "./DiveForm";
+import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
@@ -29,7 +30,7 @@ export function App() {
         if (unsaved.current && !window.confirm("Leave without saving this dive?")) return;
         unsaved.current = false;
         navigate(to, options);
-        // Going back restores the place by itself.
+        // Going back restores the place by itself, and a filter replaces the address without moving.
         if (!options?.replace) window.scrollTo(0, 0);
       }}
     >
@@ -44,6 +45,7 @@ export function App() {
               <Route path="/dives/:id/edit">
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
               </Route>
+              <Route path="/dives/:id">{({ id }) => <DivePage id={id} />}</Route>
               <Route path="/dives">
                 <DivesPage />
               </Route>
@@ -63,6 +65,7 @@ export function App() {
 }
 
 function Header() {
+  const [here] = useLocation();
   const [adding] = useRoute("/dives/new");
   const [editing] = useRoute("/dives/:id/edit");
   return (
@@ -70,6 +73,15 @@ function Header() {
       <Link href="/" className="header-name">
         Bottom Time
       </Link>
+      <nav>
+        <Link
+          href="/dives"
+          className="header-link"
+          aria-current={here === "/dives" ? "page" : here.startsWith("/dives/")}
+        >
+          Dives
+        </Link>
+      </nav>
       {/* A form has its own main button, and there is only ever one. */}
       {!adding && !editing && (
         <Link href="/dives/new" className="button button-main">
