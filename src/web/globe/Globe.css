@@ -62,6 +62,11 @@
   display: block;
 }
 
+/* The name would hide the route, and it is the heading beside the map as well. */
+.globe-map[data-routes="true"] .pin[aria-pressed="true"]:not(:hover, :focus-visible) .pin-label {
+  display: none;
+}
+
 /* Inside, since the map cuts off what is around it. */
 .globe-map :focus-visible {
   outline: 2px solid var(--signal);

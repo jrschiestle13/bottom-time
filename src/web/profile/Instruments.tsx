@@ -9,7 +9,15 @@ import { useUnits } from "../units";
 import "./Instruments.css";
 import { Profile, Strip } from "./Profile";
 
-export interface Loading {
+/** The moment being looked at, which everything about a dive shares. */
+export interface Moment {
+  /** The last second of the dive. */
+  end: number;
+  moment: number;
+  onMove: (moment: number) => void;
+}
+
+export interface Loading extends Moment {
   /** Null if the dive has no profile, and undefined until that is known. */
   series: Series | null | undefined;
   problem: string | undefined;
@@ -21,6 +29,7 @@ export function useSeries({ stored }: Dive): Loading {
   const [series, setSeries] = useState<Series | null>();
   const [problem, setProblem] = useState<string>();
   const [tries, setTries] = useState(0);
+  const [chosen, setChosen] = useState<number>();
   const key = stored.sources.map(({ id }) => id).join();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only other imports change the readings
@@ -28,7 +37,11 @@ export function useSeries({ stored }: Dive): Loading {
     let left = false;
     setProblem(undefined);
     fetchSeries(stored).then(
-      (found) => left || setSeries(found ?? null),
+      (found) => {
+        if (left) return;
+        setSeries(found ?? null);
+        setChosen(undefined);
+      },
       (error) => left || setProblem(messageOf(error)),
     );
     return () => {
@@ -36,13 +49,24 @@ export function useSeries({ stored }: Dive): Loading {
     };
   }, [key, tries]);
 
-  // Nothing to wait for, so no empty space first.
-  if (!mayHaveSeries(stored)) return { series: null, problem: undefined, retry: () => {} };
-  return { series, problem, retry: () => setTries(tries + 1) };
+  const depth = series?.depthMeters;
+  // The first and last reading are often a part of a second off a whole one.
+  const [start, end] = [depth?.seconds[0] ?? 0, depth?.seconds.at(-1) ?? 0];
+  const deepest = useMemo(() => (depth ? peakOf(depth) : 0), [depth]);
+  return {
+    // Nothing to wait for without an import, so no empty space first.
+    series: mayHaveSeries(stored) ? series : null,
+    problem,
+    retry: () => setTries(tries + 1),
+    end,
+    // The deepest one says most about a dive.
+    moment: chosen ?? deepest,
+    onMove: (moment) => setChosen(Math.min(end, Math.max(start, moment))),
+  };
 }
 
 /** The dive over time. Everything here shows the same moment, and moves together. */
-export function Instruments({ dive, series, problem, retry }: Loading & { dive: Dive }) {
+export function Instruments({ dive, series, problem, retry, ...shared }: Loading & { dive: Dive }) {
   if (problem) {
     return (
       <div role="alert" className="notice">
@@ -55,7 +79,7 @@ export function Instruments({ dive, series, problem, retry }: Loading & { dive: 
   }
   if (series === null) return null;
   if (!series?.depthMeters) return <Blank dive={dive} />;
-  return <Loaded series={series} depth={series.depthMeters} />;
+  return <Loaded series={series} depth={series.depthMeters} {...shared} />;
 }
 
 const tankName = (index: number, tanks: number) =>
@@ -93,12 +117,10 @@ interface Line {
   measure: Measure;
 }
 
-function Loaded({ series, depth }: { series: Series; depth: Readings }) {
+function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings } & Moment) {
   const [units] = useUnits();
-  const [moment, setMoment] = useState(() => peakOf(depth));
-  // The first and last reading are often a part of a second off a whole one.
-  const [start, end] = [depth.seconds[0] ?? 0, depth.seconds.at(-1) ?? 0];
-  const move = (to: number) => setMoment(Math.min(end, Math.max(start, Math.round(to))));
+  const { end, moment, onMove } = shared;
+  const move = (to: number) => onMove(Math.round(to));
   const lines = useMemo((): Line[] => {
     const { temperatureCelsius: temperature, tankBar = [] } = series;
     return [
@@ -132,7 +154,6 @@ function Loaded({ series, depth }: { series: Series; depth: Readings }) {
   );
   const reading = show(depth, "depth");
   const time = formatMoment(moment);
-  const shared = { end, moment, onMove: move };
 
   return (
     <section className="deep instruments" aria-label="The dive over time">
@@ -169,7 +190,13 @@ function Loaded({ series, depth }: { series: Series; depth: Readings }) {
         onChange={(event) => move(Number(event.target.value))}
       />
       {now.map(({ value, apart, ...line }) => (
-        <Strip key={line.name} {...line} now={apart ? (value ?? "–") : undefined} {...shared} />
+        <Strip
+          key={line.name}
+          {...line}
+          now={apart ? (value ?? "–") : undefined}
+          {...shared}
+          onMove={move}
+        />
       ))}
     </section>
   );

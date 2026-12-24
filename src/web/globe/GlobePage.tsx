@@ -12,8 +12,10 @@ import {
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives, type Dive } from "../../core/dive";
-import { groupByPlace, type Place, positionOf } from "../../core/places";
+import { groupByPlace, type Place, type Position, positionOf } from "../../core/places";
+import { trackOf } from "../../core/route";
 import { format } from "../../core/units";
+import { fetchSeries, mayHaveSeries } from "../api";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
 import { useUnits } from "../units";
@@ -33,8 +35,12 @@ export function GlobePage() {
   const [params, setParams] = useSearchParams();
   const [large, setLarge] = useState(false);
   const places = useMemo(() => groupByPlace(dives ?? []), [dives]);
-  const place = places.find(({ key }) => key === params.get("place"));
-  const site = place?.sites.find(({ key }) => key === params.get("site"));
+  // Opened from a dive, this shows where it was.
+  const wanted = params.get("dive");
+  const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
+  const place = places.find((one) => (wanted ? has(one) : one.key === params.get("place")));
+  const site = place?.sites.find((one) => (wanted ? has(one) : one.key === params.get("site")));
+  const tracks = useTracks(site?.dives);
 
   const unplaced = dives?.filter((dive) => !positionOf(dive)) ?? [];
 
@@ -79,7 +85,7 @@ export function GlobePage() {
 
   return (
     <div
-      className={`globe-page ${large ? "globe-large" : ""} ${params.has("place") ? "" : "globe-overview"}`}
+      className={`globe-page ${large ? "globe-large" : ""} ${params.size > 0 ? "" : "globe-overview"}`}
       style={{ "--digits": String(dives?.length ?? 0).length } as CSSProperties}
     >
       <title>Bottom Time</title>
@@ -105,6 +111,11 @@ export function GlobePage() {
             <Chosen
               name={site ? (site.name ?? "Unnamed site") : nameOf(place)}
               dives={(site ?? place).dives}
+              about={
+                tracks.length > 0
+                  ? "The line is the route you swam, as the watch estimated it. It can be tens of metres off."
+                  : undefined
+              }
               back={site ? `Back to ${nameOf(place)}` : "All places"}
               onBack={() => chooseInList(site && place.key)}
             />
@@ -144,6 +155,7 @@ export function GlobePage() {
                   places={places}
                   chosen={place?.key}
                   chosenSite={site?.key}
+                  tracks={tracks}
                   onChoose={(one, spot) => choose(one.key, spot?.key)}
                 />
               )}
@@ -164,6 +176,33 @@ export function GlobePage() {
       )}
     </div>
   );
+}
+
+const NO_TRACKS: Position[][] = [];
+/** Each takes a request, and more lines than this can't be told apart. */
+const MOST_TRACKS = 8;
+
+/** The routes swum on these dives. They come after the map, which is of use without them. */
+function useTracks(dives: Dive[] | undefined): Position[][] {
+  const [tracks, setTracks] = useState(NO_TRACKS);
+  useEffect(() => {
+    let left = false;
+    setTracks(NO_TRACKS);
+    const some = (dives ?? []).filter(({ stored }) => mayHaveSeries(stored)).slice(0, MOST_TRACKS);
+    const load = async (dive: Dive) => {
+      const start = positionOf(dive);
+      const series = await fetchSeries(dive.stored).catch(() => undefined);
+      return series && start ? trackOf(series, start) : [];
+    };
+    Promise.all(some.map(load)).then((all) => {
+      const found = all.filter(({ length }) => length > 1);
+      if (!left && found.length > 0) setTracks(found);
+    });
+    return () => {
+      left = true;
+    };
+  }, [dives]);
+  return tracks;
 }
 
 function Row({ place, onChoose }: { place: Place; onChoose: () => void }) {
@@ -191,12 +230,14 @@ function Row({ place, onChoose }: { place: Place; onChoose: () => void }) {
 
 function Chosen({
   name,
+  about,
   dives,
   back,
   onBack,
   unplaced = false,
 }: {
   name: string;
+  about?: string | undefined;
   dives: Dive[];
   back: string;
   onBack: () => void;
@@ -209,6 +250,7 @@ function Chosen({
         {back}
       </button>
       <h2>{name}</h2>
+      {about && <p className="globe-about">{about}</p>}
       <ul className="globe-rows">
         {dives.map((dive) => (
           <li key={dive.id}>
