@@ -2,8 +2,9 @@
 
 ## Get your dives out of SSI
 
-`ssi-export.ts` saves your own SSI logbook to a file that Bottom Time can import. Run it on your own
-computer. It reads your dives and the list of wildlife names, and changes nothing at SSI.
+`ssi-export.ts` saves your own SSI logbook to a file, which Bottom Time will be able to import
+([#11](https://github.com/jrschiestle13/bottom-time/issues/11)). Run it on your own computer. It reads
+your dives and the list of wildlife names, and changes nothing at SSI.
 
 **Before you run it:** SSI doesn't offer or support this. It uses the same address as SSI's phone app,
 and nobody here has been able to check whether SSI's terms allow it, so have a look at them first. The
@@ -19,7 +20,8 @@ copy of your data.
    node ssi-export.ts
    ```
 
-4. It saves a file called `ssi-export-` and the time.
+4. It saves a file called `ssi-export-` and the time, and says how many dives are in it. Check that number
+   against the SSI app.
 
 The password isn't shown, saved or sent anywhere but SSI. SSI's app sends it as part of the web address,
 so this has to as well: use your own network, not a shared one that inspects traffic.

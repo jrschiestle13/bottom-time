@@ -64,21 +64,43 @@ describe("SSI export", () => {
     }
   });
 
-  it("removes the password and token if SSI repeats them", async () => {
-    const { content } = await exportLogbook(
+  it("removes the password and token if SSI repeats them, also inside a link", async () => {
+    const link = new URLSearchParams({ token: TOKEN, p: PASSWORD });
+    const { content, removed } = await exportLogbook(
       EMAIL,
       PASSWORD,
       ssi({
         ...good,
         get_divelog: {
-          logbook_details: [],
+          logbook_details: [{ notes: "A turtle" }],
           token: TOKEN,
-          next: [`x?token=${TOKEN}&p=${PASSWORD}`],
+          [TOKEN]: 1,
+          next: [
+            `x?token=${TOKEN}&p=${PASSWORD}`,
+            `x?${link}`,
+            `x?p=${encodeURIComponent(PASSWORD).toLowerCase()}`,
+          ],
         },
       }),
     );
-    expect(content).not.toContain(TOKEN);
-    expect(content).not.toContain(PASSWORD);
+    expect(removed).toBe(7);
+    expect(content).toContain("A turtle");
+    expect(content).toContain("x?token=[removed]&p=[removed]");
+    expect(content).toContain("x?p=[removed]");
+    for (const secret of [TOKEN, PASSWORD]) {
+      expect(content).not.toContain(secret);
+      expect(decodeURIComponent(content.replaceAll("+", " "))).not.toContain(secret);
+    }
+  });
+
+  it("still saves the dives when the wildlife names don't come", async () => {
+    const answers = { ...good, get_wildlife_vars: new Response("", { status: 500 }) };
+    const { content, wildlife } = await exportLogbook(EMAIL, PASSWORD, ssi(answers));
+    expect(wildlife).toBe(false);
+    expect(JSON.parse(content).responses).toMatchObject({
+      get_divelog: good.get_divelog,
+      get_wildlife_vars: null,
+    });
   });
 
   it.each([
@@ -89,7 +111,10 @@ describe("SSI export", () => {
     ["a web page", { ...good, get_divelog: new Response("<html>") }, "expected form"],
     ["no logbook", { ...good, get_divelog: {} }, "no logbook"],
   ])("explains %s", async (_, answers, message) => {
-    expect((await failure(ssi(answers))).message).toContain(message);
+    const problem = await failure(ssi(answers));
+    expect(problem.message).toContain(message);
+    expect(problem.message).not.toContain("ss word");
+    expect(problem.message).not.toContain("api.divessi.com");
   });
 
   it("never lets a network error show the address", async () => {

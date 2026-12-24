@@ -6,9 +6,8 @@
 //
 // How to ask was learned from https://github.com/gerardpuig/divessi-export (MIT).
 import { writeFile } from "node:fs/promises";
-import { createInterface } from "node:readline/promises";
+import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { pathToFileURL } from "node:url";
 
 const API = "https://api.divessi.com/app/a21.php";
 // SSI answers only requests that look like its app's.
@@ -71,25 +70,50 @@ async function ask(
   return answer as Answer;
 }
 
-/** Removes the password and sign-in token, in case SSI repeats them in an answer. */
-function withoutSecrets(value: unknown, secrets: string[]): unknown {
-  if (typeof value === "string") {
-    return secrets.reduce((text, secret) => text.replaceAll(secret, "[removed]"), value);
-  }
-  if (Array.isArray(value)) return value.map((item) => withoutSecrets(item, secrets));
-  if (typeof value === "object" && value !== null) {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, withoutSecrets(item, secrets)]),
-    );
-  }
-  return value;
+/** Removes the password and sign-in token, in case SSI repeats them in an answer, such as in a link. */
+function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: number } {
+  // In a link they are encoded, in one of two ways.
+  const forms = secrets.flatMap((secret) => {
+    const encoded = [
+      encodeURIComponent(secret),
+      new URLSearchParams({ "": secret }).toString().slice(1),
+    ];
+    return [secret, ...encoded, ...encoded.map(lowerCaseCodes)];
+  });
+  // The longest first, so that no part of one is left behind.
+  const unique = [...new Set(forms)].sort((a, b) => b.length - a.length);
+  let removed = 0;
+  const clean = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      return unique.reduce((text, form) => {
+        const parts = text.split(form);
+        removed += parts.length - 1;
+        return parts.join("[removed]");
+      }, value);
+    }
+    if (typeof value === "number" && unique.includes(String(value))) {
+      removed++;
+      return "[removed]";
+    }
+    if (Array.isArray(value)) return value.map(clean);
+    if (typeof value === "object" && value !== null) {
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [clean(key), clean(item)]),
+      );
+    }
+    return value;
+  };
+  return { answer: clean(answer) as T, removed };
 }
+
+const lowerCaseCodes = (text: string) =>
+  text.replace(/%[0-9A-F]{2}/g, (code) => code.toLowerCase());
 
 export async function exportLogbook(
   email: string,
   password: string,
   request: typeof fetch = fetch,
-): Promise<{ dives: number; content: string }> {
+): Promise<{ dives: number; removed: number; wildlife: boolean; content: string }> {
   if (!email || !password) throw new ExportError("An email and a password are both needed.");
 
   const { token } = await ask("authenticate", { l: email, p: password }, request);
@@ -100,38 +124,62 @@ export async function exportLogbook(
   if (!Array.isArray(get_divelog.logbook_details)) {
     throw new ExportError("SSI's answer had no logbook in it. Its app may have changed.");
   }
-  const get_wildlife_vars = await ask("get_wildlife_vars", { token }, request);
+  // Only the names of animals. Not worth losing the dives over.
+  const get_wildlife_vars = await ask("get_wildlife_vars", { token }, request).catch(() => null);
 
+  const { answer: responses, removed } = withoutSecrets({ get_divelog, get_wildlife_vars }, [
+    token,
+    password,
+  ]);
   const saved = {
     format: "bottom-time-ssi-export",
     version: 1,
     exportedAt: new Date().toISOString(),
-    responses: withoutSecrets({ get_divelog, get_wildlife_vars }, [token, password]),
+    responses,
   };
   return {
     dives: get_divelog.logbook_details.length,
+    removed,
+    wildlife: get_wildlife_vars !== null,
     content: `${JSON.stringify(saved, null, 1)}\n`,
   };
 }
 
-async function question(prompt: string, hidden = false): Promise<string> {
-  const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
-  process.stdout.write(prompt);
+/** Asks for both in one go, so that a password pasted along with the email isn't shown either. */
+async function askForLogin(): Promise<{ email: string; password: string }> {
+  let hidden = false;
+  const output = new Writable({
+    write: (chunk, _encoding, done) => {
+      if (!hidden) process.stdout.write(chunk);
+      done();
+    },
+  });
   const terminal = createInterface({
     input: process.stdin,
-    output: hidden ? silent : process.stdout,
+    output,
     terminal: true,
     historySize: 0,
+    prompt: "SSI email: ",
   });
-  terminal.on("SIGINT", () => {
-    process.stdout.write("\nStopped. Nothing was saved.\n");
-    process.exit(1);
+  return new Promise((resolve, reject) => {
+    const answers: string[] = [];
+    terminal.on("line", (line) => {
+      answers.push(line);
+      const [email = "", password] = answers;
+      if (password === undefined) {
+        // From here on nothing typed is shown.
+        hidden = true;
+        process.stdout.write("SSI password (hidden while you type): ");
+        return;
+      }
+      process.stdout.write("\n");
+      resolve({ email: email.trim(), password });
+      terminal.close();
+    });
+    // Ctrl+C and Ctrl+D. After an answer this no longer matters.
+    terminal.on("close", () => reject(new ExportError("Stopped. Nothing was saved.")));
+    terminal.prompt();
   });
-  // readline redraws its own prompt, so it has to be told what is there.
-  const answer = await terminal.question(hidden ? "" : `\r${prompt}`);
-  terminal.close();
-  if (hidden) process.stdout.write("\n");
-  return answer;
 }
 
 async function main() {
@@ -142,10 +190,9 @@ async function main() {
     "This reads your SSI logbook and saves it to a file here. It changes nothing at SSI.",
   );
   console.log("SSI doesn't offer or support this, and its terms may not allow it.\n");
-  const email = (await question("SSI email: ")).trim();
-  const password = await question("SSI password (hidden while you type): ", true);
+  const { email, password } = await askForLogin();
   console.log("Asking SSI...");
-  const { dives, content } = await exportLogbook(email, password);
+  const { dives, removed, wildlife, content } = await exportLogbook(email, password);
 
   const file = `ssi-export-${new Date().toISOString().replace(/[-:]|\.\d+Z/g, "")}.json`;
   try {
@@ -154,11 +201,17 @@ async function main() {
   } catch {
     throw new ExportError(`Couldn't write ${file} in this folder.`);
   }
-  console.log(`\nSaved ${dives} dives to ${file}.`);
+  console.log(`\nSaved to ${file}. Number of dives: ${dives}. Compare that with the SSI app.`);
+  if (!wildlife) console.log("SSI didn't give the names of the wildlife, so those are missing.");
+  if (removed > 0) {
+    console.log(
+      `SSI's answer repeated your password or sign-in code. That now reads [removed] (${removed} times).`,
+    );
+  }
   console.log("It holds personal details. Don't put it anywhere public, such as a GitHub issue.");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main) {
   main().catch((error: unknown) => {
     // Never print an unexpected error itself: it could contain the address, and so the password.
     console.error(

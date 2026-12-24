@@ -67,16 +67,18 @@ Synthetic or trimmed Ocean samples exist in divejson-rs (MIT / Apache-2.0), but 
 | Asking SSI for your data                                                                         | Slow; a fallback                                                                                 |
 | Typing by hand                                                                                   | Always available                                                                                 |
 
-The API is unofficial: SSI doesn't support it, may change it, and its terms haven't been checked.
+The API is unofficial: SSI doesn't support it and may change it. Its terms couldn't be read from a cloud
+session. The owner was told so and chose this route anyway.
 It is one login and two or three read requests for your own data.
 
-It takes the account password in the web address. So this will be a small script the owner runs on
-their own computer, which saves the raw response to a file; the app imports that file. The password
+It takes the account password in the web address. So a [small script](../tools/README.md) that the
+owner runs on their own computer saves the raw response to a file, for the app to import. The password
 never goes to Bottom Time or into a Claude session. Saving the raw response matters because the
 existing tool's CSV keeps only some of the fields.
 
 The file is JSON: `format` (`bottom-time-ssi-export`), `version`, `exportedAt`, and `responses`, holding
-each answer untouched under the name of its request, `get_divelog` and `get_wildlife_vars`.
+each answer as it came under the name of its request, `get_divelog` and `get_wildlife_vars`. Only the
+password and the sign-in token are taken out, should SSI repeat them.
 
 Fields seen: dive number, site, date, entry time, duration, max and average depth, temperatures,
 notes, weight, tank, gas, start and end pressure, gear, wildlife ids, dive centre, and depth and
