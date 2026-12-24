@@ -7,7 +7,9 @@ import {
   type Series,
   type SourceFiles,
   type StoredDive,
+  same,
   seriesSchema,
+  toDive,
   typedFrom,
 } from "../core/source";
 import { keepReadings, readReadings } from "./offline";
@@ -115,7 +117,30 @@ function parse(text: string) {
 
 export const listDives = (signal?: AbortSignal) =>
   send<StoredDive[]>("GET", "/dives", undefined, signal);
-export const createDive = (fields: DiveFields) => send<StoredDive>("POST", "/dives", fields);
+
+/**
+ * Saves a new dive. After a lost answer it may be there already, so trying again with the same id saves what was
+ * changed since instead of adding another. `sent` is what was tried before.
+ */
+export async function createDive(
+  id: string,
+  fields: DiveFields,
+  sent: DiveFields[] = [],
+): Promise<StoredDive> {
+  const dive = { id, version: 1, fields, sources: [] };
+  const { added } = await send<{ added: string[] }>("POST", "/dives/add", { dives: [dive] });
+  if (added.includes(id)) return dive;
+  const stored = (await listDives()).find((other) => other.id === id);
+  // Not what this form sent, so it was changed elsewhere since.
+  if (!stored || ![...sent, fields].some((one) => same(one, stored.fields))) {
+    throw new ApiError(
+      "This dive was saved before, and then changed somewhere else. Look for it in your dives.",
+      409,
+    );
+  }
+  return same(stored.fields, fields) ? stored : updateDive(toDive(stored), fields);
+}
+
 /** Sends only what differs from the dive's imports, which an edit never changes. */
 export async function updateDive({ stored }: Dive, fields: DiveFields): Promise<StoredDive> {
   const { id, version } = stored;

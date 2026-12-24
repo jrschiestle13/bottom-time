@@ -80,7 +80,6 @@ describe("the login", () => {
     const env = { ...ENV } as unknown as Env;
     for (const [method, path] of [
       ["GET", "/api/dives"],
-      ["POST", "/api/dives"],
       ["POST", "/api/dives/add"],
       ["POST", "/api/dives/regroup"],
       ["PUT", "/api/dives/one"],

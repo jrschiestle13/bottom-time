@@ -1,14 +1,7 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { SavedDive } from "../core/backup";
-import type { DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
-import {
-  type SourceFiles,
-  type SourceKind,
-  type StoredDive,
-  sourceName,
-  type Typed,
-} from "../core/source";
+import { type SourceFiles, type SourceKind, sourceName, type Typed } from "../core/source";
 
 /** Characters of a file in one row. D1 allows 2 MB in a row, and in a value sent with a statement. */
 const PART = 900_000;
@@ -34,15 +27,6 @@ export async function listDives(db: D1Database): Promise<string> {
 
 export async function hasDive(db: D1Database, id: string): Promise<boolean> {
   return (await db.prepare("SELECT 1 FROM dives WHERE id = ?").bind(id).first()) !== null;
-}
-
-export async function createDive(db: D1Database, fields: DiveFields): Promise<StoredDive> {
-  const id = crypto.randomUUID();
-  await db
-    .prepare("INSERT INTO dives (id, data) VALUES (?, ?)")
-    .bind(id, JSON.stringify(fields))
-    .run();
-  return { id, version: 1, fields, sources: [] };
 }
 
 /** Replaces everything typed. Returns false if the dive is gone or has changed since `version`. */

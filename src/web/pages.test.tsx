@@ -48,9 +48,9 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   if (address.includes("/sources/")) return Response.json({ original: "" });
   if (method === "GET") return Response.json(log);
   if (method === "POST") {
-    const added = dive(`dive-${log.length + 1}`, sent);
-    log.push(added);
-    return Response.json(added, { status: 201 });
+    const added = sent.dives.filter((one: StoredDive) => !log.some(({ id }) => id === one.id));
+    log.push(...added);
+    return Response.json({ added: added.map(({ id }: StoredDive) => id) });
   }
   const id = address.split("/").at(-1);
   const old = log.find((one) => one.id === id);
@@ -101,7 +101,7 @@ describe("adding a dive", () => {
   it("saves one with nothing filled in, and shows it", async () => {
     const user = open("/dives/new");
     await user.click(await screen.findByRole("button", { name: "Save dive" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
     expect(log[1]?.fields).toEqual({});
   });
 
@@ -117,7 +117,7 @@ describe("adding a dive", () => {
     fireEvent.click(button);
     await user.type(screen.getByLabelText("Dive site"), "{Enter}");
     release();
-    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
     expect(sent("POST")).toHaveLength(1);
   });
 
@@ -141,6 +141,48 @@ describe("adding a dive", () => {
     instead = undefined;
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await waitFor(() => expect(log[1]?.fields).toEqual({ siteName: "Karpata" }));
+  });
+
+  /** Saves one, but the answer gets lost on the way back. */
+  const saveUnheard = async () => {
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Dive site"), "Karpata");
+    answer.mockImplementationOnce(async (address, init) => {
+      await answer(address, init);
+      throw new TypeError("Failed to fetch");
+    });
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await screen.findByText(/may not be saved yet/);
+    expect(log[1]?.fields).toEqual({ siteName: "Karpata" });
+    return user;
+  };
+
+  it("adds one dive, with what was changed, when the first answer was lost", async () => {
+    const user = await saveUnheard();
+    await user.type(screen.getByLabelText("Dive site"), " North");
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
+    expect(log.map(({ fields }) => fields.siteName)).toEqual(["Salt Pier", "Karpata North"]);
+  });
+
+  it("doesn't save over what was changed elsewhere after a lost answer", async () => {
+    const user = await saveUnheard();
+    log = log.map((one, index) =>
+      index === 1 ? { ...one, version: 2, fields: { siteName: "Changed elsewhere" } } : one,
+    );
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect(await screen.findByText(/changed somewhere else/)).toBeTruthy();
+    expect(log.map(({ fields }) => fields.siteName)).toEqual(["Salt Pier", "Changed elsewhere"]);
+  });
+
+  it("adds two dives with Save and add the next", async () => {
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Dive site"), "Karpata");
+    await user.click(screen.getByRole("button", { name: "Save and add the next" }));
+    await screen.findByText(/^Saved Karpata/);
+    await user.type(screen.getByLabelText("Dive site"), "Oil Slick Leap");
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(log).toHaveLength(3));
   });
 
   it("fills in a site dived before", async () => {
@@ -511,7 +553,7 @@ describe("without a connection", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.queryByText(/This copy is from/)).toBeNull());
     await user.click(await screen.findByRole("button", { name: "Save dive" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
     answerLate();
     await new Promise((done) => setTimeout(done, 50));
     expect(screen.queryByText("Nothing here")).toBeNull();
@@ -534,8 +576,8 @@ describe("without a connection", () => {
     expect(calls).toHaveLength(asked);
     instead = undefined;
     arrive();
-    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
-    expect(calls.slice(asked)).toEqual(["POST /api/dives"]);
+    await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
+    expect(calls.slice(asked)).toEqual(["POST /api/dives/add"]);
   }, 10_000);
 
   it("keeps a dive that is saved while the log is still loading", async () => {
@@ -552,7 +594,7 @@ describe("without a connection", () => {
     await waitFor(() => expect(log).toHaveLength(2));
     arrive();
     await waitFor(() => expect(calls.filter((call) => call === "GET /api/dives")).toHaveLength(2));
-    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
     expect(await screen.findByRole("link", { name: "Edit" })).toBeTruthy();
   });
 

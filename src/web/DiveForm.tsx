@@ -43,11 +43,13 @@ interface PageProps {
 export function AddDivePage({ setUnsaved }: PageProps) {
   const { dives, add } = useLog();
   const [, navigate] = useLocation();
-  // A new key gives a new form after saving one.
-  const [start, setStart] = useState<{ key: number; fields: DiveFields; saved?: string }>({
-    key: 0,
+  // A new one gives a new form after saving. Its dive has an id before it is sent, so that trying again after a lost
+  // answer doesn't add it twice.
+  const [start, setStart] = useState<{ id: string; fields: DiveFields; saved?: string }>(() => ({
+    id: crypto.randomUUID(),
     fields: {},
-  });
+  }));
+  const sent = useRef<DiveFields[]>([]);
   const last = dives?.at(-1);
 
   return (
@@ -55,20 +57,24 @@ export function AddDivePage({ setUnsaved }: PageProps) {
       <title>Add a dive · Bottom Time</title>
       <h1 className="heading">Add a dive</h1>
       <DiveForm
-        key={start.key}
+        key={start.id}
         initial={start.fields}
         setUnsaved={setUnsaved}
         status={start.saved}
         trip={start.saved || !last ? undefined : sameTrip(fieldsOf(last))}
         onSave={async (fields, another) => {
-          const { id } = await add(fields);
+          const { id } = start;
+          const before = sent.current;
+          sent.current = [...before, fields];
+          await add(id, fields, before);
           return () => {
             if (!another) return navigate(`/dives/${id}`);
-            setStart(({ key }) => ({
-              key: key + 1,
+            sent.current = [];
+            setStart({
+              id: crypto.randomUUID(),
               fields: sameTrip(fields),
               saved: `Saved ${fields.siteName ?? "the dive"}. Here is the next one, on the same trip.`,
-            }));
+            });
             window.scrollTo(0, 0);
           };
         }}
