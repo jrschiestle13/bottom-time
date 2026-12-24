@@ -30,7 +30,8 @@ pressure and SSI the size.
 
 Two dives are offered as one, side by side, when their times overlap, or when they have the same date and
 what is known of depth (within 1.5 m or 10%) and dive time (within 5 minutes or 10%) agrees. If both have times
-that don't overlap, depth and dive time both have to agree, which catches a clock left on home time.
+that don't overlap, depth and dive time both have to agree, which catches a clock left on home time. A dive
+that overlaps with another is only offered with that one, unless their depth or dive time disagrees or the owner said that they are different.
 Times are compared as clocks at the dive site, since SSI has no offset. Two dives from the same kind of
 import are never offered, nor anything on a day that, with the next, has more than 50 dives. Nothing merges
 by itself.
@@ -71,9 +72,10 @@ Reef". The `sites` table and `dives.site_id` were made for the other way, and ar
 
 A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
 id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
-moment the dive started. SSI isn't known to give one either, so there it is the date and time, or for
-want of a time the date, site, depth and dive time, and a count if that still isn't unique. Changing one of
-those in SSI makes it a new dive here. The dive number is no use: adding an older dive may move it along.
+moment the dive started. SSI's do. Should one lack it, its key is the date and time, or for
+want of a time the date, site, depth and dive time, and a count if that still isn't unique. The dive number is no use:
+adding an older dive may move it along.
+What is corrected in the other app after importing doesn't come through: the dive is already here, so its import stays as it was.
 
 `source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
 An SSI export holds the whole logbook, so each dive gets its own part of it.
