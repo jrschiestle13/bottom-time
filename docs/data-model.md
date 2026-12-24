@@ -43,20 +43,24 @@ All optional except the id.
 | Group        | Fields                                                                                  |
 | ------------ | --------------------------------------------------------------------------------------- |
 | When         | date (may be only a year, or year and month), local entry time, UTC offset, dive number |
-| Where        | site (its own record: name, position, country, water body), entry and exit positions    |
+| Where        | site, place and country as text, and a position. Later a site is its own record         |
 | Measurements | duration, max and average depth, min and max water temperature, air temperature         |
 | Conditions   | visibility, current, waves, weather, water type, entry type                             |
 | Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes, tags                                                                     |
-| Wildlife     | species (linked to a reference record), count, notes. Free text allowed                 |
+| Wildlife     | names today. Later a count, notes and a link to a reference record                      |
 | Media        | photos and videos, or credited reference images                                         |
 | Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
 | Route        | points in metres east, north and down from an origin position                           |
 
+A tank's size is its water volume in litres, whatever units are shown. American tanks are named by the gas
+they hold, which can't be converted without knowing their working pressure.
+
 ## Rules
 
-- **Metric**: metres, °C, bar, litres, kg, seconds. Converted only for display.
+- **Metric**: metres, °C, bar, litres, kg, seconds. Converted only for display. A typed value is
+  converted once, when it is typed; opening and saving a dive never rounds it.
 - **Time** is the clock on the wall at the dive site, plus a UTC offset if known. Old logs often have
   no offset, and guessing one would shift the dive.
 - **Missing is missing.** 0 °C and "unknown" are different.

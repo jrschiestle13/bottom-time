@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import { logbook } from "../../fixtures/logbook";
+import type { DiveFields } from "./dive";
+import { fromDraft, sameTrip, setNumber, setText, switchUnits, toDraft } from "./draft";
+
+const empty = () => toDraft({}, "metric");
+const fieldsOf = (result: ReturnType<typeof fromDraft>) => {
+  if ("errors" in result) throw new Error(JSON.stringify(result.errors));
+  return result.fields;
+};
+const errorsOf = (result: ReturnType<typeof fromDraft>) =>
+  "errors" in result ? result.errors : {};
+
+const FULL: DiveFields = {
+  date: "2026-03-05",
+  entryTime: "10:05",
+  utcOffsetMinutes: -240,
+  diveNumber: 14,
+  siteName: "Salt Pier",
+  place: "Bonaire",
+  country: "Caribbean Netherlands",
+  latitude: 12.083411,
+  longitude: -68.281666,
+  durationSeconds: 2657,
+  maxDepthMeters: 28.43,
+  avgDepthMeters: 14.07,
+  minWaterTempCelsius: 26.4,
+  maxWaterTempCelsius: 27.6,
+  airTempCelsius: 30,
+  visibilityMeters: 25,
+  current: "light",
+  waterType: "salt",
+  entryType: "shore",
+  tanks: [
+    { volumeLiters: 11.1, material: "aluminium", oxygenPercent: 32, startBar: 207.8, endBar: 62 },
+    { oxygenPercent: 50 },
+  ],
+  weightKilograms: 5.5,
+  suit: "3 mm",
+  buddies: ["Someone"],
+  guide: "Someone else",
+  diveCenter: "Made Up Divers",
+  wildlife: [{ name: "Seahorse" }],
+  rating: 5,
+  notes: "Two\n\nparagraphs.",
+};
+
+describe("the dive form", () => {
+  it("saves nothing when nothing is filled in", () => {
+    expect(fieldsOf(fromDraft(empty()))).toEqual({});
+  });
+
+  it.each(["metric", "imperial"] as const)(
+    "opens and saves without changing anything, in %s",
+    (units) => {
+      for (const dive of [FULL, ...logbook.map((made) => made.dive)]) {
+        expect(fieldsOf(fromDraft(toDraft(dive, units), dive))).toEqual(dive);
+      }
+    },
+  );
+
+  it("keeps zero, and removes a field that was cleared", () => {
+    const draft = setNumber(empty(), "minWaterTempCelsius", "0", "metric");
+    expect(fieldsOf(fromDraft(draft))).toEqual({ minWaterTempCelsius: 0 });
+    const cleared = setNumber(
+      toDraft({ maxDepthMeters: 18 }, "metric"),
+      "maxDepthMeters",
+      " ",
+      "metric",
+    );
+    expect(fieldsOf(fromDraft(cleared, { maxDepthMeters: 18 }))).toEqual({});
+  });
+
+  it("stores imperial entries as metric", () => {
+    let draft = setNumber(empty(), "maxDepthMeters", "60", "imperial");
+    draft = setNumber(draft, "minWaterTempCelsius", "81", "imperial");
+    draft = setNumber(draft, "startBar", "3000", "imperial");
+    const fields = fieldsOf(fromDraft(draft));
+    expect(fields.maxDepthMeters).toBe(18.288);
+    expect(fields.minWaterTempCelsius).toBeCloseTo(27.22, 2);
+    expect(fields.tanks?.[0]?.startBar).toBeCloseTo(206.8, 1);
+  });
+
+  it("switches units without losing precision", () => {
+    let draft = setNumber(empty(), "maxDepthMeters", "60", "imperial");
+    draft = setNumber(draft, "durationSeconds", "about 40", "imperial");
+    draft = switchUnits(draft, "metric");
+    expect(draft.numbers.maxDepthMeters.text).toBe("18.3");
+    expect(draft.numbers.durationSeconds.text).toBe("about 40");
+    expect(switchUnits(draft, "imperial").numbers.maxDepthMeters.text).toBe("60");
+  });
+
+  it("takes minutes, and a decimal comma", () => {
+    let draft = setNumber(empty(), "durationSeconds", "51", "metric");
+    draft = setNumber(draft, "maxDepthMeters", "18,3", "metric");
+    expect(fieldsOf(fromDraft(draft))).toEqual({ durationSeconds: 3060, maxDepthMeters: 18.3 });
+  });
+
+  it.each([
+    ["2014", "", "", "2014"],
+    ["2014", "06", "", "2014-06"],
+    ["2014", "06", "3", "2014-06-03"],
+  ])("takes a date as precise as is known: %s %s %s", (year, month, day, date) => {
+    let draft = setText(empty(), "year", year);
+    draft = setText(setText(draft, "month", month), "day", day);
+    expect(fieldsOf(fromDraft(draft))).toEqual({ date });
+  });
+
+  it("says what is wrong, on the field where it is", () => {
+    const date = (year: string, month: string, day: string) =>
+      errorsOf(
+        fromDraft(setText(setText(setText(empty(), "year", year), "month", month), "day", day)),
+      );
+    expect(date("14", "", "")).toHaveProperty("year");
+    expect(date("", "06", "")).toHaveProperty("year");
+    expect(date("2014", "", "3")).toHaveProperty("month");
+    expect(date("2014", "02", "30")).toHaveProperty("day");
+    const number = (key: "maxDepthMeters" | "startBar", text: string) =>
+      errorsOf(fromDraft(setNumber(empty(), key, text, "metric")));
+    expect(number("maxDepthMeters", "deep")).toHaveProperty("maxDepthMeters");
+    expect(number("maxDepthMeters", "-3").maxDepthMeters).toContain("below zero");
+    expect(number("startBar", "3000").startBar).toContain("unit");
+  });
+
+  it("carries over what stays the same on a trip, and nothing about the dive itself", () => {
+    expect(sameTrip(FULL)).toEqual({
+      date: FULL.date,
+      utcOffsetMinutes: FULL.utcOffsetMinutes,
+      place: FULL.place,
+      country: FULL.country,
+      waterType: FULL.waterType,
+      weightKilograms: FULL.weightKilograms,
+      suit: FULL.suit,
+      buddies: FULL.buddies,
+      guide: FULL.guide,
+      diveCenter: FULL.diveCenter,
+    });
+    expect(sameTrip({})).toEqual({});
+  });
+});

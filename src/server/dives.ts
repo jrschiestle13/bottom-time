@@ -13,8 +13,9 @@ const COLUMNS = "id, version, data";
 // one odd row must not hide the rest of the log.
 const toDive = (row: Row): Dive => ({ ...JSON.parse(row.data), id: row.id, version: row.version });
 
+/** Every dive, in the order they were added. */
 export async function listDives(db: D1Database): Promise<Dive[]> {
-  const { results } = await db.prepare(`SELECT ${COLUMNS} FROM dives`).all<Row>();
+  const { results } = await db.prepare(`SELECT ${COLUMNS} FROM dives ORDER BY rowid`).all<Row>();
   return results.map(toDive);
 }
 

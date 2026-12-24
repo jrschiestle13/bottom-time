@@ -3,7 +3,7 @@
 A personal scuba dive log: a globe of everywhere you've dived, depth profiles and
 underwater routes from a dive computer, and QR codes for sharing dives with buddies.
 
-**Status:** planning. The app is an empty shell; the plan is in [docs/](docs/) and the
+**Status:** early. Dives can be added and edited by hand; the plan for the rest is in [docs/](docs/) and the
 [issues](https://github.com/jrschiestle13/bottom-time/issues).
 
 ## Principles

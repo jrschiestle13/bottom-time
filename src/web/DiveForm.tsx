@@ -1,0 +1,471 @@
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useLocation } from "wouter";
+import type { Dive, DiveFields } from "../core/dive";
+import {
+  type Draft,
+  type Errors,
+  type FieldKey,
+  fieldsOf,
+  fromDraft,
+  NUMBERS,
+  type NumberKey,
+  sameTrip,
+  setNumber,
+  setText,
+  switchUnits,
+  type TextKey,
+  toDraft,
+} from "../core/draft";
+import { unitFor } from "../core/units";
+import { NotFound } from "./App";
+import "./DiveForm.css";
+import { messageOf, useLog } from "./log";
+import { UnitsSwitch, useUnits } from "./units";
+
+interface PageProps {
+  setUnsaved: (unsaved: boolean) => void;
+}
+
+export function AddDivePage({ setUnsaved }: PageProps) {
+  const { dives, add } = useLog();
+  const [, navigate] = useLocation();
+  // A new key gives a new form: filled in from the last dive, or emptied after saving one.
+  const [start, setStart] = useState<{ key: number; fields: DiveFields; saved?: string }>({
+    key: 0,
+    fields: {},
+  });
+  const last = dives?.at(-1);
+  const trip = last && sameTrip(fieldsOf(last));
+
+  return (
+    <>
+      <h1 className="heading">Add a dive</h1>
+      <DiveForm
+        key={start.key}
+        initial={start.fields}
+        setUnsaved={setUnsaved}
+        status={start.saved}
+        intro={(untouched) =>
+          untouched &&
+          !start.saved &&
+          trip &&
+          Object.keys(trip).length > 0 && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => setStart(({ key }) => ({ key: key + 1, fields: trip }))}
+            >
+              Same trip as the last one
+            </button>
+          )
+        }
+        onSave={async (fields, another) => {
+          await add(fields);
+          setUnsaved(false);
+          if (!another) return navigate("/dives");
+          setStart(({ key }) => ({
+            key: key + 1,
+            fields: sameTrip(fields),
+            saved: `Saved ${fields.siteName ?? "the dive"}. Here is the next one, on the same trip.`,
+          }));
+          window.scrollTo(0, 0);
+        }}
+      />
+    </>
+  );
+}
+
+export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
+  const { dives, update, remove } = useLog();
+  const [, navigate] = useLocation();
+  // The copy being edited. Later changes elsewhere must not slip under it.
+  const [dive, setDive] = useState<Dive>();
+  const loaded = dives?.find((other) => other.id === id);
+  if (!dive && loaded) setDive(loaded);
+  if (!dive) return dives ? <NotFound /> : <h1 className="heading">Edit dive</h1>;
+
+  return (
+    <>
+      <h1 className="heading">Edit dive</h1>
+      <DiveForm
+        initial={fieldsOf(dive)}
+        setUnsaved={setUnsaved}
+        onSave={async (fields) => {
+          await update(dive, fields);
+          setUnsaved(false);
+          navigate("/dives");
+        }}
+        onDelete={async () => {
+          await remove(dive);
+          setUnsaved(false);
+          navigate("/dives");
+        }}
+      />
+    </>
+  );
+}
+
+interface FormProps extends PageProps {
+  initial: DiveFields;
+  /** Said at the top, such as that the last dive was saved. */
+  status?: string | undefined;
+  intro?: (untouched: boolean) => ReactNode;
+  onSave: (fields: DiveFields, another: boolean) => Promise<void>;
+  /** Given when the dive already exists. */
+  onDelete?: () => Promise<void>;
+}
+
+const MONTHS = Array.from({ length: 12 }, (_, month): [string, string] => [
+  String(month + 1).padStart(2, "0"),
+  new Date(2000, month, 1).toLocaleString("en", { month: "long" }),
+]);
+
+const COMMON: FieldKey[] = [
+  "siteName",
+  "place",
+  "country",
+  "year",
+  "month",
+  "day",
+  "entryTime",
+  "maxDepthMeters",
+  "durationSeconds",
+  "minWaterTempCelsius",
+  "rating",
+  "notes",
+];
+
+function DiveForm({ initial, status, intro, setUnsaved, onSave, onDelete }: FormProps) {
+  const [units] = useUnits();
+  const [draft, setDraft] = useState(() => toDraft(initial, units));
+  const [shownUnits, setShownUnits] = useState(units);
+  const [touched, setTouched] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [problem, setProblem] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(() => usesMore(draft));
+  const form = useRef<HTMLFormElement>(null);
+
+  if (shownUnits !== units) {
+    setShownUnits(units);
+    setDraft(switchUnits(draft, units));
+  }
+
+  const change = (next: Draft, key: FieldKey) => {
+    setDraft(next);
+    setTouched(true);
+    setUnsaved(true);
+    setErrors(({ [key]: _fixed, ...others }) => others);
+  };
+
+  useEffect(() => {
+    if (!touched) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [touched]);
+
+  // Take the reader to the first mistake, once it is on the page.
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => {
+    if (refusals) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refusals]);
+
+  // After "Save and add the next", carry on typing.
+  useEffect(() => {
+    if (status) form.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [status]);
+
+  const attempt = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await work();
+    } catch (error) {
+      setProblem(messageOf(error));
+      setBusy(false);
+    }
+  };
+
+  const save = (another: boolean) => {
+    const result = fromDraft(draft, initial);
+    if ("errors" in result) {
+      setErrors(result.errors);
+      setRefusals((count) => count + 1);
+      setProblem("Not saved yet. Fix the fields marked above.");
+      if (Object.keys(result.errors).some((key) => !COMMON.includes(key as FieldKey))) {
+        setOpen(true);
+      }
+      return;
+    }
+    attempt(() => onSave(result.fields, another));
+  };
+
+  const text = (key: TextKey, label: string, props: Partial<TextProps> = {}) => (
+    <TextField
+      label={label}
+      value={draft.texts[key]}
+      error={errors[key]}
+      onChange={(value) => change(setText(draft, key, value), key)}
+      {...props}
+    />
+  );
+  const number = (key: NumberKey, label: string, hint?: string) => (
+    <TextField
+      label={label}
+      unit={unitFor(NUMBERS[key], units).symbol}
+      hint={hint}
+      // Phones leave the minus sign off their number pads.
+      inputMode={CAN_BE_NEGATIVE.includes(key) ? "text" : "decimal"}
+      value={draft.numbers[key].text}
+      error={errors[key]}
+      onChange={(value) => change(setNumber(draft, key, value, units), key)}
+    />
+  );
+  const choice = (key: TextKey, label: string, options: [string, string][]) => (
+    <SelectField
+      label={label}
+      options={options}
+      value={draft.texts[key]}
+      error={errors[key]}
+      onChange={(value) => change(setText(draft, key, value), key)}
+    />
+  );
+
+  return (
+    <form
+      ref={form}
+      className="form"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(false);
+      }}
+    >
+      <div className="form-top">
+        <p role="status">{status ?? "Fill in what you know. Everything can be left empty."}</p>
+        {intro?.(!touched)}
+        <UnitsSwitch />
+      </div>
+
+      <div className="fields">
+        {text("siteName", "Dive site", { className: "field-wide field-name" })}
+        {text("place", "Island, town or area")}
+        {text("country", "Country")}
+        {text("year", "Year", { inputMode: "numeric" })}
+        {choice("month", "Month", MONTHS)}
+        {text("day", "Day", { inputMode: "numeric" })}
+        {text("entryTime", "Time in, at the dive site", { type: "time" })}
+        {number("maxDepthMeters", "Deepest")}
+        {number("durationSeconds", "Dive time")}
+        {number("minWaterTempCelsius", "Coldest water")}
+        {choice(
+          "rating",
+          "Rating",
+          ["1", "2", "3", "4", "5"].map((stars) => [stars, `${stars} of 5`]),
+        )}
+        {text("notes", "Notes", { rows: 4, className: "field-wide" })}
+      </div>
+
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary>More details</summary>
+        <Group title="Conditions">
+          {number("maxWaterTempCelsius", "Warmest water")}
+          {number("airTempCelsius", "Air")}
+          {number("visibilityMeters", "Visibility")}
+          {choice("current", "Current", [
+            ["none", "None"],
+            ["light", "Light"],
+            ["moderate", "Moderate"],
+            ["strong", "Strong"],
+          ])}
+          {choice("waterType", "Water", [
+            ["salt", "Salt"],
+            ["fresh", "Fresh"],
+            ["brackish", "Brackish"],
+          ])}
+          {choice("entryType", "Entry", [
+            ["shore", "Shore"],
+            ["boat", "Boat"],
+          ])}
+        </Group>
+        <Group title="Gas and gear">
+          {number("startBar", "Pressure at the start")}
+          {number("endBar", "Pressure at the end")}
+          {number("oxygenPercent", "Oxygen", "Air is 21")}
+          {number("volumeLiters", "Tank size", "An aluminium 80 is 11.1")}
+          {choice("material", "Tank material", [
+            ["steel", "Steel"],
+            ["aluminium", "Aluminium"],
+          ])}
+          {number("weightKilograms", "Weight")}
+          {text("suit", "Suit")}
+        </Group>
+        <Group title="People and wildlife">
+          {text("buddies", "Buddies", { rows: 3, hint: "One on each line" })}
+          {text("wildlife", "Seen", { rows: 3, hint: "One on each line" })}
+          {text("guide", "Guide")}
+          {text("diveCenter", "Dive centre")}
+        </Group>
+        <Group title="Record">
+          {number("diveNumber", "Dive number")}
+          {number("avgDepthMeters", "Average depth")}
+          {number("latitude", "Latitude", "South is negative")}
+          {number("longitude", "Longitude", "West is negative")}
+        </Group>
+      </details>
+
+      {problem && (
+        <p role="alert" className="form-problem">
+          {problem}
+        </p>
+      )}
+      <div className="form-actions">
+        <button type="submit" className="button button-main" disabled={busy}>
+          Save dive
+        </button>
+        {onDelete ? (
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm("Delete this dive for good?")) attempt(onDelete);
+            }}
+          >
+            Delete dive
+          </button>
+        ) : (
+          <button type="button" className="button" disabled={busy} onClick={() => save(true)}>
+            Save and add the next
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+const CAN_BE_NEGATIVE: NumberKey[] = [
+  "minWaterTempCelsius",
+  "maxWaterTempCelsius",
+  "airTempCelsius",
+  "latitude",
+  "longitude",
+];
+
+/** Whether anything under "More details" is filled in. */
+const usesMore = ({ texts, numbers }: Draft) =>
+  [...Object.entries(texts), ...Object.entries(numbers).map(([key, { text }]) => [key, text])].some(
+    ([key, text]) => text && !COMMON.includes(key as FieldKey),
+  );
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="group">
+      <legend>{title}</legend>
+      <div className="fields">{children}</div>
+    </fieldset>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  value: string;
+  error?: string | undefined;
+  hint?: string | undefined;
+  unit?: string | undefined;
+  className?: string;
+  onChange: (value: string) => void;
+}
+
+/** A label, whatever `children` draws, and the hint or error that belongs to it. */
+function Field({
+  label,
+  error,
+  hint,
+  unit,
+  className = "",
+  children,
+}: Omit<FieldProps, "value" | "onChange"> & {
+  children: (props: {
+    id: string;
+    "aria-invalid": boolean;
+    "aria-describedby": string | undefined;
+  }) => ReactNode;
+}) {
+  const id = useId();
+  const note = error ?? hint;
+  return (
+    <div className={`field ${className}`}>
+      <label htmlFor={id}>
+        {label}
+        {unit && <span className="field-unit"> ({unit})</span>}
+      </label>
+      {children({
+        id,
+        "aria-invalid": error !== undefined,
+        "aria-describedby": note && `${id}-note`,
+      })}
+      {note && (
+        <p id={`${id}-note`} className={error ? "field-error" : "field-hint"}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
+
+interface TextProps extends FieldProps {
+  type?: "text" | "time";
+  inputMode?: "text" | "numeric" | "decimal";
+  /** More than one line. */
+  rows?: number;
+}
+
+function TextField({ value, onChange, type = "text", inputMode, rows, ...field }: TextProps) {
+  return (
+    <Field {...field}>
+      {(props) =>
+        rows ? (
+          <textarea
+            {...props}
+            rows={rows}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        ) : (
+          <input
+            {...props}
+            type={type}
+            inputMode={inputMode}
+            autoComplete="off"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        )
+      }
+    </Field>
+  );
+}
+
+function SelectField({
+  value,
+  onChange,
+  options,
+  ...field
+}: FieldProps & { options: [value: string, label: string][] }) {
+  return (
+    <Field {...field}>
+      {(props) => (
+        <select {...props} value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">–</option>
+          {options.map(([option, name]) => (
+            <option key={option} value={option}>
+              {name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
