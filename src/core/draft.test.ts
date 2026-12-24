@@ -11,8 +11,8 @@ import {
   setText,
   switchUnits,
   toDraft,
+  undoPick,
 } from "./draft";
-import type { SiteFields } from "./places";
 
 const empty = () => toDraft({}, "metric");
 const fieldsOf = (result: ReturnType<typeof fromDraft>) => {
@@ -171,26 +171,45 @@ describe("the dive form", () => {
     });
   });
 
-  it("changes to another site without mixing the two", () => {
-    const belize = { siteName: "Blue Hole", country: "Belize", latitude: 17.3, longitude: -87.5 };
-    const palau = { siteName: "Blue Corner", place: "Koror", latitude: 7.1, longitude: 134.2 };
-    const pier = { siteName: "Pier" };
-    const pick = (draft: Draft, site: SiteFields, before?: SiteFields) =>
-      pickSite(draft, site, before, "metric");
-    const first = pick(empty(), belize);
-    expect(fieldsOf(fromDraft(first))).toEqual(belize);
-    expect(fieldsOf(fromDraft(pick(first, palau, belize)))).toEqual(palau);
-    expect(fieldsOf(fromDraft(pick(first, pier, belize)))).toEqual(pier);
+  const belize = { siteName: "Blue Hole", country: "Belize", latitude: 17.3, longitude: -87.5 };
+  const palau = { siteName: "Blue Corner", place: "Koror", latitude: 7.1, longitude: 134.2 };
+  const saved = (draft: Draft) => fieldsOf(fromDraft(draft));
 
-    // What was there already.
-    const typed = setText(setNumber(empty(), "latitude", "7", "metric"), "country", "Belize");
-    expect(fieldsOf(fromDraft(pick(typed, pier)))).toEqual({
-      ...pier,
-      country: "Belize",
-      latitude: 7,
+  it("fills in a site without mixing it with another", () => {
+    const other = toDraft(belize, "metric");
+    expect(saved(pickSite(other, palau, "metric", false))).toEqual(palau);
+    const { latitude, longitude } = belize;
+    expect(saved(pickSite(other, palau, "metric", true))).toEqual({
+      ...palau,
+      latitude,
+      longitude,
     });
-    const { place, siteName } = palau;
-    expect(fieldsOf(fromDraft(pick(typed, palau)))).toEqual({ place, siteName, latitude: 7 });
+    // Nothing is known about where this one is.
+    expect(saved(pickSite(other, { siteName: "Pier" }, "metric", false))).toEqual({
+      siteName: "Pier",
+      country: "Belize",
+    });
+  });
+
+  it("puts back what was there before a site was picked", () => {
+    const before = toDraft(
+      { siteName: "Blue", place: "Bonaire", latitude: 12, longitude: -68 },
+      "metric",
+    );
+    const after = pickSite(before, palau, "metric", false);
+    const renamed = setText(after, "siteName", "Blue Cave");
+    expect(saved(undoPick(renamed, { before, after }))).toEqual({
+      siteName: "Blue Cave",
+      place: "Bonaire",
+      latitude: 12,
+      longitude: -68,
+    });
+    const corrected = setText(setNumber(after, "latitude", "7.2", "metric"), "country", "Palau");
+    expect(saved(undoPick(corrected, { before, after }))).toEqual({
+      ...palau,
+      country: "Palau",
+      latitude: 7.2,
+    });
   });
 
   it("carries over what stays the same on a trip, and nothing about the dive itself", () => {

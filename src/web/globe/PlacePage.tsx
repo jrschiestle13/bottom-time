@@ -83,7 +83,7 @@ export function PlacePage() {
   return (
     <>
       <title>Put on the map · Bottom Time</title>
-      <h1 className="heading">Put on the map</h1>
+      <h1 className="heading">Where?</h1>
       <LoadProblem />
       {dives && !group && (
         <div className="notice">
@@ -185,7 +185,10 @@ function aboutOf({ place, dives }: Unplaced): string {
 
 /** What the pin says, or what to do before it says anything. */
 function spotOf({ start }: Unplaced, spot: Spot | undefined): string {
-  if (!spot) return "Zoom in or tap until the pin is where you dived.";
+  if (!spot) {
+    const how = start ? "Move the map or tap" : "Zoom in or tap";
+    return `${how} until the pin is where you dived.`;
+  }
   const [longitude, latitude] = spot.position;
   if (start && distanceKm(start.position, spot.position) < 0.002) {
     return start.from === "dive"

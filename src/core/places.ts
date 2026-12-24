@@ -70,13 +70,14 @@ function isNear(dive: Dive, dives: Dive[]): boolean {
 /** Every dive under its place, the most recently dived place first. */
 export function groupByPlace(dives: Dive[]): Place[] {
   const newest = oldestFirst(dives).toReversed();
-  const groups: { key: string; name: string | undefined; dives: Dive[] }[] = [];
+  const groups: { key: string; name: string | undefined; plainName?: string; dives: Dive[] }[] = [];
   for (const dive of newest) {
     const name = placeOf(dive);
     if (name === undefined) continue;
+    const plainName = plain(name);
     const group = groups.find(
       (other) =>
-        plain(other.name ?? "") === plain(name) &&
+        other.plainName === plainName &&
         (sameCountry(dive, other.dives) || isNear(dive, other.dives)),
     );
     if (group) {
@@ -84,14 +85,14 @@ export function groupByPlace(dives: Dive[]): Place[] {
       continue;
     }
     const taken = groups.some((other) => other.key === name);
-    groups.push({ key: taken ? `${name}/${dive.id}` : name, name, dives: [dive] });
+    groups.push({ key: taken ? `${name}/${dive.id}` : name, name, plainName, dives: [dive] });
   }
   // There is a Santa Maria in the Azores and one in Cape Verde.
-  const names = groups.map(({ name = "" }) => plain(name));
+  const times = new Map<string | undefined, number>();
+  for (const { plainName } of groups) times.set(plainName, (times.get(plainName) ?? 0) + 1);
   for (const group of groups) {
-    const name = plain(group.name ?? "");
     const country = group.dives.find((dive) => dive.country)?.country;
-    if (country && names.filter((other) => other === name).length > 1) {
+    if (country && (times.get(group.plainName) ?? 0) > 1) {
       group.name = `${group.name}, ${country}`;
     }
   }
@@ -184,19 +185,29 @@ export interface Unplaced {
   start: { position: Position; from: "dive" | "site" | "area" } | undefined;
 }
 
-/** The dives at each named site. Without a place, the same name can still be another site. */
+/**
+ * The dives with the same site name at the same place, as far as they say where that is. A dive that
+ * doesn't name its country joins the others only if they are all in one.
+ */
 function bySite(dives: Dive[]): Dive[][] {
   const sites = new Map<string, Dive[][]>();
-  for (const dive of dives) {
+  const isVague = ({ country }: Dive) => !country;
+  for (const dive of [...dives.filter((dive) => !isVague(dive)), ...dives.filter(isVague)]) {
     if (dive.siteName === undefined) continue;
-    const key = `${plain(dive.siteName)}/${plain(placeOf(dive) ?? "")}`;
+    const key = `${plain(dive.siteName)}/${plain(dive.place ?? "")}`;
     const alike = sites.get(key) ?? [];
     sites.set(key, alike);
-    const site = alike.find((others) => sameCountry(dive, others));
-    if (site) site.push(dive);
+    const fits = alike.filter((others) => sameCountry(dive, others));
+    if (fits.length === 1) fits[0]?.push(dive);
     else alike.push([dive]);
   }
-  return [...sites.values()].flat();
+  // As they came, by the first dive at each.
+  const order = new Map(dives.map((dive, index) => [dive, index]));
+  const rank = (dive: Dive | undefined) => (dive && order.get(dive)) ?? 0;
+  return [...sites.values()]
+    .flat()
+    .map((site) => site.sort((a, b) => rank(a) - rank(b)))
+    .sort(([a], [b]) => rank(a) - rank(b));
 }
 
 /** What can be placed, a site at a time, and where to start looking for each. */
@@ -210,7 +221,8 @@ function toPlace(dives: Dive[], isWanted: (dive: Dive) => boolean): Unplaced[] {
   return newest.filter(isWanted).flatMap((dive) => {
     if (done.has(dive)) return [];
     const place = placeOf(dive);
-    const site = (place !== undefined && siteOf.get(dive)) || [dive];
+    // A country can have many a "House Reef", so that alone doesn't make them one.
+    const site = (dive.place !== undefined && siteOf.get(dive)) || [dive];
     const together = site.filter(isWanted);
     for (const other of together) done.add(other);
     const own = positionOf(dive);
@@ -255,7 +267,10 @@ export function knownSites(dives: Dive[], typed: string): SiteFields[] {
         ...(siteName !== undefined && { siteName }),
         ...(place !== undefined && { place }),
         ...(country !== undefined && { country }),
-        ...(latitude !== undefined && longitude !== undefined && { latitude, longitude }),
+        // Without a place, dives with one name can still be at different sites.
+        ...((place !== undefined || site.length === 1) &&
+          latitude !== undefined &&
+          longitude !== undefined && { latitude, longitude }),
       };
     });
 }

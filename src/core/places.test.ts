@@ -157,6 +157,28 @@ describe("unplaced", () => {
     ]);
   });
 
+  it("doesn't guess between countries, or take a country for a place", () => {
+    const reef = { siteName: "House Reef" };
+    const santa = { ...reef, place: "Santa Maria" };
+    expect(
+      groups([
+        dive("a", { ...reef, country: "Egypt", date: "2009" }),
+        dive("b", { ...reef, country: "Egypt", date: "2015" }),
+        dive("c", { ...reef, country: "Egypt", date: "2022", ...at(34, 27) }),
+      ]),
+    ).toEqual([
+      ["b", "area"],
+      ["a", "area"],
+    ]);
+    const twins = [
+      dive("p", { ...santa, country: "Portugal", date: "2022", ...at(-25, 37) }),
+      dive("v", { ...santa, country: "Cape Verde", date: "2021", ...at(-23, 17) }),
+    ];
+    const vague = dive("x", { ...santa, date: "2020" });
+    expect(toPlaceOne("x", [...twins, vague])?.start?.from).not.toBe("site");
+    expect(toPlaceOne("x", [...twins.slice(0, 1), vague])?.start?.from).toBe("site");
+  });
+
   it("places one dive without the others", () => {
     const site = { siteName: "Salt Pier", place: "Bonaire" };
     const dives = [
@@ -188,6 +210,15 @@ describe("known sites", () => {
       { siteName: "Pier 6" },
       { siteName: "Île Pié" },
     ]);
+  });
+
+  it("gives no position that could be another site's", () => {
+    const reefs = [
+      dive("a", { siteName: "House Reef", country: "Egypt", date: "2022", ...at(34, 27) }),
+      dive("b", { siteName: "House Reef", country: "Egypt", date: "2015" }),
+    ];
+    expect(knownSites(reefs, "house")).toEqual([{ siteName: "House Reef", country: "Egypt" }]);
+    expect(knownSites(reefs.slice(0, 1), "house")[0]).toMatchObject({ latitude: 27 });
   });
 
   it("stays quiet until there is enough to go on", () => {

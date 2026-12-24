@@ -247,28 +247,46 @@ export function fillIn(draft: Draft, from: DiveFields, units: UnitSystem): Draft
 
 /**
  * Fills in a site that was dived before. Its place and country go together, so they replace what was
- * there. A position that is already there stays, because a watch may have measured it, unless it came
- * from the site that was picked before this one.
+ * there, and so does its position, unless the one that is there belongs to the dive itself.
  */
 export function pickSite(
   draft: Draft,
   site: SiteFields,
-  before: SiteFields | undefined,
   units: UnitSystem,
+  hasOwnPosition: boolean,
 ): Draft {
   const { texts, numbers } = toDraft(site, units);
-  const last = toDraft(before ?? {}, units);
-  const isLeft = (["latitude", "longitude"] as const).every(
-    (key) => draft.numbers[key].text === last.numbers[key].text,
-  );
-  const wasPicked = (["place", "country"] as const).every(
-    (key) => draft.texts[key] === last.texts[key],
-  );
   const { siteName, place, country } = texts;
   const { latitude, longitude } = numbers;
   return {
-    texts: { ...draft.texts, siteName, ...((place || country || wasPicked) && { place, country }) },
-    numbers: { ...draft.numbers, ...(isLeft && { latitude, longitude }) },
+    texts: { ...draft.texts, siteName, ...((place || country) && { place, country }) },
+    numbers: { ...draft.numbers, ...(!hasOwnPosition && { latitude, longitude }) },
+  };
+}
+
+/** A form before and after a site was picked. */
+export interface Pick {
+  before: Draft;
+  after: Draft;
+}
+
+/** Puts back what a pick replaced, except what was changed again since. */
+export function undoPick(draft: Draft, { before, after }: Pick): Draft {
+  const isAsPicked = (key: "place" | "country" | "latitude" | "longitude") =>
+    key === "place" || key === "country"
+      ? draft.texts[key] === after.texts[key]
+      : draft.numbers[key].text === after.numbers[key].text;
+  const { place, country } = before.texts;
+  const { latitude, longitude } = before.numbers;
+  return {
+    texts: {
+      ...draft.texts,
+      ...(isAsPicked("place") && isAsPicked("country") && { place, country }),
+    },
+    numbers: {
+      ...draft.numbers,
+      ...(isAsPicked("latitude") && isAsPicked("longitude") && { latitude, longitude }),
+    },
   };
 }
 

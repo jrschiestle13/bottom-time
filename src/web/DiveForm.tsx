@@ -11,6 +11,7 @@ import {
   fromDraft,
   NUMBERS,
   type NumberKey,
+  type Pick,
   pickSite,
   sameTrip,
   setNumber,
@@ -18,8 +19,10 @@ import {
   switchUnits,
   type TextKey,
   toDraft,
+  undoPick,
 } from "../core/draft";
 import { knownSites, type SiteFields } from "../core/places";
+import { importedFields } from "../core/source";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
@@ -86,6 +89,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
       <LoadProblem />
       {dive ? (
         <DiveForm
+          dive={dive}
           initial={fieldsOf(dive)}
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
@@ -110,6 +114,8 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
 }
 
 interface FormProps extends PageProps {
+  /** The one being edited. */
+  dive?: Dive;
   initial: DiveFields;
   /** Said at the top, such as that the last dive was saved. */
   status?: string | undefined;
@@ -141,7 +147,7 @@ const COMMON: FieldKey[] = [
   "notes",
 ];
 
-function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormProps) {
+function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }: FormProps) {
   const [units] = useUnits();
   const [draft, setDraft] = useState(() => toDraft(initial, units));
   const [shownUnits, setShownUnits] = useState(units);
@@ -152,8 +158,9 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
   const [naming, setNaming] = useState(false);
-  const [picked, setPicked] = useState<SiteFields>();
-  const sites = naming ? knownSites(dives, draft.texts.siteName) : [];
+  const [picked, setPicked] = useState<Pick>();
+  const others = dives.filter(({ id }) => id !== dive?.id);
+  const sites = naming ? knownSites(others, draft.texts.siteName) : [];
   const sitesId = useId();
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
@@ -297,9 +304,9 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
           grows: true,
           onChange: (value) => {
             // Another name after all, so what came with the one that was picked goes again.
-            const next = picked && pickSite(draft, { siteName: value }, picked, units);
+            const before = picked ? undoPick(draft, picked) : draft;
             setPicked(undefined);
-            change(next ?? setText(draft, "siteName", value), "siteName");
+            change(setText(before, "siteName", value), "siteName");
           },
         })}
         {sites.length > 0 && (
@@ -307,14 +314,15 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
             <span id={sitesId}>Dived before:</span>
             <ul aria-labelledby={sitesId}>
               {sites.map((site) => (
-                <li key={`${site.siteName}/${site.place ?? site.country}`}>
+                <li key={[site.siteName, site.place, site.country].join("/")}>
                   <button
                     type="button"
                     className="button"
                     onClick={() => {
-                      const next = pickSite(draft, site, picked, units);
+                      const before = picked ? undoPick(draft, picked) : draft;
+                      const next = pickSite(before, site, units, hasOwnPosition(before, dive));
                       change(next, "siteName");
-                      setPicked(site);
+                      setPicked({ before, after: next });
                       setNaming(false);
                       // The position is in there.
                       setOpen(open || usesMore(next));
@@ -322,7 +330,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
                       form.current?.querySelector("textarea")?.focus();
                     }}
                   >
-                    {[site.siteName, site.place ?? site.country].filter(Boolean).join(", ")}
+                    {labelOf(site, sites)}
                   </button>
                 </li>
               ))}
@@ -437,6 +445,24 @@ const CAN_BE_NEGATIVE: NumberKey[] = [
 ];
 
 /** Whether anything under "More details" is filled in. */
+/** With the country only where two would read the same. */
+function labelOf({ siteName, place, country }: SiteFields, sites: SiteFields[]): string {
+  const isTwin =
+    sites.filter((other) => other.siteName === siteName && other.place === place).length > 1;
+  return [siteName, place, (isTwin || !place) && country].filter(Boolean).join(", ");
+}
+
+/** Measured by a watch or typed just now, not left from the site the dive was at before. */
+function hasOwnPosition({ numbers }: Draft, dive: Dive | undefined): boolean {
+  const keys = ["latitude", "longitude"] as const;
+  if (keys.every((key) => numbers[key].text === "")) return false;
+  const imported = importedFields(dive?.stored.sources ?? []);
+  return keys.some(
+    (key) =>
+      dive?.[key] === undefined || dive[key] === imported[key] || numbers[key].value !== dive[key],
+  );
+}
+
 const usesMore = ({ texts, numbers }: Draft) =>
   [...Object.entries(texts), ...Object.entries(numbers).map(([key, { text }]) => [key, text])].some(
     ([key, text]) => text && !COMMON.includes(key as FieldKey),
