@@ -9,6 +9,7 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | Language         | TypeScript throughout          | One language for parsing, UI and server                                                        |
 | UI               | React + Vite                   | Best library support for the 3D and map pieces                                                 |
 | Pages            | wouter                         | Addresses for a handful of pages, in 2 KB                                                      |
+| QR codes         | uqr                            | Draws the code for the SSI app. Small, and depends on nothing else                             |
 | Validation       | Zod                            | One schema gives types and import checks                                                       |
 | Globe and map    | MapLibre GL JS                 | Has a globe that turns into a flat map as you zoom: exactly the feature wanted, in one library |
 | Dive route in 3D | three.js via react-three-fiber | Mature; the route is a coloured line in space                                                  |
