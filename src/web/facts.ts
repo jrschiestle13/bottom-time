@@ -1,6 +1,6 @@
 import { formatDate } from "../core/dates";
 import type { DiveFields } from "../core/dive";
-import type { SourceKind } from "../core/source";
+import type { Combined, Source, SourceKind } from "../core/source";
 import { format, type Measure, type UnitSystem } from "../core/units";
 
 export type Rows = [label: string, value: string][];
@@ -11,6 +11,9 @@ export const known = (rows: [string, string | false | undefined][]) =>
 
 const capital = (text: string | undefined) => text && text.charAt(0).toUpperCase() + text.slice(1);
 
+const showIn = (units: UnitSystem) => (value: number | undefined, measure: Measure) =>
+  value !== undefined && format(value, measure, units);
+
 /** What a dive has beyond its headline numbers, sorted under headings. */
 export function sectionsOf(
   dive: DiveFields,
@@ -18,8 +21,7 @@ export function sectionsOf(
   numberTanks = (dive.tanks?.length ?? 0) > 1,
 ): [title: string, rows: Rows][] {
   const { minWaterTempCelsius: cold, maxWaterTempCelsius: warm, tanks = [] } = dive;
-  const show = (value: number | undefined, measure: Measure) =>
-    value !== undefined && format(value, measure, units);
+  const show = showIn(units);
 
   const all: [string, Rows][] = [
     [
@@ -88,8 +90,7 @@ function pressures(
 
 /** Everything a dive has, as one list. */
 export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boolean): Rows {
-  const show = (value: number | undefined, measure: Measure) =>
-    value !== undefined && format(value, measure, units);
+  const show = showIn(units);
   return [
     ...known([
       ["Site", dive.siteName],
@@ -107,4 +108,15 @@ export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boole
   ];
 }
 
-export const KINDS: Record<SourceKind, string> = { suunto: "Suunto app", ssi: "SSI" };
+const KINDS: Record<SourceKind, string> = { suunto: "Suunto app", ssi: "SSI" };
+
+/** Where a dive or a part of one was logged. A combined one has several. */
+export function originsOf(
+  { fields: { combined = [] }, sources: ids }: Pick<Combined, "fields" | "sources">,
+  sources: Source[],
+): string[] {
+  const own = ids.filter((id) => !combined.some((part) => part.sources.includes(id)));
+  const kinds = sources.filter(({ id }) => own.includes(id)).map(({ kind }) => KINDS[kind]);
+  const parts = combined.flatMap((part) => originsOf(part, sources));
+  return [...new Set([...(kinds.length > 0 ? kinds : ["Added by hand"]), ...parts])];
+}

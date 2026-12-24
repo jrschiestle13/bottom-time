@@ -15,7 +15,7 @@ import { WaterColumn } from "./WaterColumn";
 export function DivePage({ id }: { id: string }) {
   const { dives, problem } = useLog();
   const dive = dives?.find((other) => other.id === id);
-  if (dive) return <Details dive={dive} />;
+  if (dive) return <Details key={dive.id} dive={dive} />;
   if (dives) return <NotFound />;
   return (
     <>

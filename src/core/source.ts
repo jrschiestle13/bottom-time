@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Dive, type DiveFields, diveFieldsSchema, FIELD_KEYS, type FieldKey } from "./dive";
+import { type Dive, type DiveFields, type DiveKey, diveFieldsSchema, FIELD_KEYS } from "./dive";
 
 /** Where a dive can be imported from. */
 export const sourceKindSchema = z.enum(["suunto", "ssi"]);
@@ -92,24 +92,24 @@ export function originalsOf(adding: Found[]): string[] {
 export type ReadResult = { found: Found[] } | { problem: string };
 
 /** Taken together from one source: half a time from each of two would be a time nobody recorded. */
-const TIME = ["date", "entryTime", "utcOffsetMinutes"] as const;
+export const TIME = ["date", "entryTime", "utcOffsetMinutes"] as const;
 export const POSITION = ["latitude", "longitude"] as const;
-export const isPosition = (key: FieldKey) => key === "latitude" || key === "longitude";
 const MEASURED = [
   "durationSeconds",
   "maxDepthMeters",
   "avgDepthMeters",
   "minWaterTempCelsius",
   "maxWaterTempCelsius",
-] as const satisfies FieldKey[];
-const TOGETHER: FieldKey[][] = [[...TIME], [...POSITION]];
-const FROM_THE_WATCH = new Set<FieldKey>([...TIME, ...POSITION, ...MEASURED]);
+] as const satisfies DiveKey[];
+export const isOneOf = (keys: readonly DiveKey[], key: DiveKey) => keys.includes(key);
+const TOGETHER: DiveKey[][] = [[...TIME], [...POSITION]];
+const FROM_THE_WATCH = new Set<DiveKey>([...TIME, ...POSITION, ...MEASURED]);
 
 /** What the imports say about a dive: measurements from the watch first, the rest from SSI first. */
 export function importedFields(sources: Source[]): DiveFields {
   const watchFirst = [...sources].sort((a, b) => rank(a) - rank(b)).map(({ fields }) => fields);
   const ssiFirst = [...sources].sort((a, b) => rank(b) - rank(a)).map(({ fields }) => fields);
-  const result: Partial<Record<FieldKey, unknown>> = {};
+  const result: Partial<Record<DiveKey, unknown>> = {};
   for (const key of FIELD_KEYS) {
     const order = FROM_THE_WATCH.has(key) ? watchFirst : ssiFirst;
     const group = TOGETHER.find((keys) => keys.includes(key)) ?? [key];
@@ -129,11 +129,14 @@ export function importedFields(sources: Source[]): DiveFields {
 
 const rank = ({ kind }: Source) => sourceKindSchema.options.indexOf(kind);
 
+/** How many other dives one can name. Without a limit, a made-up backup could freeze the app. */
+const MOST_DIVES = 100;
+
 const editedSchema = diveFieldsSchema.extend({
   /** Fields emptied on purpose, so that an import's value doesn't come back. */
   cleared: z.array(z.enum(FIELD_KEYS)).optional(),
   /** Dives that look like this one, but were said not to be. */
-  differentFrom: z.array(idSchema).optional(),
+  differentFrom: z.array(idSchema).max(MOST_DIVES).optional(),
 });
 
 /** A dive that turned out to be the same as another, kept so that this can be undone. */
@@ -150,10 +153,16 @@ const combinedSchema = z.strictObject({
 });
 export type Combined = z.infer<typeof combinedSchema>;
 
+const countParts = (parts: Combined[]): number =>
+  parts.reduce((sum, { fields }) => sum + 1 + countParts(fields.combined ?? []), 0);
+
 /** What was typed in Bottom Time, which is all that an edit ever changes. */
 export const typedSchema = editedSchema.extend({
   get combined() {
-    return z.array(combinedSchema).optional();
+    return z
+      .array(combinedSchema)
+      .refine((parts) => countParts(parts) <= MOST_DIVES)
+      .optional();
   },
 });
 export type Typed = z.infer<typeof typedSchema>;
@@ -188,7 +197,7 @@ export function typedFrom(fields: DiveFields, { sources, fields: before }: Store
   const imported = importedFields(sources);
   const { differentFrom, combined, cleared: emptied = [] } = before;
   // The import may have come with another dive and leave with it again, so what was typed stays then.
-  const stays = (key: FieldKey) =>
+  const stays = (key: DiveKey) =>
     combined !== undefined && (before[key] !== undefined || emptied.includes(key));
   const typed = Object.fromEntries(
     FIELD_KEYS.filter(

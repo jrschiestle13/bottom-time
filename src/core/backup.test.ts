@@ -27,9 +27,9 @@ const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
 }));
 
 describe("backup", () => {
-  it("refuses dives combined with each other without end", () => {
+  it.each([101, 3000])("refuses dives combined with each other %i deep", (depth) => {
     const [before, after] = ['{"combined":[{"id":"a","fields":', ',"sources":[],"filled":[]}]}'];
-    const fields = `${before.repeat(3000)}{}${after.repeat(3000)}`;
+    const fields = `${before.repeat(depth)}{}${after.repeat(depth)}`;
     const file = writeBackup([], new Date(0)).replace(
       '"dives": []',
       `"dives": [{"id":"a","version":1,"fields":${fields},"sources":[]}]`,

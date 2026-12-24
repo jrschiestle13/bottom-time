@@ -226,6 +226,10 @@ describe("dive API", () => {
       expect((await call("POST", "/api/dives/regroup", body)).status).toBe(409);
       expect(await list()).toEqual(before);
     }
+    // Nor can one dive be given twice, where the last would win.
+    const twice = { from: [a], to: [...to, { id: "a", fields: {}, sources: [] }] };
+    expect((await call("POST", "/api/dives/regroup", twice)).status).toBe(400);
+    expect(await list()).toEqual(before);
     // Nor can it write over a dive that isn't part of it.
     const over = { from: [a], to: [...to, { id: "c", fields: { notes: "x" }, sources: [] }] };
     expect((await call("POST", "/api/dives/regroup", over)).status).toBe(409);

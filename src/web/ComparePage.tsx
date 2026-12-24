@@ -4,7 +4,7 @@ import { type Dive, FIELD_KEYS } from "../core/dive";
 import { combine, likelyPairs, regroup, sameDay } from "../core/match";
 import { type StoredDive, toDive } from "../core/source";
 import "./ComparePage.css";
-import { allFacts, KINDS } from "./facts";
+import { allFacts, originsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import { UnitsSwitch, useUnits } from "./units";
@@ -138,8 +138,8 @@ function Pair({
   const columns = [facts(toDive(first)), facts(toDive(second))];
   const result = facts(together && toDive(together));
   const labels = [...new Set([result, ...columns].flatMap((column) => [...column.keys()]))];
-  const nameOf = ({ sources }: StoredDive) =>
-    sources.map(({ kind }) => KINDS[kind]).join(", ") || "Added by hand";
+  const nameOf = ({ fields, sources }: StoredDive) =>
+    originsOf({ fields, sources: sources.map(({ id }) => id) }, sources).join(", ");
 
   return (
     <>

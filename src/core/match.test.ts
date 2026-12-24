@@ -45,7 +45,11 @@ describe("finding the same dive twice", () => {
     expect(pairs(watch, ssi("10:00"))).toEqual(["ab"]);
     expect(pairs(watch, ssi("10:49"))).toEqual(["ab"]);
     expect(pairs(watch, ssi("11:30"))).toEqual([]);
-    const late = dive("a", { date: "2026-02-28", entryTime: "23:58" }, "suunto");
+    const late = dive(
+      "a",
+      { date: "2026-02-28", entryTime: "23:58", durationSeconds: 0 },
+      "suunto",
+    );
     const early = dive("b", { date: "2026-03-01", entryTime: "00:02", durationSeconds: 0 }, "ssi");
     expect(pairs(late, early)).toEqual(["ab"]);
     expect(sameDay(early, [late]).map(({ id }) => id)).toEqual(["a"]);
@@ -59,6 +63,10 @@ describe("finding the same dive twice", () => {
     );
     expect(pairs(watch, dive("b", { date: DAY, maxDepthMeters: 29 }))).toEqual(["ab"]);
     expect(pairs(watch, dive("b", { date: DAY, maxDepthMeters: 18 }))).toEqual([]);
+    const [deep, deeper] = [40, 44.2].map((maxDepthMeters, index) =>
+      dive(`${index}`, { date: DAY, maxDepthMeters }),
+    ) as [StoredDive, StoredDive];
+    expect([pairs(deep, deeper), pairs(deeper, deep)]).toEqual([["01"], ["10"]]);
     expect(pairs(watch, dive("b", { date: DAY }))).toEqual([]);
     const home = { date: DAY, entryTime: "16:05" };
     expect(pairs(watch, dive("b", { ...home, maxDepthMeters: 30 }))).toEqual([]);
@@ -76,6 +84,8 @@ describe("finding the same dive twice", () => {
       dive("d", { date: "2026-03-13" }),
       dive("e", {}),
     ];
+    const year = (id: string) => dive(id, { date: "2014" });
+    expect(sameDay(year("a"), [year("b")])).toEqual([]);
     expect(sameDay(a, [a, ...others]).map(({ id }) => id)).toEqual(["b"]);
     expect(sameDay(dive("e", {}), [a, dive("f", {})])).toEqual([]);
   });
@@ -188,6 +198,69 @@ describe("combining two dives", () => {
     const moved = dive("m", at(12.1, -68.1), "ssi", { latitude: 12.2 });
     const [placed] = regroup([suunto, moved], combine(suunto, moved), 2);
     expect(placed && shownFields(placed.fields, placed.sources)).toMatchObject(at(12.2, -68.1));
+  });
+
+  it("fills the gap that one part leaves from another", () => {
+    const [first, second, third] = [
+      dive("a", {}),
+      dive("b", { rating: 4 }),
+      dive("c", { rating: 5 }),
+    ];
+    const [two] = regroup([first, second], combine(first, second), 2);
+    const [three] = two ? regroup([two, third], combine(two, third), 3) : [];
+    const [b, c] = three?.fields.combined ?? [];
+    if (!three || !b || !c) throw new Error("nothing to undo");
+    const [left] = regroup([three], separate(three, b), 4);
+    expect(left?.fields.rating).toBe(5);
+    const [part] = left?.fields.combined ?? [];
+    if (!left || !part) throw new Error("nothing to undo");
+    expect(regroup([left], separate(left, part), 5)[0]?.fields).toEqual({
+      differentFrom: ["b", "c"],
+    });
+  });
+
+  it("never puts a time with another dive's date", () => {
+    const late = dive("a", { date: "2026-03-12", entryTime: "23:58" }, "ssi", {
+      date: "2026-03-12",
+    });
+    const early = dive("b", { date: "2026-03-13", entryTime: "00:02", utcOffsetMinutes: 60 });
+    const [both] = regroup([late, early], combine(late, early), 2);
+    expect(both && shownFields(both.fields, both.sources)).toEqual({
+      date: "2026-03-12",
+      entryTime: "23:58",
+    });
+  });
+
+  it("never puts together half of two times or positions", () => {
+    const ssi = dive("a", { date: "2026-03-12", entryTime: "23:50", ...at(12.1, -68.1) }, "ssi", {
+      entryTime: "23:58",
+      latitude: 12.2,
+    });
+    const suunto = dive("b", { date: "2026-03-13", entryTime: "00:01", ...at(12, -68) }, "suunto");
+    const [both] = regroup([ssi, suunto], combine(ssi, suunto), 2);
+    expect(both && shownFields(both.fields, both.sources)).toEqual({
+      date: "2026-03-12",
+      entryTime: "23:58",
+      ...at(12.2, -68.1),
+    });
+
+    const hand = dive("h", at(50, 5));
+    const [placed] = regroup([suunto, hand], combine(suunto, hand), 2);
+    const [part] = placed?.fields.combined ?? [];
+    if (!placed || !part) throw new Error("nothing to undo");
+    const moved = { ...placed, fields: { ...placed.fields, longitude: 5.5 } };
+    expect(regroup([moved], separate(moved, part), 3)[0]?.fields).toMatchObject(at(50, 5.5));
+  });
+
+  it("can be undone when a backup came back without the import, or beside the same dive", () => {
+    const [part] = one.fields.combined ?? [];
+    if (!part) throw new Error("nothing to undo");
+    const { to } = separate({ ...one, sources: [] }, part, "new");
+    expect(to.map(({ id, sources }) => [id, sources])).toEqual([
+      ["a", []],
+      ["new", []],
+    ]);
+    expect(to[0]?.fields.differentFrom).toEqual(["new"]);
   });
 
   it("isn't offered a dive that one of its parts was said not to be", () => {

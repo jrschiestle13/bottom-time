@@ -62,7 +62,8 @@ export async function updateDive(
 /**
  * Adds whole dives with their imports, from a backup or a watch. What is already here is left alone,
  * so this can be repeated and never overwrites anything: neither a dive with the same id, on its own or
- * combined with another, nor a dive whose imports are all in the log already. Returns the ids of those that were added.
+ * combined with another, nor a dive whose imports are all in the log already. Returns the ids of those
+ * that were added.
  */
 export async function addDives(db: D1Database, dives: SavedDive[]): Promise<string[]> {
   const [ids, keys] = await db.batch<{ id: string } | { kind: SourceKind; key: string }>([

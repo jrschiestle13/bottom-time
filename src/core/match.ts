@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { type DiveFields, FIELD_KEYS, type FieldKey, versionSchema } from "./dive";
+import { type DiveFields, type DiveKey, FIELD_KEYS, versionSchema } from "./dive";
 import {
   type Combined,
   idSchema,
-  isPosition,
+  isOneOf,
   POSITION,
   type Source,
   type StoredDive,
   same,
   shownFields,
+  TIME,
   type Typed,
   typedSchema,
 } from "./source";
@@ -37,8 +38,8 @@ export function likelyPairs(dives: StoredDive[]): [StoredDive, StoredDive][] {
     if (today.length + tomorrow.length > BUSIEST_DAY) continue;
     today.forEach((a, index) => {
       for (const b of [...today.slice(index + 1), ...tomorrow]) {
-        if (!canBeSame(a.dive, b.dive)) continue;
-        if (overlap(a.shown, b.shown) || similar(a.shown, b.shown)) pairs.push([a.dive, b.dive]);
+        const alike = overlap(a.shown, b.shown) || similar(a.shown, b.shown);
+        if (alike && canBeSame(a.dive, b.dive)) pairs.push([a.dive, b.dive]);
       }
     });
   }
@@ -51,7 +52,7 @@ export function sameDay(dive: StoredDive, dives: StoredDive[]): StoredDive[] {
   return dives.filter((other) => {
     if (other.id === dive.id || shareKind(dive, other)) return false;
     const theirs = shownFields(other.fields, other.sources);
-    return (shown.date !== undefined && shown.date === theirs.date) || overlap(shown, theirs);
+    return (dayOf(shown) !== undefined && shown.date === theirs.date) || overlap(shown, theirs);
   });
 }
 
@@ -112,7 +113,9 @@ function overlap(a: Shown, b: Shown): boolean {
 function similar(a: Shown, b: Shown): boolean {
   if (a.date !== b.date) return false;
   const near = (x: number | undefined, y: number | undefined, least: number) =>
-    x === undefined || y === undefined ? undefined : Math.abs(x - y) <= Math.max(least, x * 0.1);
+    x === undefined || y === undefined
+      ? undefined
+      : Math.abs(x - y) <= Math.max(least, 0.1 * Math.max(x, y));
   const checks = [
     near(a.maxDepthMeters, b.maxDepthMeters, 1.5),
     near(a.durationSeconds, b.durationSeconds, 5 * 60),
@@ -129,7 +132,8 @@ export const regroupSchema = z.strictObject({
   /** What takes their place, with the ids of the imports that go with each. */
   to: z
     .array(z.strictObject({ id: idSchema, fields: typedSchema, sources: z.array(idSchema).max(5) }))
-    .min(1),
+    .min(1)
+    .refine((dives) => new Set(dives.map(({ id }) => id)).size === dives.length),
 });
 export type Regroup = z.infer<typeof regroupSchema>;
 
@@ -148,10 +152,48 @@ export function regroup(dives: StoredDive[], { from, to }: Regroup, version: num
   }));
 }
 
-/** Whether somebody typed or emptied a field. A position counts as one, so that it is never half of each. */
-const isEdited = (key: FieldKey, { cleared, ...typed }: Typed) =>
-  (isPosition(key) ? POSITION : [key]).some(
-    (one) => typed[one] !== undefined || cleared?.includes(one),
+/**
+ * Fills the gaps in what was typed for one dive with what was typed for another. Values
+ * that belong together are taken together. Returns which fields that were.
+ */
+function fillGaps(
+  into: Pick<StoredDive, "fields" | "sources">,
+  part: Pick<StoredDive, "fields" | "sources">,
+): { fields: Typed; filled: DiveKey[] } {
+  const { cleared = [], ...typed } = into.fields;
+  const theirs = shownFields(part.fields, part.sources);
+  const own = shownFields(into.fields, into.sources);
+  const groupOf = (key: DiveKey): readonly DiveKey[] => {
+    if (isOneOf(POSITION, key)) return POSITION;
+    // A time goes with either dive while they have the same date.
+    if (isOneOf(TIME, key) && own.date !== theirs.date) return TIME;
+    return [key];
+  };
+  const isEdited = (key: DiveKey, fields: Typed) =>
+    groupOf(key).some((one) => fields[one] !== undefined || fields.cleared?.includes(one));
+  const filled = FIELD_KEYS.filter(
+    (key) => isEdited(key, part.fields) && !isEdited(key, into.fields),
+  );
+  const emptied = [...cleared, ...filled.filter((key) => theirs[key] === undefined)];
+  // The rest of a group that was partly typed, so that an import of the other dive doesn't complete it.
+  const completed = FIELD_KEYS.filter(
+    (key) => groupOf(key).length > 1 && isEdited(key, into.fields) && !cleared.includes(key),
+  );
+  return {
+    fields: {
+      ...pick(own, completed),
+      ...typed,
+      ...pick(theirs, filled),
+      ...(emptied.length > 0 && { cleared: emptied }),
+    },
+    filled,
+  };
+}
+
+/** Only these fields, and only those with a value. */
+const pick = (fields: DiveFields, keys: DiveKey[]): DiveFields =>
+  Object.fromEntries(
+    keys.filter((key) => fields[key] !== undefined).map((key) => [key, fields[key]]),
   );
 
 /**
@@ -159,57 +201,75 @@ const isEdited = (key: FieldKey, { cleared, ...typed }: Typed) =>
  * what the imports say.
  */
 export function combine(first: StoredDive, second: StoredDive): Regroup {
-  const { combined = [], cleared = [], ...typed } = first.fields;
-  const filled = FIELD_KEYS.filter(
-    (key) => isEdited(key, second.fields) && !isEdited(key, first.fields),
-  );
-  const theirs = shownFields(second.fields, second.sources);
-  const emptied = [...cleared, ...filled.filter((key) => theirs[key] === undefined)];
-
-  const fields: Typed = {
-    ...typed,
-    ...Object.fromEntries(
-      filled.filter((key) => theirs[key] !== undefined).map((key) => [key, theirs[key]]),
-    ),
-    ...(emptied.length > 0 && { cleared: emptied }),
-    combined: [
-      ...combined,
-      { id: second.id, fields: second.fields, sources: idsOf(second.sources), filled },
-    ],
-  };
+  const { fields, filled } = fillGaps(first, second);
+  const part = { id: second.id, fields: second.fields, sources: idsOf(second.sources), filled };
   return {
     from: [versionOf(first), versionOf(second)],
-    to: [{ id: first.id, fields, sources: idsOf([...first.sources, ...second.sources]) }],
+    to: [
+      {
+        id: first.id,
+        fields: { ...fields, combined: [...(fields.combined ?? []), part] },
+        sources: idsOf([...first.sources, ...second.sources]),
+      },
+    ],
   };
 }
 
-/** Undoes that. What was changed since stays with the first dive. */
-export function separate(dive: StoredDive, part: Combined): Regroup {
+/**
+ * Undoes that. What was changed since stays with the first dive. The other gets its old id back, or `id` if
+ * a restored backup has brought another dive with that one.
+ */
+export function separate(dive: StoredDive, part: Combined, id = part.id): Regroup {
   const { combined = [], cleared = [], differentFrom = [], ...typed } = dive.fields;
-  const [left, taken] = [false, true].map((isTheirs) =>
-    dive.sources.filter(({ id }) => part.sources.includes(id) === isTheirs),
-  );
-  const theirs = shownFields(part.fields, taken ?? []);
-  const isTheirs = (key: FieldKey) => part.filled.includes(key) && same(typed[key], theirs[key]);
-  const rest = combined.filter(({ id }) => id !== part.id);
-  const emptied = cleared.filter((key) => !isTheirs(key));
+  const sourcesOf = (ids: string[]) => dive.sources.filter(({ id }) => ids.includes(id));
+  const left = dive.sources.filter(({ id }) => !part.sources.includes(id));
 
-  const fields: Typed = {
-    ...Object.fromEntries(
-      FIELD_KEYS.filter((key) => typed[key] !== undefined && !isTheirs(key)).map((key) => [
-        key,
-        typed[key],
-      ]),
+  const theirs = shownFields(part.fields, sourcesOf(part.sources));
+  // If half of a position was changed since, neither half leaves.
+  const leaves = (key: DiveKey) =>
+    part.filled.includes(key) &&
+    ([POSITION, TIME].find((group) => isOneOf(group, key)) ?? [key])
+      .filter((one) => part.filled.includes(one))
+      .every((one) => same(typed[one], theirs[one]));
+  const emptied = cleared.filter((key) => !leaves(key));
+  let fields: Typed = {
+    ...pick(
+      typed,
+      FIELD_KEYS.filter((key) => !leaves(key)),
     ),
     ...(emptied.length > 0 && { cleared: emptied }),
-    differentFrom: [...new Set([...differentFrom, part.id])],
-    ...(rest.length > 0 && { combined: rest }),
   };
+  // Another part may have something for the gaps this leaves.
+  const gaps = part.filled.filter(leaves);
+  const others = combined
+    .filter(({ id }) => id !== part.id)
+    .map((other) => {
+      const own = { fields: other.fields, sources: sourcesOf(other.sources) };
+      const next = fillGaps({ fields, sources: left }, own);
+      const filled = next.filled.filter((key) => gaps.includes(key));
+      const { cleared: nextCleared = [] } = next.fields;
+      const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
+      fields = {
+        ...fields,
+        ...pick(next.fields, filled),
+        ...(nowCleared.length > 0 && { cleared: nowCleared }),
+      };
+      return { ...other, filled: [...new Set([...other.filled, ...filled])] };
+    });
   return {
     from: [versionOf(dive)],
     to: [
-      { id: dive.id, fields, sources: idsOf(left ?? []) },
-      { id: part.id, fields: part.fields, sources: part.sources },
+      {
+        id: dive.id,
+        fields: {
+          ...fields,
+          differentFrom: [...new Set([...differentFrom, id])],
+          ...(others.length > 0 && { combined: others }),
+        },
+        sources: idsOf(left),
+      },
+      // An import that was in the log before a backup was restored isn't here.
+      { id, fields: part.fields, sources: idsOf(sourcesOf(part.sources)) },
     ],
   };
 }

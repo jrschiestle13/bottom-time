@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import type { Dive } from "../core/dive";
 import { sameDay, separate } from "../core/match";
 import type { Combined } from "../core/source";
-import { KINDS } from "./facts";
+import { originsOf } from "./facts";
 import { messageOf, useLog } from "./log";
 import "./Origins.css";
 import { Section } from "./Section";
@@ -23,14 +23,12 @@ export function Origins({ dive }: { dive: Dive }) {
   const { sources, fields } = dive.stored;
   const { combined = [] } = fields;
 
-  const nameOf = (ids: string[]) =>
-    sources
-      .filter(({ id }) => ids.includes(id))
-      .map(({ kind }) => KINDS[kind])
-      .join(", ") || "Added by hand";
-  const own = sources
-    .map(({ id }) => id)
-    .filter((id) => !combined.some((part) => part.sources.includes(id)));
+  const own = {
+    fields: {},
+    sources: sources
+      .map(({ id }) => id)
+      .filter((id) => !combined.some((part) => part.sources.includes(id))),
+  };
   const others = sameDay(
     dive.stored,
     dives.map(({ stored }) => stored),
@@ -42,8 +40,9 @@ export function Origins({ dive }: { dive: Dive }) {
     setBusy(true);
     setFailure(undefined);
     try {
-      await regroup(separate(dive.stored, part));
-      setApart(part.id);
+      const id = dives.some((other) => other.id === part.id) ? crypto.randomUUID() : part.id;
+      await regroup(separate(dive.stored, part, id));
+      setApart(id);
     } catch (error) {
       setFailure(messageOf(error));
     }
@@ -61,10 +60,10 @@ export function Origins({ dive }: { dive: Dive }) {
         </p>
       )}
       <ul className="plain-list origins">
-        <li>{nameOf(own)}</li>
+        <li>{originsOf(own, sources).join(", ")}</li>
         {combined.map((part) => (
           <li key={part.id}>
-            {nameOf(part.sources)}
+            {originsOf(part, sources).join(", ")}
             <button
               type="button"
               className="button"
