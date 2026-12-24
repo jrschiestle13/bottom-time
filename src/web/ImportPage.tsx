@@ -3,8 +3,8 @@ import { Link } from "wouter";
 import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
-import { type Found, sourceName } from "../core/source";
-import { readSuunto } from "../core/suunto";
+import { readFile } from "../core/read";
+import { type Found, originalsOf, sourceName } from "../core/source";
 import { format } from "../core/units";
 import { addDives } from "./api";
 import { pack } from "./pack";
@@ -35,6 +35,7 @@ export function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
+  const pressed = useRef(false);
 
   // A file dropped beside the box would open in place of the app.
   useEffect(() => {
@@ -65,7 +66,7 @@ export function ImportPage() {
       const result =
         file.size > MAX_FILE_BYTES
           ? { problem: "This file is too large to be a dive." }
-          : await file.text().then(readSuunto, () => ({
+          : await file.text().then(readFile, () => ({
               problem: "This file couldn't be opened.",
             }));
       const item = () => ({ id: crypto.randomUUID(), fileName: file.name });
@@ -92,12 +93,14 @@ export function ImportPage() {
 
   const add = async () => {
     setBusy(true);
+    pressed.current = true;
     setFailure(undefined);
     try {
       const packed: SavedDive[] = [];
-      for (const { id, found } of waiting) {
-        if (!found) continue;
-        const dive = await packDive(id, found);
+      const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
+      const originals = originalsOf(adding);
+      for (const [index, { id, ...found }] of adding.entries()) {
+        const dive = await packDive(id, { ...found, original: originals[index] ?? found.original });
         // The server would refuse it, and the others with it.
         if (savedDiveSchema.safeParse(dive).success) packed.push(dive);
         else mark(id, { state: "skipped", message: "There is too much in this dive to add it." });
@@ -121,7 +124,7 @@ export function ImportPage() {
   const added = shown.filter(({ state }) => state === "added").length;
   const left = shown.filter(({ state }) => state === "skipped").length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
-  let summary = `Nothing to add from ${left === 1 ? "this file" : "these files"}.`;
+  let summary = "Nothing to add.";
   if (busy) summary = "Working…";
   else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
   else if (waiting.length > 0) summary = `${countDives(waiting.length)} to add${skipped}.`;
@@ -150,8 +153,8 @@ export function ImportPage() {
         }}
       >
         <p>
-          Choose the JSON files you exported from the Suunto app, or drop them here. You see what is
-          in them before anything is added.
+          Choose or drop JSON files from the Suunto app, or the file that the SSI export script
+          saved. You see what is in them before anything is added.
         </p>
         <button
           type="button"
@@ -173,6 +176,7 @@ export function ImportPage() {
             choose(files);
           }}
         />
+        {busy && shown.length === 0 && <p role="status">Reading…</p>}
       </div>
 
       {shown.length > 0 && (
@@ -202,9 +206,13 @@ export function ImportPage() {
               <Link
                 href="/dives"
                 className="button button-main"
-                // Takes the place of the button that was just pressed, and so its focus.
+                // Takes the place of the button that was just pressed, and so its focus, unless
+                // that has moved on in the meantime.
                 ref={(link: HTMLAnchorElement | null) => {
-                  if (added > 0 && document.activeElement === document.body) link?.focus();
+                  if (link && pressed.current && document.activeElement === document.body) {
+                    link.focus();
+                  }
+                  if (link) pressed.current = false;
                 }}
               >
                 Go to your dives
@@ -226,16 +234,19 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
-  const { minWaterTempCelsius: cold } = fields ?? {};
+  const { minWaterTempCelsius: cold, siteName, diveNumber } = fields ?? {};
+  const numbered = diveNumber === undefined ? undefined : `Dive ${diveNumber}`;
+  const when = date && [formatDate(date), entryTime].filter(Boolean).join(", ");
   const extras = [
     found?.series.tankBar && "tank pressure",
     found?.series.route && "the route you swam",
   ].filter(Boolean);
   return (
     <li className={state === "skipped" ? "import-skipped" : ""}>
-      <h2>{date ? [formatDate(date), entryTime].filter(Boolean).join(", ") : fileName}</h2>
+      <h2>{siteName ?? when ?? numbered ?? fileName}</h2>
       {found && (
         <p>
+          {siteName && <span>{when ?? "No date"}</span>}
           <span>{depth === undefined ? "No depth" : format(depth, "depth", units)}</span>
           <span>
             {duration === undefined ? "No dive time" : format(duration, "duration", units)}

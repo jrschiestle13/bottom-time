@@ -2,9 +2,9 @@
 
 ## Get your dives out of SSI
 
-`ssi-export.ts` saves your own SSI logbook to a file, which Bottom Time will be able to import
-([#11](https://github.com/jrschiestle13/bottom-time/issues/11)). Run it on your own computer. It reads
-your dives and the list of wildlife names, and changes nothing at SSI.
+`ssi-export.ts` saves your own SSI logbook to a file, which you can then choose on Bottom Time's import
+page. Run it on your own computer. It reads your dives and the list of wildlife names, and changes nothing
+at SSI.
 
 **Before you run it:** SSI doesn't offer or support this. It uses the same address as SSI's phone app,
 and nobody here has been able to check whether SSI's terms allow it, so have a look at them first. The

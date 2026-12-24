@@ -7,7 +7,7 @@ const temperature = z.number().min(-5).max(60);
 const text = z.string().trim().min(1);
 export const pressure = z.number().min(0).max(400);
 
-const tankSchema = z.strictObject({
+export const tankSchema = z.strictObject({
   volumeLiters: z.number().positive().max(50).optional(),
   material: z.enum(["steel", "aluminium"]).optional(),
   /** 21 is air. */
