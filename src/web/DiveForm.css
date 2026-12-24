@@ -168,22 +168,25 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-2);
-  padding: var(--space-1) 0;
+  margin: 0 calc(-1 * var(--gutter)) var(--space-3);
+  padding: var(--space-1) var(--gutter);
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 
 .form-save > .button {
   flex: none;
+  scroll-margin-block: calc(-2 * var(--touch)) 0;
 }
 
 .form-save > .form-problem {
   margin: 0;
+  scroll-margin-block: calc(-2 * var(--touch)) 0;
 }
 
-/* Fields that get the focus stop below it. */
-.form-save ~ * :is(input, select, textarea, button, summary) {
-  scroll-margin-top: calc(3 * var(--touch));
+/* What is scrolled to stops below the bar, and what is in the bar needs no scrolling. */
+:root:has(.form-save) {
+  scroll-padding-top: calc(2 * var(--touch));
 }
 
 .form-actions {
