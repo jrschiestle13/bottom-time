@@ -59,6 +59,18 @@
   flex-basis: 100%;
 }
 
+.import-leave {
+  min-height: var(--touch);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .import-skipped {
   color: var(--muted);
 }

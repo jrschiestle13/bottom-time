@@ -41,10 +41,10 @@ let writing: Promise<unknown> = Promise.resolve();
 
 /** Keeps the log as it is now, and forgets the readings of imports that are gone. */
 export function keepLog(dives: StoredDive[], now: Date): Promise<unknown> {
+  if (!isInstalled()) return Promise.resolve();
   writing = writing.then(async () => {
     await write(LOG, { at: now.toISOString(), dives } satisfies LogCopy);
     await attempt(async () => {
-      if (!isInstalled()) return;
       const cache = await caches.open(DIVES);
       const wanted = new Set([
         LOG,
@@ -63,20 +63,29 @@ export const readReadings = (sourceId: string) => read<{ series?: string }>(read
 export const keepReadings = (sourceId: string, series: string | undefined) =>
   write(readingsAt(sourceId), { series });
 
-/** Files shared from another app, which are then gone from here. */
-export async function takeShared(): Promise<File[]> {
+export interface SharedFile {
+  file: File;
+  /** Where it waits on this device. */
+  path: string;
+}
+
+/** Files shared from another app. They wait here until they are dealt with, so closing the app loses none. */
+export async function readShared(): Promise<SharedFile[]> {
   const files = await attempt(async () => {
     if (!("caches" in globalThis)) return [];
     const cache = await caches.open(SHARED);
-    return Promise.all(
-      (await cache.keys()).map(async (request) => {
-        const response = await cache.match(request);
-        const content = await response?.blob();
-        await cache.delete(request);
-        const name = decodeURIComponent(response?.headers.get("X-Name") ?? "");
-        return new File(content ? [content] : [], name);
-      }),
-    );
+    const found: SharedFile[] = [];
+    for (const request of await cache.keys()) {
+      const response = await cache.match(request);
+      if (!response) continue;
+      const name = decodeURIComponent(response.headers.get("X-Name") ?? "");
+      const file = new File([await response.text()], name);
+      found.push({ file, path: new URL(request.url).pathname });
+    }
+    return found;
   });
   return files ?? [];
 }
+
+export const forgetShared = (path: string) =>
+  attempt(async () => (await caches.open(SHARED)).delete(path));

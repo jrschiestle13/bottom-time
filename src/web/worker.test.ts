@@ -33,6 +33,7 @@ async function start(files: string[], version: string, network: typeof fetch, ca
       let answer: Promise<Response> | undefined;
       heard.fetch?.({
         request,
+        waitUntil: () => {},
         respondWith: (given: Promise<Response>) => {
           answer = given;
         },
@@ -115,5 +116,30 @@ describe("the service worker", () => {
       `${SITE}/import?shared`,
     ]);
     expect(await (await caches.open("shared")).keys()).toHaveLength(1);
+  });
+
+  it("keeps only so many shared files, and not for long", async () => {
+    const worker = await start(["/"], "1", network, caches);
+    const shared = await caches.open("shared");
+    const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    await shared.put(`/shared/${twoDaysAgo}-a`, new Response("old"));
+    const share = (count: number, size: number) => {
+      const body = new FormData();
+      for (let i = 0; i < count; i++) body.append("files", new File(["x".repeat(size)], "a.json"));
+      return worker.ask("/share", { method: "POST", body });
+    };
+    await share(1, 1);
+    expect((await shared.keys()).map(({ url }) => url.includes(String(twoDaysAgo)))).toEqual([
+      false,
+    ]);
+    await share(60, 1);
+    expect(await shared.keys()).toHaveLength(50);
+    // Too large as a whole, so only what fits. What waited before makes room.
+    await share(3, 20_000_000);
+    const sizes = (await shared.keys()).map(async (key) =>
+      Number((await shared.match(key))?.headers.get("X-Size")),
+    );
+    const total = (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
+    expect([total >= 40_000_000, total <= 50_000_000]).toEqual([true, true]);
   });
 });

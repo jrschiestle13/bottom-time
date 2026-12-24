@@ -4,30 +4,32 @@ import { useLog } from "./log";
 /** Goes under the heading of any page that shows saved dives. */
 export function LoadProblem() {
   const { problem, isLoggedOut, reload } = useLog();
-  if (isLoggedOut) {
-    return (
-      <div role="alert" className="notice">
-        <p>{problem}</p>
-        <button type="button" className="button" onClick={() => window.location.reload()}>
-          Log in again
-        </button>
-      </div>
-    );
-  }
+  // Said by the notice below.
+  if (isLoggedOut) return null;
   return problem && <TryAgain problem={problem} retry={reload} next="h1" />;
 }
 
-/** Above every page while it shows the copy on this device. */
-export function OfflineNotice() {
-  const { copyFrom, reload } = useLog();
-  if (!copyFrom) return null;
-  const when = copyFrom.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+/** At the foot of the screen on every page, so that it moves nothing while someone reads or types. */
+export function LogNotice() {
+  const { copyFrom, isLoggedOut, reload } = useLog();
+  const when = copyFrom?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  const copy = when && `This copy is from ${when}.`;
+  if (isLoggedOut) {
+    return (
+      <div role="alert" className="notice log-notice">
+        <p>Your login has run out. {copy} Log in again, then come back here.</p>
+        {/* In a window of its own, so that nothing is lost that isn't saved yet. */}
+        <a href="/" target="_blank" rel="noreferrer" className="button">
+          Log in again
+        </a>
+      </div>
+    );
+  }
+  if (!copy) return null;
   return (
-    <TryAgain
-      problem={`You're offline. This is your log as of ${when}. Nothing can be saved until you're back online.`}
-      retry={reload}
-      next="h1"
-    />
+    <div className="log-notice">
+      <TryAgain problem={`Can't reach the log. ${copy}`} retry={reload} next="h1" />
+    </div>
   );
 }
 
@@ -62,7 +64,7 @@ export function TryAgain({ problem, retry, next }: Props) {
 
   return (
     <div role="alert" className="notice">
-      <p>{trying ? "Trying again…" : problem}</p>
+      <p>{problem}</p>
       <button
         type="button"
         className="button"
@@ -74,7 +76,7 @@ export function TryAgain({ problem, retry, next }: Props) {
           setTrying(false);
         }}
       >
-        Try again
+        {trying ? "Trying…" : "Try again"}
       </button>
     </div>
   );

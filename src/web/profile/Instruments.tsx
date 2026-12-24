@@ -3,7 +3,7 @@ import type { Dive } from "../../core/dive";
 import { formatMoment, hasLine, peakOf, until, valueAt } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
-import { fetchSeries, mayHaveSeries, withReadings } from "../api";
+import { fetchSeries, mayHaveSeries, Unreachable, withReadings } from "../api";
 import { TryAgain } from "../LoadProblem";
 import { messageOf } from "../log";
 import { useUnits } from "../units";
@@ -43,7 +43,10 @@ export function useSeries({ stored }: Dive): Loading {
       setChosen(undefined);
       setProblem(undefined);
     } catch (error) {
-      if (mine === turn.current) setProblem(messageOf(error));
+      if (mine === turn.current)
+        setProblem(
+          error instanceof Unreachable ? "Its readings aren't on this device." : messageOf(error),
+        );
     }
   };
 

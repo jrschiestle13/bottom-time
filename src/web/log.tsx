@@ -20,7 +20,7 @@ interface Log {
   dives: Dive[] | undefined;
   /** Why loading failed, in words. */
   problem: string | undefined;
-  /** Whether it failed because the login has run out. */
+  /** Whether the login has run out. */
   isLoggedOut: boolean;
   /** When these dives were loaded, if they are the copy on this device because the log can't be reached. */
   copyFrom: Date | undefined;
@@ -37,61 +37,83 @@ interface Log {
 
 /** How many of the newest dives can be opened without a connection, readings and all, before they were looked at. */
 const KEPT = 20;
-/** A connection can be there and still bring nothing. */
-const PATIENCE = 5000;
+/** A connection can be there and still bring nothing. How long to wait before showing the copy, and in all. */
+const PATIENCE = 3000;
+const MOST_PATIENCE = 30_000;
 
-/** Why nothing can be saved while a copy is shown. */
-const OFFLINE = "You're offline, so this can't be saved yet. Try again once you're back online.";
+/** Why nothing can be changed while a copy is shown. */
+const ONLY_COPY = "Can't reach the log yet, so nothing can be changed. Try again once it's back.";
 
 const LogContext = createContext<Log | undefined>(undefined);
 
 /** Loads the whole log once. Even thousands of dives without their profiles are small. */
 export function LogProvider({ children }: { children: ReactNode }) {
   const [dives, setDives] = useState<Dive[]>();
-  const [problem, setProblem] = useState<{ text: string; isLoggedOut: boolean }>();
+  const [problem, setProblem] = useState<string>();
+  const [isLoggedOut, setIsLoggedOut] = useState(false);
   const [copyFrom, setCopyFrom] = useState<Date>();
   /** What the dives here are: nothing yet, a copy, or the log itself. */
   const have = useRef<"nothing" | "copy" | "log">("nothing");
+  /** Only the latest load counts. */
+  const loading = useRef<AbortController>(undefined);
+  /** How many changes were made here. A load that began before one may not have it. */
+  const changes = useRef(0);
 
   const reload = useCallback(async () => {
-    /** Whether there is a copy to show. It never takes the place of the log itself. */
+    loading.current?.abort();
+    const mine = new AbortController();
+    loading.current = mine;
+    const isLatest = () => loading.current === mine;
+    let wasRefused = false;
+    /** The copy never takes the place of the log itself, and isn't for when there is a connection. */
     const showCopy = async () => {
       const copy = have.current === "nothing" && (await readLog());
-      if (!copy || have.current !== "nothing") return have.current === "copy";
+      if (!copy || have.current !== "nothing" || !isLatest() || wasRefused) return;
       have.current = "copy";
       setDives(copy.dives.map(toDive));
       setCopyFrom(new Date(copy.at));
       setProblem(undefined);
-      return true;
     };
     const waited = setTimeout(showCopy, PATIENCE);
+    const waitedLong = setTimeout(() => mine.abort(), MOST_PATIENCE);
     try {
-      const all = (await api.listDives()).map(toDive);
+      let all: StoredDive[];
+      let before: number;
+      do {
+        before = changes.current;
+        all = await api.listDives(mine.signal);
+      } while (isLatest() && before !== changes.current);
+      if (!isLatest()) return;
       have.current = "log";
-      setDives(all);
+      setDives(all.map(toDive));
       setCopyFrom(undefined);
       setProblem(undefined);
+      setIsLoggedOut(false);
     } catch (error) {
-      if (error instanceof api.Unreachable && (await showCopy())) return;
-      // The copy is for when there is no connection. With one, the log itself has to agree.
-      if (have.current === "copy") {
-        have.current = "nothing";
-        setDives(undefined);
-        setCopyFrom(undefined);
-      }
-      setProblem({ text: messageOf(error), isLoggedOut: error instanceof api.LoggedOut });
+      if (!isLatest()) return;
+      wasRefused = !(error instanceof api.Unreachable);
+      if (!wasRefused) await showCopy();
+      // A copy that is on the screen stays, since something may be typed there.
+      if (isLatest() && have.current !== "copy") setProblem(messageOf(error));
     } finally {
       clearTimeout(waited);
+      clearTimeout(waitedLong);
     }
+  }, []);
+
+  useEffect(() => {
+    const listen = () => setIsLoggedOut(true);
+    window.addEventListener(api.LOGGED_OUT, listen);
+    return () => window.removeEventListener(api.LOGGED_OUT, listen);
   }, []);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
-  // Back to the log itself as soon as it may be there again.
+  // Back to the log itself as soon as it may be there again, such as after logging in in another window.
   useEffect(() => {
-    if (!copyFrom) return;
+    if (!copyFrom && !isLoggedOut) return;
     const look = () => {
       if (document.visibilityState === "visible") reload();
     };
@@ -101,41 +123,44 @@ export function LogProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("online", look);
       document.removeEventListener("visibilitychange", look);
     };
-  }, [copyFrom, reload]);
+  }, [copyFrom, isLoggedOut, reload]);
 
   // The copy on this device follows every change.
   useEffect(() => {
     if (!dives || have.current !== "log" || !isInstalled()) return;
-    keepLog(
-      dives.map(({ stored }) => stored),
-      new Date(),
-    );
-  }, [dives]);
-
-  const isLoaded = dives !== undefined && copyFrom === undefined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, with the dives there are then
-  useEffect(() => {
-    if (!isLoaded || !isInstalled()) return;
-    const keepNewest = async () => {
+    let isOutdated = false;
+    const keep = async () => {
+      await keepLog(
+        dives.map(({ stored }) => stored),
+        new Date(),
+      );
       // So that the browser doesn't clear it to make room.
       await navigator.storage?.persist?.();
       for (const { stored } of oldestFirst(dives).slice(-KEPT).toReversed()) {
-        await api.keepOffline(stored);
+        if (isOutdated) return;
+        // What fails now is tried again after the next change or start.
+        await api.keepOffline(stored).catch(() => {});
       }
     };
-    // They are kept when opened, too.
-    keepNewest().catch(() => {});
-  }, [isLoaded]);
+    keep().catch(() => {});
+    return () => {
+      isOutdated = true;
+    };
+  }, [dives]);
 
   /** If the dive has changed or gone, fetches the log again, so that opening it shows what's there. */
   const change = useCallback(
     async <T,>(work: () => Promise<T>): Promise<T> => {
       if (have.current === "copy") {
-        await reload();
-        if ((have.current as string) !== "log") throw new api.ApiError(OFFLINE);
+        // It goes on looking after that.
+        await Promise.race([reload(), new Promise((done) => setTimeout(done, PATIENCE))]);
+        const isStillCopy = () => have.current === "copy";
+        if (isStillCopy()) throw new api.ApiError(ONLY_COPY);
       }
       try {
-        return await work();
+        const result = await work();
+        changes.current++;
+        return result;
       } catch (error) {
         if (error instanceof api.ApiError && (error.status === 409 || error.status === 404)) {
           await reload();
@@ -149,13 +174,13 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const log = useMemo<Log>(
     () => ({
       dives,
-      problem: problem?.text,
-      isLoggedOut: problem?.isLoggedOut ?? false,
+      problem,
+      isLoggedOut,
       copyFrom,
       reload,
       add: async (fields) => {
         const dive = toDive(await change(() => api.createDive(fields)));
-        setDives((all) => all && [...all, dive]);
+        setDives((all) => all && [...all.filter(({ id }) => id !== dive.id), dive]);
         return dive;
       },
       update: async (old, fields) => {
@@ -189,7 +214,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
       },
     }),
-    [dives, problem, copyFrom, reload, change],
+    [dives, problem, isLoggedOut, copyFrom, reload, change],
   );
 
   return <LogContext value={log}>{children}</LogContext>;

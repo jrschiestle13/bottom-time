@@ -24,47 +24,71 @@ export class ApiError extends Error {
   }
 }
 
-/** The log is there, but wants to know again who is asking. Only opening the page anew brings up the login. */
-export class LoggedOut extends ApiError {}
+/** The log is there, but wants to know again who is asking. Only opening a page brings up the login. */
+export class LoggedOut extends ApiError {
+  constructor() {
+    super("Your login has run out.");
+    // So that every page can offer it, whatever was asked for.
+    window.dispatchEvent(new Event(LOGGED_OUT));
+  }
+}
+export const LOGGED_OUT = "logged-out";
 
 /** Nobody answered. */
-export class Unreachable extends ApiError {}
+export class Unreachable extends ApiError {
+  constructor() {
+    super("Can't reach the log. Check your connection.");
+  }
+}
 
 /** Trying again doesn't help. */
 export class DamagedReadings extends ApiError {}
 
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response;
+  let text: string;
   try {
     response = await fetch(`/api${path}`, {
       method,
       // Our own server never sends anyone elsewhere. The login in front does.
       redirect: "manual",
+      ...(signal && { signal }),
       ...(body !== undefined && {
         body: JSON.stringify(body),
         headers: { "Content-Type": "application/json" },
       }),
     });
+    text = await response.text();
   } catch {
-    throw new Unreachable("Can't reach the log. Check your connection.");
+    throw new Unreachable();
   }
-  if (response.type === "opaqueredirect" || response.status === 401) {
-    throw new LoggedOut(
-      "Your login has run out. Log in again, in another tab if something here isn't saved yet.",
-    );
+  if (response.type === "opaqueredirect" || [401, 403].includes(response.status)) {
+    throw new LoggedOut();
   }
   if (response.status === 204) return undefined as T;
-  const answer = await response.json().catch(() => undefined);
+  const answer = parse(text);
   if (!response.ok || answer === undefined) {
     const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
-    throw response.status === 403
-      ? new LoggedOut(message, 403)
-      : new ApiError(message, response.status);
+    throw new ApiError(message, response.status);
   }
   return answer as T;
 }
 
-export const listDives = () => send<StoredDive[]>("GET", "/dives");
+function parse(text: string) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+export const listDives = (signal?: AbortSignal) =>
+  send<StoredDive[]>("GET", "/dives", undefined, signal);
 export const createDive = (fields: DiveFields) => send<StoredDive>("POST", "/dives", fields);
 /** Sends only what differs from the dive's imports, which an edit never changes. */
 export async function updateDive({ stored }: Dive, fields: DiveFields): Promise<StoredDive> {

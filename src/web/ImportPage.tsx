@@ -11,7 +11,7 @@ import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
-import { takeShared } from "./offline";
+import { forgetShared, readShared } from "./offline";
 import { UnitsSwitch, useUnits } from "./units";
 
 interface Item {
@@ -23,17 +23,20 @@ interface Item {
   state: "new" | "added" | "skipped";
   /** Why it isn't going to be added. */
   message?: string;
+  /** Where its file waits on this device, if it was shared from another app. */
+  shared?: string;
 }
 
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
+const LEFT_OUT = "Left out.";
 
 /** Whether the server would take it. */
 const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
 
 export function ImportPage() {
-  const { dives, problem, reload } = useLog();
+  const { dives, problem, isLoggedOut, reload } = useLog();
   const [items, setItems] = useState<Item[]>([]);
   const [failure, setFailure] = useState<string>();
   /** Whether something in the files that belongs to no dive was too large to keep. */
@@ -64,18 +67,22 @@ export function ImportPage() {
   );
   const waiting = shown.filter(({ state }) => state === "new");
 
-  const choose = async (files: File[]) => {
+  const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
     const read: Item[] = [];
     const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
-    for (const file of files) {
+    for (const { file, path } of files) {
       const result =
         file.size > MAX_FILE_BYTES
           ? { problem: "This file is too large to be a dive." }
           : await file.text().then(readFile, () => ({
               problem: "This file couldn't be opened.",
             }));
-      const item = () => ({ id: crypto.randomUUID(), fileName: file.name });
+      const item = () => ({
+        id: crypto.randomUUID(),
+        fileName: file.name,
+        ...(path && { shared: path }),
+      });
       if ("problem" in result) {
         read.push({ ...item(), state: "skipped", message: result.problem });
         continue;
@@ -90,27 +97,47 @@ export function ImportPage() {
         seen.add(name);
       }
     }
-    setItems([...items, ...read]);
+    setItems((all) => [...all, ...read]);
     setBusy(false);
   };
 
-  // From another app's share menu, by way of the service worker.
+  // From another app's share menu, by way of the service worker. Also what is left from before.
   const [params, setParams] = useSearchParams();
-  const wasShared = params.has("shared");
   const [nothingCame, setNothingCame] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when something was shared
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the page opens
   useEffect(() => {
-    if (!wasShared) return;
-    // So that reloading the page doesn't look for it again.
-    setParams({}, { replace: true });
-    takeShared().then((files) => {
-      setNothingCame(files.length === 0);
+    let isGone = false;
+    const wasShared = params.has("shared");
+    // So that reloading the page doesn't say again that nothing came.
+    if (wasShared) setParams({}, { replace: true });
+    readShared().then((files) => {
+      if (isGone) return;
+      setNothingCame(wasShared && files.length === 0);
       if (files.length > 0) choose(files);
     });
-  }, [wasShared]);
+    return () => {
+      isGone = true;
+    };
+  }, []);
+
+  // A shared file goes once nothing in it is waiting to be added.
+  useEffect(() => {
+    const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
+    for (const { shared, state } of shown) if (shared && state === "new") files.delete(shared);
+    for (const path of files) forgetShared(path);
+  });
 
   const mark = (id: string, change: Partial<Item>) =>
     setItems((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)));
+
+  /** Leaves a dive out, or takes it back in. */
+  const toggle = (id: string) => {
+    const isOut = items.find((item) => item.id === id)?.message === LEFT_OUT;
+    mark(
+      id,
+      isOut ? { state: "new", message: undefined } : { state: "skipped", message: LEFT_OUT },
+    );
+  };
 
   const add = async () => {
     setBusy(true);
@@ -178,7 +205,7 @@ export function ImportPage() {
         onDrop={(event) => {
           event.preventDefault();
           setOver(false);
-          if (!busy) choose([...event.dataTransfer.files]);
+          if (!busy) choose([...event.dataTransfer.files].map((file) => ({ file })));
         }}
       >
         <p>
@@ -202,7 +229,7 @@ export function ImportPage() {
             const files = [...(event.target.files ?? [])];
             // So that choosing the same file again counts as a change.
             event.target.value = "";
-            choose(files);
+            choose(files.map((file) => ({ file })));
           }}
         />
         {busy && shown.length === 0 && <p role="status">Reading…</p>}
@@ -219,7 +246,7 @@ export function ImportPage() {
             <p role="status">{summary}</p>
             <UnitsSwitch />
           </div>
-          {failure && !problem && (
+          {failure && (!problem || isLoggedOut) && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
             </p>
@@ -261,7 +288,7 @@ export function ImportPage() {
           </div>
           <ul className="import-rows">
             {shown.map((item) => (
-              <Row key={item.id} item={item} />
+              <Row key={item.id} item={item} toggle={busy ? undefined : toggle} />
             ))}
           </ul>
         </>
@@ -270,20 +297,22 @@ export function ImportPage() {
   );
 }
 
-function Row({ item: { fileName, found, state, message } }: { item: Item }) {
+function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
+  const { id, fileName, found, state, message } = item;
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
   const { minWaterTempCelsius: cold, siteName, diveNumber } = fields ?? {};
   const numbered = diveNumber === undefined ? undefined : `Dive ${diveNumber}`;
   const when = date && [formatDate(date), entryTime].filter(Boolean).join(", ");
+  const name = siteName ?? when ?? numbered ?? fileName;
   const extras = [
     found?.series.tankBar && "tank pressure",
     found?.series.route && "the route you swam",
   ].filter(Boolean);
   return (
     <li className={state === "skipped" ? "import-skipped" : ""}>
-      <h2>{siteName ?? when ?? numbered ?? fileName}</h2>
+      <h2>{name}</h2>
       {found && (
         <p>
           {siteName && <span>{when ?? "No date"}</span>}
@@ -296,6 +325,17 @@ function Row({ item: { fileName, found, state, message } }: { item: Item }) {
       )}
       {extras.length > 0 && <p className="import-extras">With {extras.join(" and ")}.</p>}
       {(message || state === "added") && <p className="import-outcome">{message ?? "Added."}</p>}
+      {(state === "new" || message === LEFT_OUT) && (
+        <button
+          type="button"
+          className="import-leave"
+          aria-disabled={!toggle}
+          onClick={() => toggle?.(id)}
+        >
+          {state === "new" ? "Leave out" : "Put back"}
+          <span className="visually-hidden"> {name}</span>
+        </button>
+      )}
     </li>
   );
 }

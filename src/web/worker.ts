@@ -19,7 +19,11 @@ const cacheName = APP + VERSION;
 /** The same as in `offline.ts`. */
 const SHARED = "shared";
 /** On a boat, a connection can be there and still bring nothing. */
-const PATIENCE = 5000;
+const PATIENCE = 3000;
+/** Any website can send files here, so only so much may wait, and not for long. */
+const MOST_FILES = 50;
+const MOST_BYTES = 50_000_000;
+const LONGEST_WAIT = 24 * 60 * 60 * 1000;
 
 /** Keeps the whole app, or nothing. */
 async function keepApp() {
@@ -56,16 +60,36 @@ async function openPage(request: Request): Promise<Response> {
   return Promise.race([answer, tooLate]).catch(() => shell);
 }
 
-/** Holds shared files until the import page takes them, which can be after logging in. */
+/** Drops shared files that waited too long, and the oldest ones if there are too many. */
+async function tidyShared() {
+  const cache = await caches.open(SHARED);
+  // Their paths begin with the time.
+  const newestFirst = (await cache.keys()).toSorted((a, b) => (a.url < b.url ? 1 : -1));
+  const oldest = `${location.origin}/shared/${Date.now() - LONGEST_WAIT}`;
+  let bytes = 0;
+  for (const [index, request] of newestFirst.entries()) {
+    bytes += Number((await cache.match(request))?.headers.get("X-Size"));
+    if (index >= MOST_FILES || bytes > MOST_BYTES || request.url < oldest) {
+      await cache.delete(request);
+    }
+  }
+}
+
+/** Holds shared files until they are added on the import page, which can be after logging in. */
 async function takeShared(request: Request): Promise<Response> {
   try {
     const form = await request.formData();
     const cache = await caches.open(SHARED);
-    for (const file of form.getAll("files")) {
+    let bytes = 0;
+    for (const file of form.getAll("files").slice(0, MOST_FILES)) {
       if (typeof file === "string") continue;
-      const headers = { "X-Name": encodeURIComponent(file.name) };
-      await cache.put(`/shared/${crypto.randomUUID()}`, new Response(file, { headers }));
+      bytes += file.size;
+      if (bytes > MOST_BYTES) break;
+      const headers = { "X-Name": encodeURIComponent(file.name), "X-Size": String(file.size) };
+      const path = `/shared/${Date.now()}-${crypto.randomUUID()}`;
+      await cache.put(path, new Response(file, { headers }));
     }
+    await tidyShared();
   } catch {
     // The page says that nothing arrived.
   }
@@ -84,8 +108,10 @@ addEventListener("fetch", (event) => {
   if (origin !== location.origin || /^\/(api|cdn-cgi)\//.test(pathname)) return;
   if (pathname === "/share" && request.method === "POST") respond(takeShared(request));
   else if (request.method !== "GET") return;
-  else if (request.mode === "navigate") respond(openPage(request));
-  else if (FILES.includes(pathname)) {
+  else if (request.mode === "navigate") {
+    respond(openPage(request));
+    (event as Fetching).waitUntil(tidyShared().catch(() => {}));
+  } else if (FILES.includes(pathname)) {
     respond(kept(pathname).then((response) => response ?? fetch(request)));
   }
 });
