@@ -120,6 +120,13 @@ describe("SSI export", () => {
     expect(JSON.parse(content).responses.get_divelog).toEqual(good.get_divelog);
   });
 
+  it("stops when the password is part of a field's name", async () => {
+    const get_divelog = { logbook_details: [{ odin_user_log_date: "2020-01-02" }] };
+    await expect(exportLogbook(EMAIL, "user", ssi({ ...good, get_divelog }))).rejects.toThrow(
+      "Change your password at SSI",
+    );
+  });
+
   it("still saves the dives when the wildlife names don't come", async () => {
     const answers = { ...good, get_wildlife_vars: new Response("", { status: 500 }) };
     const { content, wildlife } = await exportLogbook(EMAIL, PASSWORD, ssi(answers));

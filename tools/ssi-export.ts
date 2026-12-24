@@ -71,7 +71,13 @@ async function ask(
 }
 
 /** Removes the password and sign-in token, in case SSI repeats them in an answer, such as in a link. */
-function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: number } {
+function withoutSecrets<T>(
+  answer: T,
+  token: string,
+  password: string,
+): { answer: T; removed: number } {
+  const secrets = [token, password];
+  const inName = new RegExp(anyForm(password));
   // The longer first, in case it starts with the other.
   const longest = secrets.toSorted((a, b) => b.length - a.length);
   const forms = new RegExp(longest.map(anyForm).join("|"), "g");
@@ -87,7 +93,15 @@ function withoutSecrets<T>(answer: T, secrets: string[]): { answer: T; removed: 
     if (Array.isArray(value)) return value.map(clean);
     if (typeof value === "object" && value !== null) {
       return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [clean(key), clean(item)]),
+        Object.entries(value).map(([key, item]) => {
+          // Without the names of its fields, the app would find empty dives in the file.
+          if (inName.test(key)) {
+            throw new ExportError(
+              "Your SSI password is part of a word that SSI uses in its answer, so the file would be missing details. Nothing was saved. Change your password at SSI, then run this again.",
+            );
+          }
+          return [clean(key), clean(item)];
+        }),
       );
     }
     return value;
@@ -127,9 +141,8 @@ export async function exportLogbook(
   const get_wildlife_vars = await ask("get_wildlife_vars", { token }, request).catch(() => null);
 
   // Each apart, so that a password such as "log" can't change what they are called.
-  const secrets = [token, password];
-  const log = withoutSecrets(get_divelog, secrets);
-  const animals = withoutSecrets(get_wildlife_vars, secrets);
+  const log = withoutSecrets(get_divelog, token, password);
+  const animals = withoutSecrets(get_wildlife_vars, token, password);
   const saved = {
     format: "bottom-time-ssi-export",
     version: 1,
@@ -204,7 +217,7 @@ async function main() {
   if (!wildlife) console.log("SSI didn't give the names of the wildlife, so those are missing.");
   if (removed > 0) {
     console.log(
-      `Your password or sign-in code was in the answer, and now reads [removed] (${removed} times). If your password is an ordinary word or number, that can include words in your notes, and names the app looks for. If it then can't read the file, change your password at SSI and run this again.`,
+      `Your password or sign-in code was in the answer, and now reads [removed] (${removed} times). If your password is an ordinary word or number, that can include words in your notes.`,
     );
   }
   console.log("It holds personal details. Don't put it anywhere public, such as a GitHub issue.");
