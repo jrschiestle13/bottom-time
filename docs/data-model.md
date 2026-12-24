@@ -36,6 +36,25 @@ and its key are unique together, so importing it twice can't make two. The key i
 other app if it has one. Suunto's files don't, and SSI isn't known to, so there the
 importer has to work one out.
 
+## Backup file
+
+One JSON file, made and read by `src/core/backup.ts`:
+
+| Key | What it holds |
+| --- | --- |
+| `format` | `bottom-time-backup` |
+| `version` | `1`. Goes up when an older app couldn't read the file |
+| `exportedAt` | When it was made, in UTC |
+| `dives` | Every dive, in the order they were added: its `id`, its `version`, and `fields`: the ones below that have a value |
+
+Restoring adds the dives whose id isn't in the log yet and never changes one that is, so it can be repeated
+safely. **Whatever a feature adds to the database, it adds to this file in the same PR.** Once the app is in
+use, that also raises `version`, since an older app would refuse the file. A check on a field can't get
+stricter without a way to still read old backups: one dive that fails makes the whole file unreadable.
+
+UDDF, the exchange format other dive programs read, was considered for this. It has no place for much of
+what is kept here, so it can only be an extra: see the issues.
+
 ## Fields
 
 All optional except the id.

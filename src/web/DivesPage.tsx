@@ -41,6 +41,9 @@ export function DivesPage() {
       {dives?.length === 0 && (
         <p className="notice">
           Add your first dive. Nothing is required, so start with an old one.
+          <Link href="/backup" className="button">
+            Put back a backup
+          </Link>
         </p>
       )}
 

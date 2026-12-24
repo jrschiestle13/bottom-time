@@ -75,6 +75,7 @@ That may be all the phone app that's needed. If not, the same code can be wrappe
 | `GET /api/dives/:id` | One dive |
 | `PUT /api/dives/:id` | Replaces all fields. Body: `{ version, fields }` |
 | `DELETE /api/dives/:id` | Deletes the dive and its sources. Body: `{ version }` |
+| `POST /api/restore` | Adds dives from a backup, up to 1 MB at a time. Body: `{ dives }`. Skips ids that are already there; returns `{ added }` |
 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused

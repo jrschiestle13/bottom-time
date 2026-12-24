@@ -45,3 +45,25 @@
   padding-top: var(--space-2);
   border-top: 1px solid var(--line);
 }
+
+/* Fills the screen, so that the footer is at the bottom from the start and doesn't jump. */
+main {
+  min-height: calc(100dvh - 2 * var(--touch) - 2 * var(--space-2) - var(--space-4));
+}
+
+.footer {
+  padding: 0 var(--gutter) var(--space-4);
+  color: var(--muted);
+}
+
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.footer a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}

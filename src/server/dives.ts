@@ -1,4 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import type { SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 
 interface Row {
@@ -45,6 +46,23 @@ export async function updateDive(
     .bind(JSON.stringify(fields), id, version)
     .run();
   return meta.changes ? { ...fields, id, version: version + 1 } : undefined;
+}
+
+/**
+ * Puts back dives from a backup, with the ids and versions they had. A dive that is already here is
+ * left alone, so this can be repeated and never overwrites anything. Returns how many were added.
+ */
+export async function restoreDives(db: D1Database, dives: SavedDive[]): Promise<number> {
+  // One statement for all of them: the free plan allows few statements per request.
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO dives (id, version, data)
+       SELECT value ->> 'id', value ->> 'version', value -> 'fields' FROM json_each(?) WHERE true
+       ON CONFLICT (id) DO NOTHING`,
+    )
+    .bind(JSON.stringify(dives))
+    .run();
+  return meta.changes;
 }
 
 /** Deletes the dive and its sources. Returns false if it is gone or has changed since `version`. */
