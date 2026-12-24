@@ -81,7 +81,7 @@ Make a file called `.env.local` in the `bottom-time` folder, with your own three
 
 ```ini
 BOTTOM_TIME_DATABASE_ID=01234567-89ab-4cde-8f01-23456789abcd
-LOGIN_TEAM=your-team-name
+LOGIN_TEAM=first-part-of-your-team-domain
 LOGIN_AUDIENCE=the-64-characters-of-the-aud-tag
 ```
 
@@ -122,17 +122,24 @@ Changes to this repository's `main` go to the maintainer's own copy only, and ne
 for yours, **fork the repository** and give your fork credentials for your account:
 
 1. Do steps 2 to 4 above. Without a computer at hand, you can make the database in the dashboard too: **D1 SQL
-   database → Create Database**, with the name `bottom-time`.
+   database → Create Database**, with the name `bottom-time`. Its page shows the ID.
 2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, with the **Edit
-   Cloudflare Workers** permissions, **D1: Edit**, and only your account.
+   Cloudflare Workers** permissions, **D1: Edit**, and only your account. Remove **R2** and **KV** from it: the app uses
+   neither, and R2 can cost money.
 3. In your fork, under **Settings → Environments**, make an environment `production`, or open it if it is there already.
-   Under **Deployment branches**, limit it to `main`.
+   Under **Deployment branches**, limit it to `main`, before you add anything to it. Otherwise any branch could read the
+   secrets.
 4. In that environment, add five secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and the three values from step 5.
+   The account ID is on **Workers & Pages**, under **Account Details**.
    Not "variables": those show up in the logs, which anyone can read in a public fork.
 5. Under **Actions**, allow workflows to run. Then choose **CI → Run workflow** on `main`.
 
-From then on, every change to your `main` goes online once the checks pass. If anything fails, the run says so, and
-whether the version that was online still is. Pull requests are never deployed. Without the secrets, nothing is deployed.
+From then on, every change to your `main` goes online once the checks pass. To get changes from here, press **Sync fork**.
+Whoever can push to your fork can also change what runs with your token, so give nobody else that right. Pull requests are
+never deployed, and without the secrets nothing is.
+
+If a run fails before its **Deploy** step, the version that was online still is. If it fails there, the log of that step says how
+things stand. To try again, choose **Run workflow** on `main`. Running an old run again would put its old version online.
 
 This part hasn't been tried with a real account yet ([#2](https://github.com/jrschiestle13/bottom-time/issues/2)).
 

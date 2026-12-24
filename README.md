@@ -36,8 +36,8 @@ of your own, with your own login and your own database, and nobody else's copy h
 - **[Your own Bottom Time](docs/deploying.md)** takes you through it, from making the account to updating later. Nobody has followed it
   from start to finish yet.
 - **Just looking?** Follow [Development](#development) below, which also fills it with made-up dives.
-- **Changes here never reach your copy by themselves.** You update it when you like. To have that
-  done for you, [fork the repository](docs/deploying.md#deploying-automatically).
+- **Changes here never reach your copy by themselves.** You update it when you like. A fork
+  can [deploy by itself](docs/deploying.md#deploying-automatically) whenever you bring it up to date.
 
 ## Principles
 

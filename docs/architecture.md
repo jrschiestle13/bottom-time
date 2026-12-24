@@ -73,7 +73,7 @@ By hand, `npm run deploy` builds, updates the database and uploads, in that orde
 
 This repository's `main` goes to the maintainer's own copy, and only there. Someone who wants that for
 their copy makes a fork. The job `deploy` in `.github/workflows/ci.yml` runs the same command after the checks, and does nothing
-where the secrets are missing. It deploys with `cf`, Cloudflare's command-line tool, which replaces Wrangler for projects
+where there are no secrets. It deploys with `cf`, Cloudflare's command-line tool, which replaces Wrangler for projects
 built with Vite. Cloudflare's own GitHub integration isn't used: this keeps
 deploys behind our CI, and avoids depending on its support for SHA-256 repositories (see below).
 The API token is a secret of a GitHub environment, `production`, that only `main` can use, so neither a
