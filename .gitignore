@@ -11,3 +11,6 @@ coverage/
 
 # Backups saved from the app, which hold a whole log
 bottom-time-*.json
+
+# What tools/ssi-export.ts saves
+ssi-export-*.json
