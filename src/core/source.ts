@@ -245,13 +245,34 @@ export function shownFields(
 ): DiveFields {
   const imported = importedFields(sources);
   for (const key of cleared) delete imported[key];
-  const filling = sources.filter(({ id }) => tanksFrom.includes(id));
-  const tanks = typed.tanks && mergeTanks([typed.tanks, importedFields(filling).tanks]);
+  const tanks = typed.tanks && mergeTanks([typed.tanks, fillingTanks(tanksFrom, sources)]);
   return { ...imported, ...typed, ...(tanks && { tanks }) };
 }
 
+const fillingTanks = (tanksFrom: string[], sources: Source[]) =>
+  importedFields(sources.filter(({ id }) => tanksFrom.includes(id))).tanks ?? [];
+
+/** The part of these tanks that wasn't filled in by an import. Undefined if they can't be told apart. */
+function ownTanks(tanks: Tanks | undefined, { fields, sources }: StoredDive) {
+  const { tanks: before, tanksFrom } = fields;
+  if (!tanks || !before || !tanksFrom) return undefined;
+  const filling = fillingTanks(tanksFrom, sources);
+  const own: Tanks = tanks.map((tank, index) => {
+    const [typed, filled] = [before[index] ?? {}, filling[index] ?? {}];
+    return Object.fromEntries(
+      Object.entries(tank).filter(
+        ([key, value]) => key in typed || !same(value, filled[key as keyof typeof filled]),
+      ),
+    );
+  });
+  while (own.length > before.length && Object.keys(own.at(-1) ?? {}).length === 0) own.pop();
+  // Not if something that was filled in is gone, because it would come back.
+  return same(mergeTanks([own, filling]), tanks) ? { tanks: own, tanksFrom } : undefined;
+}
+
 /** The other way round: what has to be kept as typed for the dive to be shown like this. */
-export function typedFrom(fields: DiveFields, { sources, fields: before }: StoredDive): Typed {
+export function typedFrom(fields: DiveFields, dive: StoredDive): Typed {
+  const { sources, fields: before } = dive;
   const imported = importedFields(sources);
   const { differentFrom, combined, cleared: emptied = [] } = before;
   // The import may have come with another dive and leave with it again, so what was typed stays then.
@@ -265,12 +286,9 @@ export function typedFrom(fields: DiveFields, { sources, fields: before }: Store
   const cleared = FIELD_KEYS.filter(
     (key) => imported[key] !== undefined && fields[key] === undefined,
   );
-  // Changing a tank by hand makes the whole list typed.
-  const { tanks, tanksFrom } = before;
-  const sameTanks = tanksFrom && same(fields.tanks, shownFields(before, sources).tanks);
   return {
     ...typed,
-    ...(sameTanks && tanks && { tanks, tanksFrom }),
+    ...ownTanks(fields.tanks, dive),
     ...(cleared.length > 0 && { cleared }),
     ...(differentFrom && { differentFrom }),
     ...(combined && { combined }),

@@ -249,6 +249,42 @@ describe("combining two dives", () => {
       expect(regroupSchema.safeParse(combine(first, second)).success).toBe(true);
     });
 
+    it.each([
+      [hand, suunto],
+      [suunto, hand],
+    ])("keeps the pressures with their import when the tank is changed", (first, second) => {
+      const [one] = regroup([first, second], combine(first, second), 2);
+      const [part] = one?.fields.combined ?? [];
+      if (!one || !part) throw new Error("nothing to undo");
+      const tanks = [{ ...both[0], material: "steel" as const }];
+      const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
+      expect(shown(changed).tanks).toEqual(tanks);
+      expect(changed.fields.tanks).toEqual([{ volumeLiters: 12, material: "steel" }]);
+      const [left] = regroup([changed], separate(changed, part), 3);
+      expect(left?.fields.tanks).toEqual([{ volumeLiters: 12, material: "steel" }]);
+      // The pressures are still there only if their import is.
+      expect(left && shown(left).tanks).toEqual(first === hand ? left?.fields.tanks : tanks);
+    });
+
+    it("keeps filling them when a third dive joins or leaves", () => {
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const ssi = dive("c", { tanks: [{ endBar: 60, oxygenPercent: 32 }] }, "ssi");
+      if (!one) throw new Error("nothing left");
+      const all = [{ ...both[0], oxygenPercent: 32 }];
+      for (const [first, second] of [
+        [one, ssi],
+        [ssi, one],
+      ] as const) {
+        const [three] = regroup([first, second], combine(first, second), 3);
+        const part = three?.fields.combined?.at(-1);
+        if (!three || !part) throw new Error("nothing to undo");
+        expect(shown(three).tanks).toEqual(all);
+        const [left, apart] = regroup([three], separate(three, part), 4);
+        expect(left && shown(left)).toEqual(shown(first));
+        expect(apart?.fields).toEqual(second.fields);
+      }
+    });
+
     it("doesn't bring back what was changed by hand", () => {
       const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
       if (!one) throw new Error("nothing left");
@@ -264,6 +300,10 @@ describe("combining two dives", () => {
       const removed = { ...ssi, fields: { tanks: [{ volumeLiters: 12 }] } };
       const [three] = regroup([one, removed], combine(one, removed), 3);
       expect(three && shown(three).tanks).toEqual(both);
+      // Nor when the other's tanks were cleared.
+      const none = { ...suunto, fields: { cleared: ["tanks" as const] } };
+      const [bare] = regroup([hand, none], combine(hand, none), 2);
+      expect(bare && shown(bare).tanks).toEqual([{ volumeLiters: 12 }]);
     });
   });
 
