@@ -100,7 +100,7 @@ function readPhoto(photo: Loose): Species["photo"] {
   const [, author, sender] =
     /^(?:\(c\) (.+?), )?(?:some|no) rights reserved(?:.*?, uploaded by (.+))?/.exec(credit) ?? [];
   // Some come in the uploader's own language: the name, and then the rights up to the licence.
-  const [, other] = /^\(c\) (.+)[,，][^,，(（]*[(（]?CC/.exec(credit) ?? [];
+  const [, other] = /^\(c\) (.+)[,，][^,，(（]*[(（]?CC(?: BY|0)/.exec(credit) ?? [];
   const by = author ?? sender ?? other ?? credit;
   return licence && PHOTO_ADDRESS.test(url) && by ? { url, by, licence } : undefined;
 }
