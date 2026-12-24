@@ -1,5 +1,5 @@
 import type { Dive } from "./dive";
-import { oldestFirst, placeOf } from "./logbook";
+import { oldestFirst, placeOf, plain } from "./logbook";
 
 /** Longitude first, as map libraries want it. */
 export type Position = [longitude: number, latitude: number];
@@ -137,10 +137,10 @@ function sitesOf(dives: Dive[]): Site[] {
   for (const dive of dives) {
     const position = positionOf(dive);
     if (!position) continue;
-    const typed = dive.siteName?.toLowerCase();
+    const typed = dive.siteName && plain(dive.siteName);
     const same = sites.find(
       ({ name, position: other }) =>
-        (name === undefined || typed === undefined || name.toLowerCase() === typed) &&
+        (name === undefined || typed === undefined || plain(name) === typed) &&
         distanceKm(position, other) < SAME_SITE_KM,
     );
     if (same) {

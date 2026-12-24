@@ -5,7 +5,7 @@ import type {
 } from "maplibre-gl";
 import dots from "./land-dots.json";
 
-/** Up to here one pin stands for a whole place; closer in, each site gets its own. */
+/** Up to here one pin stands for a whole place, unless it is chosen; closer in, each site gets its own. */
 export const SITES_FROM = 7;
 
 /** From nothing to all of it (or the other way round) between two zoom levels. */

@@ -98,7 +98,7 @@ an import can be previewed before anything is saved.
 ### The globe page
 
 - **Where dives are** comes from `src/core/places.ts`: dives at one place are one pin, and each site gets its
-  own from zoom 7. A dive without a position counts for its place, but has no pin of its own.
+  own from zoom 7, or when its place is chosen. A dive without a position counts for its place, but has no pin of its own.
 - **The map is extra.** Its code is by far the largest part of the app, so it loads after the page, and
   everything can be reached from the list beside it when it can't be drawn.
 - **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see

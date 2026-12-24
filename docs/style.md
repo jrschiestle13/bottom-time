@@ -37,7 +37,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
 | `--map-coast` | `#7fd3d2` | `#eef9f6` | Closer in: the coast line |
-| `--map-text`, `--map-halo` | `#eefaf8`, `#061a2b` | the same | Closer in: names, and the edge around them |
+| `--map-text`, `--map-halo` | `#eefaf8`, `#061a2b` at 80% | the same | Closer in: names, and the edge around them |
 
 The theme follows the device. There is no switch in the app.
 
@@ -70,7 +70,7 @@ numbers. Numbers line up in columns.
 
 | Token | Size | Spacing | Use |
 | --- | --- | --- | --- |
-| `--text-giant` | 150 to 350 px | -0.06em | The dive count on the globe page |
+| `--text-giant` | 150 to 350 px | -0.06em | The dive count on the globe page. Smaller from 100 dives on, so that it stays on one line |
 | `--text-title` | 80 to 224 px | -0.06em | A dive's name on its own page |
 | `--text-title-long` | 40 to 96 px | -0.06em | The same, over 12 characters or with a word over 9, or on a phone with a word over 6 |
 | `--text-heading` | 92 to 150 px | -0.06em | Titles of other pages, such as "14 dives" |

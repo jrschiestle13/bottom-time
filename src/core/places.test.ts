@@ -50,10 +50,10 @@ describe("places", () => {
     ]);
   });
 
-  it("takes a site as the same however it was capitalised", () => {
+  it("takes a site as the same whatever its capitals and accents", () => {
     const dives = [
-      dive("a", { place: "Bonaire", siteName: "Salt Pier", date: "2020", ...at(-68.283, 12.083) }),
-      dive("b", { place: "Bonaire", siteName: "Salt pier", date: "2021", ...at(-68.283, 12.083) }),
+      dive("a", { place: "Bonaire", siteName: "El Túnel", date: "2020", ...at(-68.283, 12.083) }),
+      dive("b", { place: "Bonaire", siteName: "El tunel", date: "2021", ...at(-68.283, 12.083) }),
     ];
     expect(groupByPlace(dives)[0]?.sites).toHaveLength(1);
   });
