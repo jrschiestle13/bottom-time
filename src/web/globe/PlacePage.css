@@ -1,8 +1,8 @@
+/* The map mustn't move under a finger, so nothing here depends on how much the text says at the moment. */
 .place-now {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: var(--space-3);
   padding: 0 var(--gutter) var(--space-3);
 }
@@ -49,14 +49,24 @@
   transform: translate(-50%, -50%);
 }
 
-/* It says more or less as the map moves, and the map mustn't move with it. */
+/* As high as the longest thing it can say, which is there but not seen. */
 .place-spot {
-  min-height: calc(1lh + var(--space-2));
+  display: grid;
+}
+
+.place-spot::after {
+  content: attr(data-longest);
+  visibility: hidden;
+}
+
+.place-spot::after,
+.place-spot span {
+  grid-area: 1 / 1;
 }
 
 @media (max-width: 700px) {
-  .place-spot {
-    min-height: calc(2lh + var(--space-2));
+  .place-now {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .place-map {

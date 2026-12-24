@@ -1,3 +1,5 @@
+<img src="public/logo.svg" alt="" width="96" height="96" />
+
 # Bottom Time
 
 A personal scuba dive log: a globe of everywhere you've dived, depth profiles and

@@ -12,6 +12,7 @@
 .header-name {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   margin-right: auto;
   min-height: var(--touch);
   font-weight: 600;
@@ -36,6 +37,19 @@
   font-weight: 600;
 }
 
+/* The logo alone, but still read out by name. */
+@media (max-width: 700px) {
+  .header-name span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .header-name img {
+    width: var(--touch);
+    height: var(--touch);
+  }
+}
+
 /* So that everything fits on one line on the narrowest phones. */
 @media (max-width: 380px) {
   .header,
@@ -52,6 +66,8 @@
   padding: var(--space-3) var(--gutter) var(--space-4);
   /* A little smaller on the narrowest phones, where "Where?" would otherwise break. */
   font-size: min(var(--text-heading), 27vw);
+  /* Large as it is. Larger, it would break within a word. */
+  text-size-adjust: 100%;
 }
 
 /* They are as wide as the page, so a ring around them would run off the sides. */

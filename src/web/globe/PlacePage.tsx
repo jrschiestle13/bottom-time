@@ -120,7 +120,11 @@ export function PlacePage() {
                 {group.name ?? "Site not recorded"}
               </h2>
               <p>{aboutOf(group)}</p>
-              {!mapless && <p className="place-spot">{spotOf(group, spot)}</p>}
+              {!mapless && (
+                <p className="place-spot" data-longest={longestSpot(group)}>
+                  <span>{spotOf(group, spot)}</span>
+                </p>
+              )}
             </div>
             <div className="place-buttons">
               {mapless ? (
@@ -181,6 +185,18 @@ function aboutOf({ place, dives }: Unplaced): string {
   const span = !oldest || oldest === newest ? newest : `${oldest} to ${newest}`;
   const when = dives.length > 1 ? `${countDives(dives.length)}, ${span}` : span;
   return `${[place, when].filter(Boolean).join(", ")}.`;
+}
+
+/** The longest of what the pin can say while this is placed. */
+function longestSpot(group: Unplaced): string {
+  const spots: (Position | undefined)[] = [
+    undefined,
+    group.start?.position,
+    [-100.00001, -10.00001],
+  ];
+  return spots
+    .map((position) => spotOf(group, position && { position, isStill: true }))
+    .reduce((longest, text) => (text.length > longest.length ? text : longest));
 }
 
 /** What the pin says, or what to do before it says anything. */

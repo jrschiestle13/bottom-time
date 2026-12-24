@@ -11,6 +11,7 @@ never raw values. (`index.html` repeats the two page colours for the browser's o
 These are the approved mock-ups, on made-up dives. Take the layout and the feel from them. **Where a
 picture and a rule below disagree, the rule wins.** Known differences:
 
+- The header has only the name, from before there was a logo.
 - "Add dive" is drawn too short, and the slider too thin and rounded, for the touch and corner rules.
 - "Send to SSI" is drawn as a solid block. It is a secondary button, so it gets an outline.
 - The dial's deepest blues are brighter in the app: the drawn ones were too faint on black.
@@ -48,7 +49,7 @@ dial. It stays dark in both themes, so it always uses the dark column.
 
 ### Depth bands
 
-Bands of blue mean depth and nothing else. The one exception is the globe: its land, and its sea and
+Bands of blue mean depth and nothing else, except in the logo and on the globe: its land, and its sea and
 coast closer in. The bands are fixed, so the same colour is the same depth on every screen and every dive.
 A depth exactly on a boundary belongs to the shallower band.
 
@@ -89,6 +90,16 @@ Spacing between letters comes from `--track-tight` (-0.06em), `--track-name` (-0
 One giant thing per screen; everything around it is small. The jump in size is the style, so use no
 other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off,
 except in suggestions while typing, which mustn't push the form away.
+
+## Logo
+
+The dial of a dive: 24 spaced ticks, one of them yellow, that stop short of a B with a diver in it. The files are
+the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks below 48 px.
+
+- Header: logo and name, or the logo alone on a phone. Browser tab: the small logo.
+- Home screen: `apple-touch-icon.png`, the large logo at 180 px. Render it again when that changes.
+- Page titles and running text: the name alone.
+- Always on its own dark square, in light and dark. Never redraw it in other colours.
 
 ## Shape and layout
 
