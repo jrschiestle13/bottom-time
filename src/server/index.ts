@@ -141,7 +141,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       if (!(await isLoggedIn(request, env))) {
-        throw new HttpError(403, "Not logged in. Reload the page to log in again.");
+        throw new HttpError(403, "Not logged in.");
       }
       return await route(request, env);
     } catch (error) {

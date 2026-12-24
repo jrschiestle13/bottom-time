@@ -10,6 +10,7 @@ import { DivesPage } from "./DivesPage";
 import { GlobePage } from "./globe/GlobePage";
 import { PlacePage } from "./globe/PlacePage";
 import { ImportPage } from "./ImportPage";
+import { LogNotice } from "./LoadProblem";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
 import { UnitsProvider } from "./units";
@@ -80,6 +81,7 @@ export function App() {
               </Route>
             </Switch>
           </main>
+          <LogNotice />
           <Footer />
         </LogProvider>
       </UnitsProvider>
