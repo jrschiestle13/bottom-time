@@ -79,8 +79,17 @@ the database, it adds to this file in the same PR.** Once the app is in use, tha
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
 
-UDDF, the exchange format other dive programs read, was considered for this. It has no place for much of
-what is kept here, so it can only be an extra: see the issues.
+### UDDF
+
+The backup page also makes a file in UDDF 3.2.3, the exchange format other dive programs read
+(`src/core/uddf.ts`). It is an extra, not a backup: wildlife, buddies, ratings, conditions, routes, and
+readings of more than one tank aren't in it. A tank without a starting pressure can't be either.
+UDDF insists on the day, time, greatest depth and duration, so a dive without one of them is left out, and
+the page says how many were. Times are local to the site and without an offset.
+
+There is no copy of the schema here, as it says nothing about a licence. After a change, check an export with
+`xmllint --noout --schema uddf_3.2.3.xsd FILE`; the schema is at
+<https://streit.cc/resources/UDDF/v3.2.3/schema/uddf_3.2.3.xsd>.
 
 ## Fields
 
