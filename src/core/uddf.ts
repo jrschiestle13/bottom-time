@@ -1,4 +1,5 @@
 import type { Dive } from "./dive";
+import { plain } from "./logbook";
 import { distanceKm, positionOf, SAME_SITE_KM } from "./places";
 import { valueAt } from "./profile";
 import type { Series } from "./source";
@@ -66,13 +67,18 @@ const isComplete = (dive: Dive): dive is Complete =>
   dive.maxDepthMeters !== undefined &&
   dive.durationSeconds !== undefined;
 
-/** A site has one position there, but a watch gives each dive its own. */
+/**
+ * A site has one position there, but a watch gives each dive its own. A dive with a position and one
+ * without never share a site, as the second would seem to have been there.
+ */
 function isSameSite(dive: Dive, other: Dive): boolean {
+  const isSame = (field: "siteName" | "place" | "country") =>
+    plain(dive[field] ?? "") === plain(other[field] ?? "");
   const [here, there] = [positionOf(dive), positionOf(other)];
   return (
-    dive.siteName === other.siteName &&
-    dive.place === other.place &&
-    dive.country === other.country &&
+    isSame("siteName") &&
+    isSame("place") &&
+    isSame("country") &&
     (here && there ? distanceKm(here, there) < SAME_SITE_KM : here === there)
   );
 }
@@ -214,7 +220,8 @@ function branch(name: string, list: Child[], attributes: Record<string, string> 
 
 /** An element around a value. Left out if there is none, or if it is too large to be real. */
 function leaf(name: string, value: string | number | undefined) {
-  if (value === undefined || value === Number.POSITIVE_INFINITY) return undefined;
+  if (value === undefined || (typeof value === "number" && !Number.isFinite(value)))
+    return undefined;
   // Characters that XML has no way to write are dropped, or no program could open the file.
   const text = String(value)
     .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "")

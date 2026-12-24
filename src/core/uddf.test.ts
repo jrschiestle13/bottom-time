@@ -91,7 +91,8 @@ describe("UddfWriter", () => {
   it("leaves out readings that are too large to write", () => {
     const depthMeters = { seconds: [0], values: [1] };
     const huge = { seconds: [0], values: [Number.MAX_VALUE] };
-    const series = { depthMeters, temperatureCelsius: huge, tankBar: [huge] };
+    const low = { seconds: [0], values: [-Number.MAX_VALUE] };
+    const series = { depthMeters, temperatureCelsius: huge, tankBar: [low] };
     expect(write({ fields: enough, series }).content).toContain(
       "<waypoint><depth>1</depth><divetime>0</divetime></waypoint>",
     );
@@ -100,6 +101,9 @@ describe("UddfWriter", () => {
   it("writes how the dive was in UDDF's words", () => {
     const { content } = write({ fields: { ...enough, current: "strong", rating: 4 } });
     expect(content).toContain("<current>hard-current</current>");
+    expect(write({ fields: { ...enough, current: "moderate" } }).content).toContain(
+      "<current>moderate-current</current>",
+    );
     expect(content).toContain("<rating><ratingvalue>8</ratingvalue></rating>");
   });
 
@@ -131,6 +135,13 @@ describe("UddfWriter", () => {
     expect(content).not.toMatch(/<mix|<site|<latitude|<tankpressure>/);
   });
 
+  it("calls 21% air", () => {
+    const tanks = [{ oxygenPercent: 21, startBar: 200 }];
+    expect(write({ fields: { ...enough, tanks } }).content).toContain(
+      "<name>Air</name><o2>0.21</o2>",
+    );
+  });
+
   it("writes a site once for all its dives", () => {
     const fields = { ...enough, siteName: "Karpata" };
     const { content } = write({ fields }, { fields });
@@ -140,6 +151,24 @@ describe("UddfWriter", () => {
     // A watch never starts at quite the same spot. Two reefs can share a name, though.
     expect(write(at(12), at(12.001)).content.match(/<site id=/g)).toHaveLength(1);
     expect(write(at(12), at(13)).content.match(/<site id=/g)).toHaveLength(2);
+    // The one without would get a position nobody gave it.
+    expect(write(at(12), { fields }).content.match(/<site id=/g)).toHaveLength(2);
+  });
+
+  it.each([
+    [{ siteName: "KARPATA" }, 1],
+    [{ place: "Bonaire" }, 2],
+    [{ country: "Bonaire" }, 2],
+  ])("compares the names of a site: %j", (other, sites) => {
+    const fields = { ...enough, siteName: "Karpata" };
+    const { content } = write({ fields }, { fields: { ...fields, ...other } });
+    expect(content.match(/<site id=/g)).toHaveLength(sites);
+  });
+
+  it("names a site after its position if there is nothing else", () => {
+    expect(write({ fields: { ...enough, latitude: 12, longitude: -68 } }).content).toContain(
+      "<name>12, -68</name><geography><location>12, -68</location><latitude>12</latitude><longitude>-68</longitude></geography>",
+    );
   });
 
   it("can hold any text", () => {

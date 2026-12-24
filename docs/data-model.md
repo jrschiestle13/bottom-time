@@ -88,8 +88,10 @@ The backup page also makes a file in UDDF 3.2.3, the exchange format other dive 
   animals. We keep neither.
 - **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
   apart takes a list of the diver's own equipment, with the diver's name.
-- **Left out so far because nobody has asked:** highest water temperature, water type, boat or shore, tank
-  material, suit and dive centre. **No place for it:** the route.
+- **Left out so far because nobody has asked:** water type, boat or shore, tank
+  material, suit and dive centre. **No place for them:** highest water temperature and the route.
+- **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
+  as UDDF gives a site one position. The first dive's is used.
 
 UDDF insists on the day, time, greatest depth and duration, so a dive without one of them is left out, and
 the page says how many were. Times are local to the site and without an offset.
