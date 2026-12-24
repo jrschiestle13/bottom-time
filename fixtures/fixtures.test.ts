@@ -134,10 +134,17 @@ describe("fixtures", () => {
 
     it("satellite fixes some metres from the end of the route", () => {
       const end = full.Samples.findLast(({ DiveRoute }) => DiveRoute)?.DiveRoute;
-      const fix = full.Samples.findLast(({ Latitude }) => Latitude !== undefined);
-      const north = (((fix?.Latitude ?? 0) * 180) / Math.PI - 12.1044) * 111_320;
-      expect(Math.abs(north - (end?.Y ?? 0))).toBeGreaterThan(5);
-      expect(Math.abs(north - (end?.Y ?? 0))).toBeLessThan(20);
+      const degrees = (value = 0) => (value * 180) / Math.PI;
+      const fixes = full.Samples.filter(({ Latitude }) => Latitude !== undefined);
+      for (const { Latitude, Longitude } of fixes) {
+        const north = (degrees(Latitude) - 12.1044) * 111_320 - (end?.Y ?? 0);
+        const east =
+          (degrees(Longitude) + 68.2889) * 111_320 * Math.cos((12.1044 * Math.PI) / 180) -
+          (end?.X ?? 0);
+        expect(Math.hypot(north, east)).toBeGreaterThan(9);
+        expect(Math.hypot(north, east)).toBeLessThan(21);
+      }
+      expect(fixes.length).toBeGreaterThan(2);
     });
 
     it("a safety stop that is announced, begins and ends", () => {

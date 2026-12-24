@@ -9,7 +9,7 @@ diver and the serial number are not. Never put a real export in this folder (see
 | `suunto/bonaire-1-tank-and-route.json` | As large as a real export, with readings every second, a tank and a route |
 | `suunto/bonaire-2-hour-later.json` | The next dive that day. Like all below, with readings every 10 seconds, to keep it small |
 | `suunto/kona-night-tomorrow-in-utc.json` | A dive on another day in UTC than at the site |
-| `suunto/silfra-no-tank-no-route.json` | No position, no tank, and water near freezing |
+| `suunto/silfra-no-tank-no-route.json` | No position at the start and so no route, no tank, and water near freezing |
 | `suunto/yongala-south-of-the-equator.json` | A route, but no tank, and negative latitudes |
 | `suunto/not-a-dive.json` | A run from the same watch |
 | `suunto-expected.json` | What an importer should read from each Suunto file |
@@ -42,12 +42,15 @@ and how it falls when the regulator is purged after the dive, follow other peopl
 watch works out by itself, such as the time left without a decompression stop, is only roughly right. **Never plan a dive with it.**
 
 With a real export in `private/`, this shows where the made-up files, taken together, differ from it in shape. It also looks for
-anything copied from it: long numbers, readings that are the same eight times in a row, a position less than a kilometre
-away, and days and serial numbers anywhere in the repository. It lists the fields with the same text on both sides, for you to look
-through: a name or a note must not be there.
+anything copied from it into the made-up files: long numbers, series of readings (the same eight changes in a row on both sides), and
+a position less than a kilometre away. Days (as `2026-01-31`) and texts with a number in them, such as a serial number, it looks for in every
+file of the repository. It lists the fields with the same text on both sides, for you to look through: a name or a note must not be there.
 
-It can't tell that a single short number, such as the greatest depth, is the same, that a curve only looks alike, or that a
-name is somewhere else in the repository.
+It can't tell that:
+
+- a single short number, such as the greatest depth, is the same
+- a curve looks alike, or is a copy with readings left out or with fewer than eight changes
+- a real position, name or note is somewhere else in the repository
 
 ```bash
 npm run fixtures:compare -- suunto private/*.json

@@ -305,7 +305,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
       Satellite5BestSNR: round(Math.min(32, 8 + good / 2), 1),
     });
     if (good % (every * 4) > 0) continue;
-    const latitude = dive.latitude + (exitNorth + 9 + EHPE / 3) / METRES_PER_DEGREE;
+    const latitude = dive.latitude + (exitNorth + 8 + EHPE / 9) / METRES_PER_DEGREE;
     const metresPerDegree = METRES_PER_DEGREE * Math.cos(radians(dive.latitude));
     add(second + 0.3, {
       GPSAltitude: round(1 + EHPE / 10, 1),
@@ -468,6 +468,7 @@ const header = (start: string, dive: Summary) => ({
   Temperature: { Max: dive.coldest, Min: dive.warmest },
   TraingingLoadPeak: null,
   VerticalSpeed: 0.01,
+  // The same on every watch seen.
   ZoneSenseZones: zones(3, [0.2, 0.5]),
 });
 

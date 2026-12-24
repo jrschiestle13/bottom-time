@@ -5,9 +5,9 @@
 // Says where the two differ in shape, and looks for anything copied from a real file. Names fields, and prints no
 // values. What it can't find is in the README.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-/** How many readings in a row are the same only if one was copied from the other. */
+/** How many changes in a row are the same only if one was copied from the other. */
 const RUN = 8;
 /** Closer than this, a made-up position is too close to a real one, in kilometres. */
 const TOO_CLOSE = 1;
@@ -16,6 +16,12 @@ interface Position {
   path: string;
   latitude: number;
   longitude: number;
+}
+
+/** A reading, and how many times in a row it was there. */
+interface Step {
+  value: number;
+  times: number;
 }
 
 interface Survey {
@@ -40,8 +46,8 @@ function survey(files: string[]): Survey {
   return result;
 }
 
-/** `latest` has the last few numbers at each path of this file. */
-function look(value: unknown, path: string, latest: Map<string, number[]>, found: Survey) {
+/** `latest` has the last few changes at each path of this file. */
+function look(value: unknown, path: string, latest: Map<string, Step[]>, found: Survey) {
   if (Array.isArray(value)) {
     for (const entry of value) look(entry, `${path}[]`, latest, found);
     return;
@@ -65,13 +71,27 @@ function look(value: unknown, path: string, latest: Map<string, number[]>, found
   if (!isShort && String(Math.abs(value)).replace(/\D|0+$/g, "").length >= 8) {
     found.copies.set(`${value}`, path);
   }
-  const run = [...(latest.get(path) ?? []), value].slice(-RUN);
-  latest.set(path, run);
-  // Counting up in whole numbers proves nothing, nor does staying the same.
-  if (new Set(run.filter((number) => !Number.isInteger(number))).size > RUN / 2) {
-    found.copies.set(`${path} ${run}`, `${path}, ${RUN} in a row`);
+  const steps = latest.get(path) ?? [];
+  latest.set(path, steps);
+  const last = steps.at(-1);
+  if (last?.value === value) {
+    last.times++;
+    return;
   }
+  // The last value has now been there as long as it was going to be.
+  if (steps.length === RUN && !isCounting(steps)) {
+    const run = steps.map((step) => `${step.value}x${step.times}`);
+    if (new Set(run).size > RUN / 2) {
+      found.copies.set(`${path} ${run}`, `${path}, ${RUN} changes in a row`);
+    }
+  }
+  steps.push({ value, times: 1 });
+  if (steps.length > RUN) steps.shift();
 }
+
+/** Going up or down by the same amount each time proves nothing. */
+const isCounting = (steps: Step[]) =>
+  new Set(steps.slice(1).map(({ value }, index) => value - (steps[index]?.value ?? 0))).size < 3;
 
 /** Numbers this small are taken for radians. As degrees they would be in the open sea off Ghana. */
 const inDegrees = ({ latitude, longitude }: Position) =>
@@ -119,7 +139,7 @@ list(
 const everywhere = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"])
   .toString()
   .split("\n")
-  .filter((name) => /\.(ts|tsx|md|json)$/.test(name))
+  .filter((name) => existsSync(name))
   .map((name) => ({ name, content: readFileSync(name, "utf8") }));
 /** Texts with a number in them, such as a serial number. Of a time only the day, since every second is in there. */
 const telling = new Map(
