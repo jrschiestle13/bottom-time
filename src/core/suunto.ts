@@ -3,8 +3,11 @@ import { isNumber, type Loose, number, object, plausible } from "./loose";
 import type { Readings, ReadResult, Series } from "./source";
 
 const SCUBA = 51;
-/** Reads one file from the Suunto app's JSON export. The format and its traps: docs/research.md.
- * Undefined if it is something else. */
+
+/**
+ * Reads one file from the Suunto app's JSON export, or gives undefined if it is something else. The
+ * format and its traps: docs/research.md.
+ */
 export function readSuunto(file: unknown, original: string): ReadResult | undefined {
   const log = object(object(file)?.DeviceLog);
   const header = object(log?.Header);

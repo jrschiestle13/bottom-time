@@ -4,7 +4,7 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import { type Found, sourceName } from "../core/source";
+import { type Found, originalsOf, sourceName } from "../core/source";
 import { format } from "../core/units";
 import { addDives } from "./api";
 import { pack } from "./pack";
@@ -97,9 +97,10 @@ export function ImportPage() {
     setFailure(undefined);
     try {
       const packed: SavedDive[] = [];
-      for (const { id, found } of waiting) {
-        if (!found) continue;
-        const dive = await packDive(id, found);
+      const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
+      const originals = originalsOf(adding);
+      for (const [index, { id, ...found }] of adding.entries()) {
+        const dive = await packDive(id, { ...found, original: originals[index] ?? found.original });
         // The server would refuse it, and the others with it.
         if (savedDiveSchema.safeParse(dive).success) packed.push(dive);
         else mark(id, { state: "skipped", message: "There is too much in this dive to add it." });

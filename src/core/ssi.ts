@@ -25,49 +25,64 @@ export function readSsi(file: unknown): ReadResult {
   const vars = object(object(responses?.get_wildlife_vars)?.wildlife);
   const animals = byId(vars?.animal, "id");
 
+  const others = notUnderstood(responses, log);
+
   const repeats = new Map<string, number>();
   const found: Found[] = [];
   let characters = 0;
   for (const entry of log.logbook_details) {
     const dive = object(entry);
     if (!dive) continue;
-    // Kept once for the whole file, because lists can be long.
-    const others = found.length === 0 ? notUnderstood(object(responses), log, vars) : undefined;
-    const { source, ...rest } = readDive(dive, sites, animals, others);
+    const { source, ...rest } = readDive(dive, sites, animals);
     characters += rest.original.length;
     if (characters > MAX_CHARACTERS) return { problem: TOO_LARGE };
     // Old dives may have too little to tell them apart. They still are different entries in SSI.
     const repeat = (repeats.get(source.key) ?? 0) + 1;
     repeats.set(source.key, repeat);
     const key = repeat > 1 ? `${source.key} again ${repeat}` : source.key;
-    found.push({ ...rest, source: { ...source, key } });
+    found.push({ ...rest, source: { ...source, key }, ...(others && { others }) });
   }
   return found.length > 0 ? { found } : { problem: "There are no dives in this SSI export." };
 }
 
-/** Lists that nothing here reads. SSI may explain more of its numbers in them. */
-function notUnderstood(responses: Loose = {}, log: Loose, vars: Loose = {}): Loose | undefined {
-  const { get_divelog, get_wildlife_vars, ...answers } = responses;
-  const { logbook_details, logbook_sites, ...lists } = log;
-  const oddEntries = (logbook_details as unknown[]).filter((entry) => !object(entry));
-  if (oddEntries.length > 0) lists.logbook_details = oddEntries;
-  const { wildlife, ...more } = object(get_wildlife_vars) ?? {};
-  const { animal, ...groups } = vars;
-  const others = {
-    ...answers,
-    get_divelog: lists,
-    get_wildlife_vars: { ...more, wildlife: groups },
-  };
-  const empty = [answers, lists, more, groups].every((part) => Object.keys(part).length === 0);
-  return empty ? undefined : others;
+/** The answers without what is read above. SSI may explain more of its numbers in the rest. */
+function notUnderstood(responses: Loose = {}, log: Loose): string | undefined {
+  const rest = without(responses, {
+    get_divelog: without(log, {
+      logbook_details: oddOnes(log.logbook_details),
+      logbook_sites: oddOnes(log.logbook_sites),
+    }),
+    get_wildlife_vars: inside(responses.get_wildlife_vars, (vars) =>
+      without(vars, {
+        wildlife: inside(vars.wildlife, (groups) =>
+          without(groups, { animal: oddOnes(groups.animal) }),
+        ),
+      }),
+    ),
+  });
+  return rest && JSON.stringify(rest);
 }
 
-function readDive(
-  dive: Loose,
-  sites: Map<string, Loose>,
-  animals: Map<string, Loose>,
-  others: Loose | undefined,
-): Found {
+/** The same with those parts replaced, or taken out if undefined. Undefined if nothing is left. */
+function without(whole: Loose, parts: Loose): Loose | undefined {
+  const left = Object.entries({ ...whole, ...parts }).filter(([, value]) => value != null);
+  return left.length > 0 ? Object.fromEntries(left) : undefined;
+}
+
+/** Something that should be an object. If it isn't, it wasn't read, so all of it stays. */
+const inside = (value: unknown, change: (value: Loose) => unknown) => {
+  const found = object(value);
+  return found ? change(found) : value;
+};
+
+/** What wasn't read of a list: its entries of another kind, or all of it if it isn't a list. */
+function oddOnes(list: unknown): unknown {
+  if (!Array.isArray(list)) return list;
+  const odd = list.filter((entry) => !object(entry));
+  return odd.length > 0 ? odd : undefined;
+}
+
+function readDive(dive: Loose, sites: Map<string, Loose>, animals: Map<string, Loose>): Found {
   const get = (name: string) => dive[`odin_user_log_${name}`];
   const site = sites.get(idOf(get("dive_sites_id")));
   const animalIds = get("animal_ids");
@@ -129,7 +144,6 @@ function readDive(
       dive,
       site,
       animals: seen.flatMap(({ animal }) => animal ?? []),
-      others,
     }),
   };
 }

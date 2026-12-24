@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import { readFile } from "./read";
+import { originalsOf } from "./source";
 
 const content = readFileSync("fixtures/ssi/export.json", "utf8");
 const made = logbook.filter(({ ssi }) => ssi);
@@ -111,6 +112,11 @@ describe("reading an SSI export", () => {
     const [added, moved] = keys([dive(5, 30), dive(6, 12)]);
     expect(moved).toBe(old);
     expect(added).not.toBe(old);
+
+    const about = { ...dive(5, 12), odin_user_log_dive_sites_id: 9004, odin_user_log_divetime: 40 };
+    const others = [{ odin_user_log_dive_sites_id: 9007 }, { odin_user_log_divetime: 50 }];
+    const different = [about, ...others.map((other) => ({ ...about, ...other }))];
+    expect(new Set(different.flatMap((one) => keys([one]))).size).toBe(3);
   });
 
   it("keeps old dives apart that have nothing to tell them apart", () => {
@@ -129,10 +135,11 @@ describe("reading an SSI export", () => {
   });
 
   it("keeps what it can't read yet, only for the dive it belongs to", () => {
-    const found = changed({ something_new: 5 });
+    const found = changed({ something_new: 5, animal_ids: [9101] });
     expect(JSON.parse(found?.original ?? "")).toMatchObject({
       dive: { odin_user_log_something_new: 5 },
       site: { odin_dive_sites_name: "Blue Corner" },
+      animals: [{ title_key: "green_turtle" }],
     });
     expect(found?.original).not.toContain("German Channel");
   });
@@ -156,20 +163,73 @@ describe("reading an SSI export", () => {
   });
 
   it("reads numbers written as text, and a time with seconds", () => {
-    const { fields } = changed({ depth_m: "24.1", entry_time: "09:30:00" })?.source ?? {};
-    expect(fields).toMatchObject({ maxDepthMeters: 24.1, entryTime: "09:30" });
+    const { fields } =
+      changed({
+        depth_m: "24.1",
+        date: "2014-05-03 00:00:00",
+        entry_time: "09:30:00",
+        comment: " Sharks \n",
+      })?.source ?? {};
+    expect(fields).toMatchObject({
+      maxDepthMeters: 24.1,
+      date: "2014-05-03",
+      entryTime: "09:30",
+      notes: "Sharks",
+    });
   });
 
-  it("keeps lists it doesn't know, once", () => {
-    const file = JSON.parse(content);
-    file.responses.get_divelog.logbook_buddies = [{ id: 4 }];
-    file.responses.get_wildlife_vars.wildlife.plant = [{ id: 5 }];
-    const [first, second] = read(JSON.stringify(file)).map(({ original }) => JSON.parse(original));
-    expect(first.others).toEqual({
-      get_divelog: { logbook_buddies: [{ id: 4 }] },
-      get_wildlife_vars: { wildlife: { plant: [{ id: 5 }] } },
+  describe("what it doesn't know", () => {
+    /** What is kept beside the dives after changing the answers. */
+    const others = (change: (responses: ReturnType<typeof JSON.parse>) => void) => {
+      const file = JSON.parse(content);
+      change(file.responses);
+      const found = read(JSON.stringify(file));
+      expect(found).toHaveLength(made.length);
+      return JSON.parse(found[0]?.others ?? "null");
+    };
+
+    it("is nothing in an export of the usual form", () => {
+      expect(others(() => {})).toBeNull();
     });
-    expect(second.others).toBeUndefined();
+
+    it("includes other lists, answers and entries", () => {
+      const kept = others((responses) => {
+        responses.get_divelog.logbook_buddies = [{ id: 4 }];
+        responses.get_divelog.logbook_details.push("odd");
+        responses.get_wildlife_vars.version = 3;
+        responses.get_wildlife_vars.wildlife.plant = [{ id: 5 }];
+        responses.get_gear = { id: 6 };
+      });
+      expect(kept).toEqual({
+        get_divelog: { logbook_buddies: [{ id: 4 }], logbook_details: ["odd"] },
+        get_wildlife_vars: { version: 3, wildlife: { plant: [{ id: 5 }] } },
+        get_gear: { id: 6 },
+      });
+    });
+
+    it("includes what has another form than expected", () => {
+      const sites = others(({ get_divelog }) => {
+        get_divelog.logbook_sites = { 9004: "Thistlegorm" };
+      });
+      expect(sites).toEqual({ get_divelog: { logbook_sites: { 9004: "Thistlegorm" } } });
+      const animals = others(({ get_wildlife_vars }) => {
+        get_wildlife_vars.wildlife = [{ id: 1 }];
+      });
+      expect(animals).toEqual({ get_wildlife_vars: { wildlife: [{ id: 1 }] } });
+    });
+
+    it("is saved once, with whichever dive is added first", () => {
+      const file = JSON.parse(content);
+      file.responses.get_divelog.logbook_buddies = [{ id: 4 }];
+      const [, second, third] = read(JSON.stringify(file));
+      if (!second || !third) throw new Error("Too few dives");
+      const [one, two] = originalsOf([second, third]).map((original) => JSON.parse(original));
+      expect(one).toEqual({
+        ...JSON.parse(second.original),
+        others: { get_divelog: { logbook_buddies: [{ id: 4 }] } },
+      });
+      expect(two).toEqual(JSON.parse(third.original));
+    });
   });
 
   it("loses only the odd part of a tank", () => {
