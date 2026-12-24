@@ -123,6 +123,12 @@ export interface Expected {
 
 type Entry = Record<string, unknown>;
 
+/** In seconds. The watch counts no further than 6000, and says 0 once the dive is over. */
+function noDeco(depth: number, second: number) {
+  if (depth <= 1 && second > 60) return 0;
+  return depth > 10 ? Math.round(between(300, 25_200 / (depth - 9), 6000)) : 6000;
+}
+
 /** The entries of all sensors together. Some are written a little late, so they are slightly out of order. */
 function recorder(local: (seconds: number) => string) {
   const entries: { place: number; entry: Entry }[] = [];
@@ -200,7 +206,7 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
       Depth: depth,
       DeviceInternalAbsPressure: 101_500 + round(20 * Math.sin(second / 60), 1),
       DeviceInternalTemperature: kelvin((water[second] ?? 0) + 0.7),
-      NoDecTime: depth > 10 ? Math.round(between(300, 25_200 / (depth - 9), 6000)) : 6000,
+      NoDecTime: noDeco(depth, second),
       RtGradientFactors: {
         gf99: isUnder ? -100 : Math.round(load * 1.5),
         gfLeadingTissue: Math.min(4, Math.floor(second / 600)),
@@ -258,20 +264,20 @@ export function suuntoFile(made: MadeUpDive): { content: string; expected: Expec
   // The route, in metres from where it began. It goes on for a while after surfacing. The numbers have the long tails
   // of short binary ones.
   const track: { X: number; Y: number }[] = [];
+  // Up and down counts too.
   let length = 0;
   if (route) {
-    let before = position(route, 0);
+    let before: { X: number; Y: number; Z: number } | undefined;
     for (let second = 21; second < surfaced + 60; second += every) {
       const now = position(route, Math.min(1, second / surfaced));
-      length += Math.hypot(now.east - before.east, now.north - before.north);
-      before = now;
       const X = Math.fround(now.east);
       const Y = Math.fround(now.north);
-      if (second < surfaced) track.push({ X, Y });
       // The route's own depth drifts away from the real one.
-      add(second + 0.7, {
-        DiveRoute: { X, Y, Z: Math.fround(-depthAt(second) * 1.06 - 0.15) },
-      });
+      const Z = Math.fround(-depthAt(second) * 1.06 - 0.15);
+      if (second < surfaced) track.push({ X, Y });
+      if (before) length += Math.hypot(X - before.X, Y - before.Y, Z - before.Z);
+      before = { X, Y, Z };
+      add(second + 0.7, { DiveRoute: { X, Y, Z } });
     }
   }
   add(surfaced + 61, { DiveRouteDistance: length });

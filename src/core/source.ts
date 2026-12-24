@@ -89,8 +89,10 @@ export type Readings = z.infer<ReturnType<typeof readingsOf>>;
 
 /** Nobody has dived deeper than 332 m, and a sensor can read a little above the surface. */
 export const isDepth = (meters: number) => meters >= -10 && meters <= 500;
-/** How far a route goes from where it started. Farther than anyone swims, or a scooter pulls. */
-export const isRoute = (meters: number) => Math.abs(meters) <= 20_000;
+/** Farther than anyone swims, or a scooter pulls. */
+export const LONGEST_ROUTE = 20_000;
+/** How far a route goes from where it started. */
+export const isRoute = (meters: number) => Math.abs(meters) <= LONGEST_ROUTE;
 
 /**
  * Every reading an import had, in the app's own units. Checked when it is shown, because it is stored
@@ -110,6 +112,22 @@ export const seriesSchema = z.strictObject({
     .refine(({ seconds, east, north }) => sameLength(seconds, east, north))
     .optional()
     // The rest of the dive is still worth seeing.
+    .catch(undefined),
+  /** The length of the route, as the watch gives it. */
+  routeMeters: z.number().positive().max(LONGEST_ROUTE).optional().catch(undefined),
+  /** How much longer the diver could have stayed without having to stop on the way up. */
+  noDecoSeconds: readingsOf((seconds) => seconds >= 0)
+    .optional()
+    .catch(undefined),
+  /** When safety stops began and ended, in seconds from the start of the dive. */
+  safetyStops: z
+    .array(
+      z
+        .strictObject({ from: z.number().nonnegative(), to: z.number().nonnegative() })
+        .refine(({ from, to }) => to > from),
+    )
+    .max(20)
+    .optional()
     .catch(undefined),
 });
 export type Series = z.infer<typeof seriesSchema>;

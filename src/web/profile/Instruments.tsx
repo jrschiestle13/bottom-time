@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../../core/dive";
-import { formatMoment, hasLine, peakOf, until, valueAt } from "../../core/profile";
+import { formatMoment, formatNoDeco, hasLine, peakOf, until, valueAt } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
 import { fetchSeries, mayHaveSeries, withReadings } from "../api";
@@ -93,7 +93,8 @@ const tankName = (index: number, tanks: number) =>
 
 /** What will be there, as far as the log can tell, so that nothing below moves when it comes. */
 function Blank({ dive }: { dive: Dive }) {
-  const imported = withReadings(dive.stored)[0]?.fields;
+  const source = withReadings(dive.stored)[0];
+  const imported = source?.fields;
   const tanks = (imported?.tanks ?? []).filter(({ startBar }) => startBar !== undefined);
   const names = [
     ...(imported?.minWaterTempCelsius === undefined ? [] : ["Temperature"]),
@@ -105,6 +106,7 @@ function Blank({ dive }: { dive: Dive }) {
       <div className="reading">
         <p className="reading-depth">&nbsp;</p>
         <p className="reading-line">&nbsp;</p>
+        {source?.kind === "suunto" && <p className="reading-line">&nbsp;</p>}
       </div>
       <div className="moment" />
       {names.map((name) => (
@@ -160,19 +162,31 @@ function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings 
   );
   const reading = show(depth, "depth");
   const time = formatMoment(moment);
+  const noDeco = series.noDecoSeconds && valueAt(series.noDecoSeconds, moment);
+  const left = noDeco === undefined ? undefined : formatNoDeco(noDeco);
 
   return (
     <section className="deep instruments" aria-label="The dive over time">
-      <Profile readings={depth} {...shared} />
+      <Profile readings={depth} stops={series.safetyStops} {...shared} />
       <div className="reading">
         <p className="reading-depth">{reading ?? "–"}</p>
         <p className="reading-line">{[`${time} into the dive`, ...together].join(", ")}</p>
+        {series.noDecoSeconds && (
+          <p className="reading-line">
+            {left ? `No-deco time ${left.replaceAll(" ", "\u00a0")}` : "\u00a0"}
+          </p>
+        )}
       </div>
       <input
         type="range"
         className="moment"
         aria-label="Moment in the dive"
-        aria-valuetext={[time, reading ?? "depth not recorded", ...spoken].join(", ")}
+        aria-valuetext={[
+          time,
+          reading ?? "depth not recorded",
+          ...spoken,
+          ...(left ? [`no-deco time ${left}`] : []),
+        ].join(", ")}
         min={0}
         max={end}
         // Whole seconds; the last one may not be.

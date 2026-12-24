@@ -105,7 +105,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 ## Shape and layout
 
-- Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills.
+- Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills. One exception:
+  a dark glow around words that may have to lie on the water, so that they hide none of it.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
   that the rows of the dive list only become one line at 1000 px, where the names have room, and that the
@@ -139,7 +140,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 - **Water columns:** each dive hangs from the surface, as deep as it went.
 - **Profile:** water coloured by depth above a black seabed, full width, with the live depth under it, where
-  it never hides the water.
+  it never hides the water. A safety stop is a line on the seabed under it. Its name is under the line. On a phone it hangs lower, clear of the water.
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned

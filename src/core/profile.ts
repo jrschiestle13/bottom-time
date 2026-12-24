@@ -85,10 +85,26 @@ export function until(end: number, { seconds, values }: Readings): Readings {
   return { seconds: seconds.slice(0, count), values: values.slice(0, count) };
 }
 
+/** The deepest reading in a stretch of the dive. */
+export const deepestBetween = ({ seconds, values }: Readings, from: number, to: number) =>
+  values.reduce((deepest, value, index) => {
+    const second = seconds[index] ?? 0;
+    return second >= from && second <= to ? Math.max(deepest, value) : deepest;
+  }, 0);
+
 /** Minutes and seconds into the dive: "7:05", "112:30". */
 export function formatMoment(seconds: number): string {
   const whole = Math.round(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** Watches count no further than this. */
+const MOST_NO_DECO = 99;
+
+/** Rounded down, since there is never more of it than this. */
+export function formatNoDeco(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return minutes > MOST_NO_DECO ? `over ${MOST_NO_DECO} min` : `${minutes} min`;
 }
 
 /** Where each depth band of docs/style.md starts, in metres. */
