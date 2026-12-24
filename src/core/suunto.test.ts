@@ -243,6 +243,34 @@ describe("reading a Suunto file", () => {
     expect(source.fields.latitude).toBe(12.34568);
   });
 
+  describe("when no satellites were found before the dive", () => {
+    const made = expected.find(({ file }) => file === "bonaire-1-tank-and-route.json");
+    // biome-ignore lint/suspicious/noExplicitAny: as above
+    const withoutStart = (change: (samples: any[]) => void = () => {}) =>
+      read(
+        changed(({ Samples }) => {
+          const { DiveRouteOrigin } = Samples.find((sample: object) => "DiveRouteOrigin" in sample);
+          Object.assign(DiveRouteOrigin, { Latitude: 0, Longitude: 0 });
+          change(Samples);
+        }),
+      ).source.fields;
+
+    it("works out the start from where the diver surfaced", () => {
+      const { latitude = 0, longitude = 0 } = withoutStart();
+      // The made-up fix is 13 m to the north and 8 m to the west of the end of the route: 0.0001 degrees is 11 m.
+      expect(Math.abs(latitude - (made?.entry?.latitude ?? 0))).toBeLessThan(0.00015);
+      expect(Math.abs(longitude - (made?.entry?.longitude ?? 0))).toBeLessThan(0.0001);
+    });
+
+    it("says nothing when none were found later either", () => {
+      const fields = withoutStart((samples) => {
+        for (const sample of samples) if ("Latitude" in sample) sample.Latitude = null;
+      });
+      expect(fields).not.toHaveProperty("latitude");
+      expect(fields).not.toHaveProperty("longitude");
+    });
+  });
+
   it("takes the temperatures from the summary when there are no readings", () => {
     const { source } = read(
       changed(({ Samples }) => {

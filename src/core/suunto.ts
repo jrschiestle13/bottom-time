@@ -2,6 +2,7 @@ import { pressure, waterTemperature } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
 import { roundDegrees } from "./places";
 import { highest, lowest } from "./profile";
+import { metersPerDegree } from "./route";
 import { isDepth, isRoute, type Readings, type ReadResult, type Series } from "./source";
 
 const SCUBA = 51;
@@ -197,13 +198,37 @@ function safetyStops(samples: Sample[]) {
   return stops.slice(0, 20);
 }
 
-/** Where the route starts, in degrees. Without a position the watch writes 0, 0. */
+/**
+ * Where the route starts. Without a position by then the watch writes 0, 0. Satellites are found again after surfacing,
+ * and how far the route had come by then leads back to the start.
+ */
 function readOrigin(samples: Sample[]) {
   for (const { DiveRouteOrigin } of samples) {
-    const { Latitude: latitude, Longitude: longitude } = object(DiveRouteOrigin) ?? {};
-    if (isNumber(latitude) && isNumber(longitude) && (latitude !== 0 || longitude !== 0)) {
-      return { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) };
-    }
+    const { Latitude, Longitude } = object(DiveRouteOrigin) ?? {};
+    const origin = position(Latitude, Longitude);
+    if (origin) return origin;
   }
-  return {};
+  let way: { east: number; north: number } | undefined;
+  for (const { DiveRoute, Latitude, Longitude } of samples) {
+    const { X, Y } = object(DiveRoute) ?? {};
+    if (isNumber(X) && isNumber(Y) && isRoute(X) && isRoute(Y)) way = { east: X, north: Y };
+    // Unlike the start, these are in radians.
+    const fix = position(degrees(Latitude), degrees(Longitude));
+    if (!way || !fix) continue;
+    const perDegree = metersPerDegree(fix.latitude);
+    return position(
+      fix.latitude - way.north / perDegree.north,
+      fix.longitude - way.east / perDegree.east,
+    );
+  }
+  return undefined;
+}
+
+const degrees = (radians: unknown) => (isNumber(radians) ? (radians * 180) / Math.PI : undefined);
+
+function position(latitude: unknown, longitude: unknown) {
+  if (!isNumber(latitude) || !isNumber(longitude) || (latitude === 0 && longitude === 0)) {
+    return undefined;
+  }
+  return { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) };
 }

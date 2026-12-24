@@ -96,10 +96,16 @@ export function pointAt(points: RoutePoint[], moment: number): RoutePoint | unde
 /** Along a meridian. Close enough for a dive, wherever it is. */
 const METERS_PER_DEGREE = 111_320;
 
+/** How many metres a degree is to the east and to the north. */
+export function metersPerDegree(latitude: number) {
+  const narrower = Math.max(Math.cos((latitude * Math.PI) / 180), 0.01);
+  return { east: METERS_PER_DEGREE * narrower, north: METERS_PER_DEGREE };
+}
+
 /** The route laid flat on a map, in parts where there is a gap. The watch measures it from where the dive started. */
 export function trackOf({ route }: Series, [longitude, latitude]: Position): Position[][] {
   if (!route) return [];
-  const narrower = Math.max(Math.cos((latitude * Math.PI) / 180), 0.01);
+  const perDegree = metersPerDegree(latitude);
   const parts: Position[][] = [];
   let before = Number.NEGATIVE_INFINITY;
   for (const index of chosenOf(route)) {
@@ -110,8 +116,8 @@ export function trackOf({ route }: Series, [longitude, latitude]: Position): Pos
     parts
       .at(-1)
       ?.push([
-        longitude + east / (METERS_PER_DEGREE * narrower),
-        Math.min(90, Math.max(-90, latitude + north / METERS_PER_DEGREE)),
+        longitude + east / perDegree.east,
+        Math.min(90, Math.max(-90, latitude + north / perDegree.north)),
       ]);
   }
   return parts.filter(({ length }) => length > 1);
