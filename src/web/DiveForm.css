@@ -149,6 +149,8 @@
 }
 
 .form-problem {
+  /* Clear of the bar at the foot of the screen when it scrolls into view. */
+  scroll-margin-block: calc(2 * var(--touch));
   margin-top: var(--space-4);
   font-weight: 600;
 }

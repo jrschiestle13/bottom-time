@@ -223,6 +223,12 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     form.current?.querySelector("textarea")?.focus();
   };
 
+  // Enter in a field saves too, far from where a problem is said.
+  const problemLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (problem) problemLine.current?.scrollIntoView?.({ block: "nearest" });
+  }, [problem]);
+
   // Take the reader to the first mistake, once it is on the page.
   const [refusals, setRefusals] = useState(0);
   useEffect(() => {
@@ -276,7 +282,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   };
 
   const whatWentWrong = problem && (
-    <p role="alert" className="form-problem">
+    <p role="alert" className="form-problem" ref={problemLine}>
       {problem}
     </p>
   );
