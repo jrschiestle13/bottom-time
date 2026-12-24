@@ -22,7 +22,9 @@ const SHARED = "shared";
 const PATIENCE = 3000;
 /** Any website can send files here, so only so much may wait, and not for long. */
 const MOST_FILES = 50;
-const MOST_BYTES = 50_000_000;
+const MOST_BYTES = 20_000_000;
+/** Several times what a dive has. */
+const LARGEST = 5_000_000;
 const LONGEST_WAIT = 24 * 60 * 60 * 1000;
 
 /** Keeps the whole app, or nothing. */
@@ -94,8 +96,15 @@ async function takeShared(request: Request): Promise<Response> {
       if (typeof file === "string") continue;
       total += file.size;
       if (total > MOST_BYTES) break;
+      if (file.size > LARGEST) continue;
       const path = `/shared/${Date.now()}-${file.size}-${crypto.randomUUID()}`;
-      await cache.put(path, new Response(file, { headers: { "X-Name": nameOf(file) } }));
+      await cache.put(
+        path,
+        new Response(file, {
+          // A type of its own could be as long as someone likes.
+          headers: { "Content-Type": "application/json", "X-Name": nameOf(file) },
+        }),
+      );
     }
   } catch {
     // The page says that nothing arrived.

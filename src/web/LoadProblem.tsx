@@ -44,7 +44,7 @@ function Bar({ children }: { children: ReactNode }) {
   useEffect(() => {
     const page = document.documentElement.style;
     const observer = new ResizeObserver(() => {
-      page.scrollPaddingBottom = `${(bar.current?.offsetHeight ?? 0) + 8}px`;
+      page.scrollPaddingBottom = `calc(${bar.current?.offsetHeight ?? 0}px + var(--space-1))`;
     });
     if (bar.current) observer.observe(bar.current);
     return () => {

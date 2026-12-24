@@ -39,11 +39,39 @@ export class Unreachable extends ApiError {
 export class DamagedReadings extends ApiError {}
 
 /**
- * How long to wait for an answer, in milliseconds. A connection can be there and still bring nothing. Loading gets
- * long, since trying again would only start over, and a change as long as a slow connection needs to send it.
+ * How long to wait while nothing comes, in milliseconds. A connection can be there and still bring nothing. A change
+ * gets as long as a slow connection needs to send it.
  */
-const patience = (body?: string) =>
-  body === undefined ? 60_000 : 20_000 + Math.ceil(body.length / 20);
+const patience = (body?: string) => (body === undefined ? 30_000 : 20_000 + body.length / 20);
+
+/** Fetches a whole answer. What comes slowly isn't cut off, only what has stopped coming. */
+async function fetchText(
+  path: string,
+  init: RequestInit & { body?: string },
+  signal?: AbortSignal,
+) {
+  const stop = new AbortController();
+  const giveUp = () => stop.abort();
+  signal?.addEventListener("abort", giveUp);
+  let timer = setTimeout(giveUp, patience(init.body));
+  try {
+    const response = await fetch(path, { ...init, signal: stop.signal });
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
+      text += decoder.decode(part.value, { stream: true });
+      clearTimeout(timer);
+      timer = setTimeout(giveUp, patience());
+    }
+    return { response, text: text + decoder.decode() };
+  } catch {
+    throw new Unreachable();
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", giveUp);
+  }
+}
 
 async function send<T>(
   method: string,
@@ -51,25 +79,16 @@ async function send<T>(
   content?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  let response: Response;
-  let text: string;
-  const body = content === undefined ? undefined : JSON.stringify(content);
-  const limit = AbortSignal.timeout(patience(body));
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      // Our own server never sends anyone elsewhere. The login in front does.
-      redirect: "manual",
-      signal: signal ? AbortSignal.any([signal, limit]) : limit,
-      ...(body !== undefined && {
-        body,
-        headers: { "Content-Type": "application/json" },
-      }),
-    });
-    text = await response.text();
-  } catch {
-    throw new Unreachable();
-  }
+  const init = {
+    method,
+    // Our own server never sends anyone elsewhere. The login in front does.
+    redirect: "manual" as const,
+    ...(content !== undefined && {
+      body: JSON.stringify(content),
+      headers: { "Content-Type": "application/json" },
+    }),
+  };
+  const { response, text } = await fetchText(`/api${path}`, init, signal);
   const answer = parse(text);
   // A 403 that isn't from our own server says nothing about the login.
   const wasOurs = response.status === 403 && answer?.error;

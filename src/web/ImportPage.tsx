@@ -6,12 +6,12 @@ import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
 import { carriersOf, type Found, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
-import { addDives, LOGIN_RAN_OUT } from "./api";
+import { addDives } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
-import { messageOf, useLog } from "./log";
-import { forgetShared, readShared } from "./offline";
+import { messageOf, useClearOnceBack, useLog } from "./log";
+import { forgetShared, readOnce, readShared } from "./offline";
 import { UnitsSwitch, useUnits } from "./units";
 
 interface Item {
@@ -36,10 +36,38 @@ const ALREADY = "Already in your log.";
 /** Whether the server would take it. */
 const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
 
+/** What is in one file. `seen` has the names of the dives that are listed already, and gets the new ones. */
+async function readItems(file: File, path: string | undefined, seen: Set<string>): Promise<Item[]> {
+  const item = () => ({
+    id: crypto.randomUUID(),
+    fileName: file.name,
+    ...(path && { shared: path }),
+  });
+  const skipped = (message: string): Item[] => [{ ...item(), state: "skipped", message }];
+  if (file.size > MAX_FILE_BYTES) return skipped("This file is too large to be a dive.");
+  const text = await file.text().catch(() => undefined);
+  if (text === undefined) return skipped("This file couldn't be opened.");
+  const result = readFile(text);
+  if ("problem" in result) return skipped(result.problem);
+  if (path && result.found.length > MOST_SHARED) {
+    return skipped("There are too many dives in this file to share it. Choose it here instead.");
+  }
+  return result.found.map((found): Item => {
+    const name = sourceName(found.source);
+    if (seen.has(name)) {
+      const message = "The same dive as another one here.";
+      return { ...item(), found, state: "skipped", message };
+    }
+    seen.add(name);
+    return { ...item(), found, state: "new" };
+  });
+}
+
 export function ImportPage() {
   const { dives, problem, isLoggedOut, copyFrom, ready, reload } = useLog();
   const [items, setItems] = useState<Item[]>([]);
   const [failure, setFailure] = useState<string>();
+  useClearOnceBack(setFailure);
   /** Whether something in the files that belongs to no dive was too large to keep. */
   const [lost, setLost] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,41 +98,15 @@ export function ImportPage() {
 
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
-    const read: Item[] = [];
     const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
     for (const { file, path } of files) {
-      const result =
-        file.size > MAX_FILE_BYTES
-          ? { problem: "This file is too large to be a dive." }
-          : await file.text().then(readFile, () => ({
-              problem: "This file couldn't be opened.",
-            }));
-      const item = () => ({
-        id: crypto.randomUUID(),
-        fileName: file.name,
-        ...(path && { shared: path }),
-      });
-      if ("problem" in result) {
-        read.push({ ...item(), state: "skipped", message: result.problem });
-        continue;
-      }
-      if (path && result.found.length > MOST_SHARED) {
-        const message =
-          "There are too many dives in this file to share it. Choose it here instead.";
-        read.push({ ...item(), state: "skipped", message });
-        continue;
-      }
-      for (const found of result.found) {
-        const name = sourceName(found.source);
-        read.push(
-          seen.has(name)
-            ? { ...item(), found, state: "skipped", message: "The same dive as another one here." }
-            : { ...item(), found, state: "new" },
-        );
-        seen.add(name);
-      }
+      const read = path
+        ? await readOnce(path, () => readItems(file, path, seen))
+        : await readItems(file, path, seen);
+      // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
+      setItems((all) => [...all, ...read]);
+      await new Promise((done) => setTimeout(done));
     }
-    setItems((all) => [...all, ...read]);
     setBusy(false);
   };
 
@@ -127,18 +129,16 @@ export function ImportPage() {
     };
   }, []);
 
-  // A shared file goes once nothing in it is waiting to be added. An old copy can't tell what is in the log.
+  // A shared file goes once nothing in it is waiting to be added.
   useEffect(() => {
-    if (copyFrom) return;
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
-    for (const { shared, state } of shown) if (shared && state === "new") files.delete(shared);
+    for (const { shared, state, message } of shown) {
+      // An old copy can't tell what is in the log.
+      const isUnsure = copyFrom && message === ALREADY;
+      if (shared && (state === "new" || isUnsure)) files.delete(shared);
+    }
     for (const path of files) forgetShared(path);
   });
-
-  // No longer true after logging in again.
-  useEffect(() => {
-    if (!isLoggedOut) setFailure((now) => (now === LOGIN_RAN_OUT ? undefined : now));
-  }, [isLoggedOut]);
 
   const mark = (id: string, change: Partial<Item>) =>
     setItems((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -156,6 +156,12 @@ export function ImportPage() {
     setLost(false);
     try {
       await ready();
+    } catch (error) {
+      setFailure(messageOf(error));
+      setBusy(false);
+      return;
+    }
+    try {
       const packed = new Map<string, SavedDive>();
       const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
       for (const found of adding) {
@@ -342,7 +348,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
       )}
       {(withWhat || canLeaveOut) && (
         <div className="import-end">
-          <p>{state === "left out" ? "Left out." : withWhat}</p>
+          <p>{withWhat}</p>
           {canLeaveOut && (
             <button
               type="button"

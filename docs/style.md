@@ -129,7 +129,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - **Loading:** the page's rules and headings at once, with the values left blank. No spinner.
 - **Error:** said in words, next to what caused it, with what to do. There is no error red.
 - **The log can't be reached, or the login has run out:** a bar at the foot of the screen on every page, so
-  that it moves nothing while someone reads or types. The only thing that stays while scrolling.
+  that it moves nothing while someone reads or types.
 
 ## Forms
 

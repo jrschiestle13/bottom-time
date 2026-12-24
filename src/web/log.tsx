@@ -1,6 +1,8 @@
 import {
   createContext,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   use,
   useCallback,
   useEffect,
@@ -43,7 +45,7 @@ const KEPT = 20;
 const PATIENCE = 3000;
 
 /** Why nothing can be changed while a copy is shown. */
-const ONLY_COPY = "Only a copy is here, and it can't be changed. Try again once the log is back.";
+const ONLY_COPY = "Can't reach the log, so nothing can be saved. Try again once it's back.";
 
 const LogContext = createContext<Log | undefined>(undefined);
 
@@ -124,12 +126,14 @@ export function LogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!copyFrom && !isLoggedOut) return;
     const look = () => {
-      if (document.visibilityState === "visible") reload();
+      // Starting over would lose what has already come.
+      if (document.visibilityState === "visible" && !loading.current) reload();
     };
-    window.addEventListener("online", look);
+    // What was loading before then has stopped.
+    window.addEventListener("online", reload);
     document.addEventListener("visibilitychange", look);
     return () => {
-      window.removeEventListener("online", look);
+      window.removeEventListener("online", reload);
       document.removeEventListener("visibilitychange", look);
     };
   }, [copyFrom, isLoggedOut, reload]);
@@ -242,6 +246,17 @@ export function useLog(): Log {
   const log = use(LogContext);
   if (!log) throw new Error("useLog needs a LogProvider around it");
   return log;
+}
+
+/** Takes away a message about the login or the connection once it is no longer true. */
+export function useClearOnceBack(setMessage: Dispatch<SetStateAction<string | undefined>>) {
+  const { copyFrom, isLoggedOut } = useLog();
+  const isBack = !copyFrom && !isLoggedOut;
+  useEffect(() => {
+    if (!isBack) return;
+    const passing = [api.LOGIN_RAN_OUT, ONLY_COPY];
+    setMessage((now) => (passing.some((message) => now?.includes(message)) ? undefined : now));
+  }, [isBack, setMessage]);
 }
 
 export const messageOf = (error: unknown) =>

@@ -77,7 +77,11 @@ export interface SharedFile {
 export async function readShared(): Promise<SharedFile[]> {
   const cache = await attempt(() => caches.open(SHARED));
   const found: SharedFile[] = [];
-  for (const request of (await attempt(async () => cache?.keys())) ?? []) {
+  const stuck = localStorage.getItem(READING);
+  if (stuck) await forgetShared(stuck);
+  localStorage.removeItem(READING);
+  // The newest first, which is most likely the one just shared.
+  for (const request of ((await attempt(async () => cache?.keys())) ?? []).toReversed()) {
     const path = new URL(request.url).pathname;
     // One that can't be read mustn't hide the others.
     const file = await attempt(async () => {
@@ -89,6 +93,22 @@ export async function readShared(): Promise<SharedFile[]> {
     else await forgetShared(path);
   }
   return found;
+}
+
+/** Which shared file is being read now. */
+const READING = "reading-shared";
+
+/**
+ * Remembers which file is being read until that is done. One that crashes the page, or takes so long that someone
+ * closes it, would do so every time, so it doesn't get a second chance.
+ */
+export async function readOnce<T>(path: string, read: () => Promise<T>): Promise<T> {
+  localStorage.setItem(READING, path);
+  try {
+    return await read();
+  } finally {
+    localStorage.removeItem(READING);
+  }
 }
 
 export const forgetShared = (path: string) =>

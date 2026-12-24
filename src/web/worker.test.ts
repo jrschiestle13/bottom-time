@@ -135,11 +135,16 @@ describe("the service worker", () => {
     await share(60, 1);
     expect(await shared.keys()).toHaveLength(50);
     // Too large as a whole, so only what fits. What waited before makes room.
-    await share(3, 20_000_000);
+    await share(7, 4_000_000);
     const total = (await shared.keys())
       .map(({ url }) => Number(url.split("-")[1]))
       .reduce((sum, size) => sum + size, 0);
-    expect([total >= 40_000_000, total <= 50_000_000]).toEqual([true, true]);
+    expect([total >= 16_000_000, total <= 20_000_000]).toEqual([true, true]);
+    const paths = async () => (await shared.keys()).map(({ url }) => url);
+    const before = await paths();
+    // Far more than any dive.
+    await share(1, 6_000_000);
+    expect(await paths()).toEqual(before);
   });
 
   it("judges waiting files without reading them, and shortens their names", async () => {

@@ -30,7 +30,7 @@ import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { Unreachable } from "./api";
 import { LoadProblem } from "./LoadProblem";
-import { messageOf, useLog } from "./log";
+import { messageOf, useClearOnceBack, useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
@@ -160,6 +160,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const [filled, setFilled] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string>();
+  useClearOnceBack(setProblem);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
