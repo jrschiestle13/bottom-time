@@ -206,7 +206,7 @@ export function ImportPage() {
           {lost && !failure && (
             <p role="alert" className="import-line">
               The files also hold details that belong to no dive. Those were too large to keep. The
-              app doesn't show them, and your dives are complete.
+              app doesn't show such details anywhere yet.
             </p>
           )}
           <div className="import-actions">
