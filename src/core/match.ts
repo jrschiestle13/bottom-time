@@ -31,6 +31,12 @@ export function likelyPairs(dives: StoredDive[]): [StoredDive, StoredDive][] {
     if (others) others.push({ dive, shown });
     else days.set(day, [{ dive, shown }]);
   }
+  const known = new Map<StoredDive, Answers>();
+  const answers = (dive: StoredDive) => {
+    const found = known.get(dive) ?? answersOf(dive);
+    known.set(dive, found);
+    return found;
+  };
   const pairs: [StoredDive, StoredDive][] = [];
   for (const [day, today] of days) {
     // The next day too, for a dive around midnight.
@@ -39,7 +45,8 @@ export function likelyPairs(dives: StoredDive[]): [StoredDive, StoredDive][] {
     today.forEach((a, index) => {
       for (const b of [...today.slice(index + 1), ...tomorrow]) {
         const alike = overlap(a.shown, b.shown) || similar(a.shown, b.shown);
-        if (alike && canBeSame(a.dive, b.dive)) pairs.push([a.dive, b.dive]);
+        if (!alike || shareKind(a.dive, b.dive)) continue;
+        if (!isTurnedDown(answers(a.dive), answers(b.dive))) pairs.push([a.dive, b.dive]);
       }
     });
   }
@@ -60,28 +67,26 @@ export function sameDay(dive: StoredDive, dives: StoredDive[]): StoredDive[] {
 const shareKind = (a: StoredDive, b: StoredDive) =>
   a.sources.some(({ kind }) => b.sources.some((other) => other.kind === kind));
 
-/** Every dive that is in this one, and every dive that one of those was said not to be. */
-function answersOf({ id, fields }: Pick<StoredDive, "id" | "fields">): {
-  ids: string[];
-  differentFrom: string[];
-} {
-  const parts = (fields.combined ?? []).map(answersOf);
-  return {
-    ids: [id, ...parts.flatMap(({ ids }) => ids)],
-    differentFrom: [
-      ...(fields.differentFrom ?? []),
-      ...parts.flatMap(({ differentFrom }) => differentFrom),
-    ],
-  };
+interface Answers {
+  /** Every dive that is in this one. */
+  ids: Set<string>;
+  /** Every dive that one of those was said not to be. */
+  differentFrom: Set<string>;
 }
 
-function canBeSame(a: StoredDive, b: StoredDive) {
-  const [one, two] = [answersOf(a), answersOf(b)];
-  const turnedDown =
-    one.differentFrom.some((id) => two.ids.includes(id)) ||
-    two.differentFrom.some((id) => one.ids.includes(id));
-  return !turnedDown && !shareKind(a, b);
+function answersOf(
+  { id, fields }: Pick<StoredDive, "id" | "fields">,
+  into: Answers = { ids: new Set(), differentFrom: new Set() },
+): Answers {
+  into.ids.add(id);
+  for (const other of fields.differentFrom ?? []) into.differentFrom.add(other);
+  for (const part of fields.combined ?? []) answersOf(part, into);
+  return into;
 }
+
+const isTurnedDown = (a: Answers, b: Answers) =>
+  [...a.differentFrom].some((id) => b.ids.has(id)) ||
+  [...b.differentFrom].some((id) => a.ids.has(id));
 
 type Shown = Pick<DiveFields, "date" | "entryTime" | "durationSeconds" | "maxDepthMeters">;
 
@@ -216,7 +221,7 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
 }
 
 /**
- * Undoes that. What was changed since stays with the first dive. The other gets its old id back, or `id` if
+ * Undoes that, for one of the parts in `dive`. What was changed since stays with the first dive. The other gets its old id back, or `id` if
  * a restored backup has brought another dive with that one.
  */
 export function separate(dive: StoredDive, part: Combined, id = part.id): Regroup {
@@ -242,7 +247,8 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   // Another part may have something for the gaps this leaves.
   const gaps = part.filled.filter(leaves);
   const others = combined
-    .filter(({ id }) => id !== part.id)
+    // Not by its id, which two parts can share after a backup was restored.
+    .filter((other) => other !== part)
     .map((other) => {
       const own = { fields: other.fields, sources: sourcesOf(other.sources) };
       const next = fillGaps({ fields, sources: left }, own);

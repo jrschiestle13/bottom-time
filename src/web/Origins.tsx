@@ -61,8 +61,9 @@ export function Origins({ dive }: { dive: Dive }) {
       )}
       <ul className="plain-list origins">
         <li>{originsOf(own, sources).join(", ")}</li>
-        {combined.map((part) => (
-          <li key={part.id}>
+        {combined.map((part, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two parts can share an id
+          <li key={index}>
             {originsOf(part, sources).join(", ")}
             <button
               type="button"

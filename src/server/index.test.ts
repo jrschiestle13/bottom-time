@@ -226,6 +226,10 @@ describe("dive API", () => {
       expect((await call("POST", "/api/dives/regroup", body)).status).toBe(409);
       expect(await list()).toEqual(before);
     }
+    // Nor can a dive name more others than real ones have.
+    const names = Array.from({ length: 101 }, (_, index) => `${index}`);
+    const many = { from: [a], to: [{ id: "a", fields: { differentFrom: names }, sources: ["1"] }] };
+    expect((await call("POST", "/api/dives/regroup", many)).status).toBe(400);
     // Nor can one dive be given twice, where the last would win.
     const twice = { from: [a], to: [...to, { id: "a", fields: {}, sources: [] }] };
     expect((await call("POST", "/api/dives/regroup", twice)).status).toBe(400);

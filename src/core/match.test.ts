@@ -263,6 +263,25 @@ describe("combining two dives", () => {
     expect(to[0]?.fields.differentFrom).toEqual(["new"]);
   });
 
+  it("keeps two parts with one id apart", () => {
+    const older = dive("b", { notes: "Older" });
+    const newer = dive("b", { notes: "Newer", rating: 5 });
+    const first = dive("a", {});
+    const [two] = regroup([first, older], combine(first, older), 2);
+    if (!two) throw new Error("nothing left");
+    const [three] = regroup([two, newer], combine(two, newer), 3);
+    const [part, other] = three?.fields.combined ?? [];
+    if (!three || !part || !other) throw new Error("nothing to undo");
+    for (const [out, stays] of [
+      [part, other],
+      [other, part],
+    ] as const) {
+      const [left, apart] = regroup([three], separate(three, out), 4);
+      expect(apart?.fields).toEqual(out.fields);
+      expect(left?.fields.combined?.map(({ fields }) => fields)).toEqual([stays.fields]);
+    }
+  });
+
   it("isn't offered a dive that one of its parts was said not to be", () => {
     const other = dive("z", { date: DAY, maxDepthMeters: 30 });
     const again = (typed: Typed) => {

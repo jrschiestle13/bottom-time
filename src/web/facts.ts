@@ -116,7 +116,11 @@ export function originsOf(
   sources: Source[],
 ): string[] {
   const own = ids.filter((id) => !combined.some((part) => part.sources.includes(id)));
-  const kinds = sources.filter(({ id }) => own.includes(id)).map(({ kind }) => KINDS[kind]);
+  const kinds = own.map((id) => {
+    const source = sources.find((one) => one.id === id);
+    // Restoring a backup leaves out an import that is already with another dive.
+    return source ? KINDS[source.kind] : "Import now with another dive";
+  });
   const parts = combined.flatMap((part) => originsOf(part, sources));
-  return [...new Set([...(kinds.length > 0 ? kinds : ["Added by hand"]), ...parts])];
+  return [...new Set([...(own.length > 0 ? kinds : ["Added by hand"]), ...parts])];
 }
