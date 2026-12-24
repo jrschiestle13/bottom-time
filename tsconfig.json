@@ -13,5 +13,12 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "fixtures", "vite.config.ts", "cloudflare.config.ts", "vitest.config.ts"]
+  "include": [
+    "src",
+    "tools",
+    "fixtures",
+    "vite.config.ts",
+    "cloudflare.config.ts",
+    "vitest.config.ts"
+  ]
 }

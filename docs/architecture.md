@@ -66,7 +66,8 @@ That may be all the phone app that's needed. If not, the same code can be wrappe
 ## Shape of the code
 
 `src/server` is the Worker: a small JSON API and nothing else. `cloudflare.config.ts` describes it, and
-`migrations/` holds the database changes, applied in order and never edited once live.
+`migrations/` holds the database changes, applied in order and never edited once live. `tools/` holds what
+is run by hand on the owner's own computer, apart from the app.
 
 | Request | Does |
 | --- | --- |
