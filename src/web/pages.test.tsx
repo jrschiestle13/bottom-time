@@ -10,6 +10,7 @@ import { readFile } from "../core/read";
 import type { Found, Series, StoredDive } from "../core/source";
 import { App } from "./App";
 import { fakeCaches } from "./fake-caches";
+import * as packing from "./pack";
 
 // A busy computer can take longer than the usual second.
 configure({ asyncUtilTimeout: 3000 });
@@ -19,7 +20,7 @@ configure({ asyncUtilTimeout: 3000 });
 
 const suuntoFile = readFileSync("fixtures/suunto/kona-night-tomorrow-in-utc.json", "utf8");
 
-const KONA = "SYNTHETIC-0001@2026-10-10T04:41:37.250Z";
+const suuntoSource = () => (readFile(suuntoFile) as { found: [Found] }).found[0].source;
 let log: StoredDive[];
 let calls: string[];
 const siteTable = [
@@ -712,14 +713,7 @@ describe("without a connection", () => {
 
   it("keeps a shared dive while only an old copy says that it is in the log", async () => {
     const caches = install(true);
-    log = [
-      {
-        ...dive("known", {}),
-        sources: [
-          { id: "00000000-0000-4000-8000-000000000001", kind: "suunto", key: KONA, fields: {} },
-        ],
-      },
-    ];
+    log = [{ ...dive("known", {}), sources: [{ ...suuntoSource(), id: "import" }] }];
     open("/dives");
     await waitFor(async () => expect((await kept(caches))?.dives).toHaveLength(1));
     goOffline();
@@ -811,6 +805,33 @@ describe("without a connection", () => {
     await waitFor(async () => expect(await shared.keys()).toEqual([]));
     await user.click(screen.getByRole("button", { name: /^Put back/ }));
     expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+  });
+
+  it("offers to update a dive that an earlier version of the app read less of", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    const before = { ...suuntoSource(), id: "import", fields: less };
+    log = [{ ...dive("known", { notes: "Mantas" }), sources: [before] }];
+    // This stand-in for a browser can't pack a file.
+    vi.spyOn(packing, "pack").mockResolvedValue("H4sI");
+    const user = open("/import");
+    const chooser = () => document.querySelector('input[type="file"]') as Element;
+    await screen.findByRole("button", { name: "Choose files" });
+    const choose = () =>
+      fireEvent.change(chooser(), { target: { files: [new File([suuntoFile], "one.json")] } });
+    choose();
+    expect(await screen.findByText("1 dive to update.")).toBeTruthy();
+    const usual = answer.getMockImplementation();
+    answer.mockImplementation(async (address, init) => {
+      if (init?.method !== "PUT") return usual?.(address, init) as Promise<Response>;
+      calls.push(`PUT ${address}`);
+      log = log.map((one) => ({ ...one, sources: [{ ...suuntoSource(), id: "import" }] }));
+      return new Response(null, { status: 204 });
+    });
+    await user.click(screen.getByRole("button", { name: "Update 1 dive" }));
+    expect(await screen.findByText("1 dive updated.")).toBeTruthy();
+    if (usual) answer.mockImplementation(usual);
+    expect(sent("PUT")).toEqual(["PUT /api/sources/import"]);
+    expect(sent("POST")).toEqual([]);
   });
 
   it("says why adding failed only while there is something to add", async () => {

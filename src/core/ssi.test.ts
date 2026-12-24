@@ -269,6 +269,18 @@ describe("reading an SSI export", () => {
     expect(new Set(different.flatMap((one) => keys([one]))).size).toBe(3);
   });
 
+  it("says what an earlier version called a dive, which went by its date and time", () => {
+    const file = JSON.parse(content);
+    const log = file.responses.get_divelog;
+    const dive = { odin_user_log_date: "2009-07-01", odin_user_log_entry_time: "09:15:00" };
+    log.logbook_details = [76, 77].map((id) => ({ ...dive, odin_user_log_id: id }));
+    const found = read(JSON.stringify(file));
+    expect(found.map(({ source }) => source.key)).toEqual(["76", "77"]);
+    // Two at the same time were told apart by their order.
+    const former = ["2009-07-01 09:15", "2009-07-01 09:15 again 2"];
+    expect(found.map(({ formerKey }) => formerKey)).toEqual(former);
+  });
+
   it("keeps old dives apart that have nothing to tell them apart", () => {
     const file = JSON.parse(content);
     const log = file.responses.get_divelog;

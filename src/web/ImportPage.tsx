@@ -4,9 +4,9 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import { carriersOf, type Found, sourceName, withOthers } from "../core/source";
+import { carriersOf, type Found, outdatedImport, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
-import { addDives } from "./api";
+import { addDives, replaceImport } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -19,8 +19,10 @@ interface Item {
   id: string;
   fileName: string;
   found?: Found;
-  /** Waiting to be added, added, not wanted, or not possible to add. */
-  state: "new" | "added" | "left out" | "skipped";
+  /** Waiting to be added, added, brought up to date, not wanted, or not possible to add. */
+  state: "new" | "added" | "updated" | "left out" | "skipped";
+  /** The import in the log that this file takes the place of. */
+  replaces?: string;
   /** Why it isn't going to be added. */
   message?: string;
   /** Where its file waits on this device, if it was shared from another app. */
@@ -30,6 +32,10 @@ interface Item {
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
+const OUTDATED =
+  "Already in your log, but there is more or something else in this file now. What you typed stays.";
+
+const listed = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
 
 /** Whether the server would take it. */
 const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
@@ -83,15 +89,17 @@ export function ImportPage() {
     };
   }, []);
 
-  const logged = new Set(dives?.flatMap(({ stored }) => stored.sources.map(sourceName)));
+  const logged = dives?.flatMap(({ stored }) => stored.sources) ?? [];
   // Checked while showing, because the log may arrive after the files.
-  const shown = items.map(
-    (item): Item =>
-      item.state === "new" && item.found && logged.has(sourceName(item.found.source))
-        ? { ...item, state: "skipped", message: ALREADY }
-        : item,
-  );
+  const shown = items.map((item): Item => {
+    const before = item.state === "new" && item.found && outdatedImport(item.found, logged);
+    if (!before) return item;
+    if (before === "current") return { ...item, state: "skipped", message: ALREADY };
+    return { ...item, replaces: before.id, message: OUTDATED };
+  });
   const waiting = shown.filter(({ state }) => state === "new");
+  const toUpdate = waiting.filter(({ replaces }) => replaces).length;
+  const toAdd = waiting.length - toUpdate;
 
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
@@ -182,6 +190,13 @@ export function ImportPage() {
         if (fits(dive)) packed.set(found.id, dive);
         else setLost(true);
       }
+      for (const { id, replaces } of waiting) {
+        const [source] = packed.get(id)?.sources ?? [];
+        if (!replaces || !source) continue;
+        await replaceImport(replaces, source);
+        packed.delete(id);
+        mark(id, { state: "updated" });
+      }
       await addDives([...packed.values()], (sent, added) =>
         setItems((all) =>
           all.map((item) => {
@@ -203,14 +218,17 @@ export function ImportPage() {
   };
 
   const added = shown.filter(({ state }) => state === "added").length;
+  const updated = shown.filter(({ state }) => state === "updated").length;
   const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   let summary = "Nothing to add.";
   if (busy) summary = "Working…";
   else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
-  else if (waiting.length > 0) summary = `${countDives(waiting.length)} to add${skipped}.`;
-  else if (added > 0) summary = `Added ${countDives(added)}${skipped}.`;
+  else if (waiting.length > 0)
+    summary = `${listed(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${countDives(toUpdate)} to update`)}${skipped}.`;
+  else if (added + updated > 0)
+    summary = `${listed(added && `${countDives(added)} added`, updated && `${countDives(updated)} updated`)}${skipped}.`;
 
   return (
     <>
@@ -299,7 +317,11 @@ export function ImportPage() {
                   if (!busy && dives) add();
                 }}
               >
-                Add {countDives(waiting.length)}
+                {toUpdate === 0
+                  ? `Add ${countDives(toAdd)}`
+                  : toAdd === 0
+                    ? `Update ${countDives(toUpdate)}`
+                    : `Add ${toAdd} and update ${countDives(toUpdate)}`}
               </button>
             ) : (
               <Link
@@ -343,6 +365,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
     found?.series.route && "the route you swam",
   ].filter(Boolean);
   const canLeaveOut = state === "new" || state === "left out";
+  const outcome = state === "added" ? "Added." : state === "updated" ? "Updated." : message;
   return (
     <li className={["left out", "skipped"].includes(state) ? "import-skipped" : ""}>
       <h2>{name}</h2>
@@ -372,7 +395,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
           )}
         </div>
       )}
-      {(message || state === "added") && <p className="import-outcome">{message ?? "Added."}</p>}
+      {outcome && <p className="import-outcome">{outcome}</p>}
     </li>
   );
 }

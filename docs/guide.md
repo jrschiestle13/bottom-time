@@ -74,7 +74,8 @@ list of dives can show only those. Leave it open if you don't know: that isn't t
 ## Import from Suunto and SSI
 
 **Import**, at the bottom of every page, takes several files at once and shows what is in them before it adds
-anything. Choosing the same file twice does no harm, and **Leave out** keeps a dive from being added.
+anything. Choosing the same file twice does no harm. If the app has learned to read more of it since, it offers to update the dive,
+and what you typed yourself stays.  **Leave out** keeps a dive from being added.
 
 - **Suunto:** in the Suunto app, export a dive as JSON. That file has the depth, temperature, tank pressure and route.
 - **SSI:** a script gets your logbook out of SSI. [How to run it](../tools/README.md) says what to know first.

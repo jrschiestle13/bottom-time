@@ -140,6 +140,18 @@ export interface Found {
   original: string;
   /** What nothing reads, and no dive owns. The same for every dive in the file. */
   others?: string;
+  /** The key that an earlier version of the app gave this dive. */
+  formerKey?: string;
+}
+
+/** What of a dive in the log a file says anew: the import that it takes the place of. */
+export function outdatedImport(found: Found, imports: Source[]): Source | "current" | undefined {
+  const { source, formerKey } = found;
+  const named = (key: string | undefined) =>
+    imports.find((other) => other.kind === source.kind && other.key === key);
+  const before = named(source.key) ?? named(formerKey);
+  if (!before) return undefined;
+  return before.key === source.key && same(before.fields, source.fields) ? "current" : before;
 }
 
 /** The original to save, with what no dive owns. */

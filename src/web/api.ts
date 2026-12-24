@@ -219,6 +219,15 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
   return undefined;
 }
 
+/** Puts what a file says now in place of what an import of it said before. */
+export async function replaceImport(
+  id: string,
+  { key, fields, files }: SavedDive["sources"][number],
+): Promise<void> {
+  await send<void>("PUT", `/sources/${id}`, { key, fields, files });
+  await keepReadings(id, files.series);
+}
+
 /**
  * Adds dives with their imports, from a file or a backup. What is already in the log is left alone, so
  * this can be repeated. `onSent` hears after each request what was sent and which of it was added.

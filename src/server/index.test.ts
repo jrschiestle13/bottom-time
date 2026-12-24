@@ -131,6 +131,34 @@ describe("dive API", () => {
     expect((await call("GET", "/api/sources/other")).status).toBe(404);
   });
 
+  it("puts what a file says now in place of an earlier import of it, and leaves what was typed", async () => {
+    await add({ ...saved("dive", source("one", "old name")), fields: { notes: "Mantas" } });
+    await add(saved("other", source("two")));
+    const now = {
+      key: "new name",
+      fields: { maxDepthMeters: 30.1, latitude: 0, longitude: 0 },
+      files: { original: "abcdefgh".repeat(400_000) },
+    };
+    expect((await call("PUT", "/api/sources/one", now)).status).toBe(204);
+    const { files, ...rest } = now;
+    const [dive, other] = await list();
+    expect(dive).toEqual({
+      id: "dive",
+      version: 2,
+      fields: { notes: "Mantas" },
+      sources: [{ id: "one", kind: "suunto", ...rest }],
+    });
+    expect(other?.version).toBe(1);
+    expect(await (await call("GET", "/api/sources/one")).json()).toEqual(files);
+    expect(await (await call("GET", "/api/sources/two")).json()).toEqual(source("two").files);
+    expect((await call("PUT", "/api/sources/gone", now)).status).toBe(404);
+    const odd = { ...now, fields: { latitude: 100 } };
+    expect((await call("PUT", "/api/sources/one", odd)).status).toBe(400);
+    // Never the name of another import. Nothing is lost by trying.
+    expect((await call("PUT", "/api/sources/one", { ...now, key: "two" })).ok).toBe(false);
+    expect(await (await call("GET", "/api/sources/one")).json()).toEqual(files);
+  });
+
   it("puts a file together again that is too large for one row", async () => {
     const files = { original: "abcdefgh".repeat(400_000), series: "x".repeat(900_000) };
     expect(await add(saved("large", { ...source("large"), files }))).toEqual({ added: ["large"] });
