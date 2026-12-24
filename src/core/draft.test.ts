@@ -44,6 +44,8 @@ const FULL: DiveFields = {
   current: "light",
   waterType: "salt",
   entryType: "shore",
+  purpose: "training",
+  course: "Rescue Diver",
   tanks: [
     { volumeLiters: 11.1, material: "aluminium", oxygenPercent: 32, startBar: 207.8, endBar: 62 },
     { oxygenPercent: 50 },

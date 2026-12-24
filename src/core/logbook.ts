@@ -35,7 +35,8 @@ export function search(dives: Dive[], query: string): Dive[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return dives;
   return dives.filter((dive) => {
-    const { siteName, place, country, date, notes, guide, diveCenter, suit } = dive;
+    const { siteName, place, country, date, notes, guide, diveCenter, suit, purpose, course } =
+      dive;
     const text = plain(
       [
         siteName,
@@ -47,6 +48,8 @@ export function search(dives: Dive[], query: string): Dive[] {
         guide,
         diveCenter,
         suit,
+        purpose === "training" ? purpose : undefined,
+        course,
         ...(dive.buddies ?? []),
         ...(dive.wildlife ?? []).map(({ name }) => name),
       ].join(" "),

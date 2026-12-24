@@ -158,6 +158,38 @@ vi.mock("./globe/map", () => ({
   },
 }));
 
+describe("training dives", () => {
+  it("marks one in the form, and shows only those in the list", async () => {
+    const user = open("/dives/reef/edit");
+    expect(screen.queryByRole("button", { name: "Training" })).toBeNull();
+    await screen.findByDisplayValue("Salt Pier");
+    const purpose = screen.getByLabelText("Training or fun");
+    expect(screen.queryByLabelText("Course")).toBeNull();
+    await user.selectOptions(purpose, "Training");
+    await user.type(await screen.findByLabelText("Course"), "Rescue Diver");
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect(await screen.findByText("Training: Rescue Diver")).toBeTruthy();
+    expect(log[0]?.fields).toMatchObject({ purpose: "training", course: "Rescue Diver" });
+
+    cleanup();
+    log.push(dive("wreck", { siteName: "Hilma Hooker" }), dive("wall", { purpose: "fun" }));
+    open("/dives");
+    expect(await screen.findByText("3 dives")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Training" }));
+    expect(await screen.findByText("1 dive")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Salt Pier\s*Training: Rescue Diver/ })).toBeTruthy();
+    expect(window.location.search).toBe("?for=training");
+    await user.click(screen.getByRole("button", { name: "Any kind" }));
+    expect(await screen.findByText("3 dives")).toBeTruthy();
+  });
+
+  it("doesn't offer to choose while no dive is training", async () => {
+    open("/dives");
+    expect(await screen.findByText("1 dive")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Any kind" })).toBeNull();
+  });
+});
+
 describe("the database of dive sites", () => {
   // Not in the stand-in for a browser.
   Element.prototype.scrollIntoView = () => {};

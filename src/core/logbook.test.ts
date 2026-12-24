@@ -41,6 +41,7 @@ describe("the dive list", () => {
     expect(ids(search(dives, "seahorse some"))).toBe("b");
     expect(ids(search(dives, "seahorse reef"))).toBe("");
     expect(ids(search(dives, "undefined"))).toBe("");
+    expect(ids(search(dives, "false"))).toBe("");
     expect(ids(search(dives, "  "))).toBe("a b c");
   });
 

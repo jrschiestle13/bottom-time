@@ -136,6 +136,14 @@
   overflow-wrap: anywhere;
 }
 
+.row-training {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
 .row-value {
   text-align: right;
 }

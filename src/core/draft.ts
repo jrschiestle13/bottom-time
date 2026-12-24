@@ -42,6 +42,8 @@ const TANK_NUMBERS = ["volumeLiters", "oxygenPercent", "startBar", "endBar"] as 
 /** Kept as typed. */
 const PLAIN_TEXTS = [
   "entryTime",
+  "purpose",
+  "course",
   "siteName",
   "place",
   "country",

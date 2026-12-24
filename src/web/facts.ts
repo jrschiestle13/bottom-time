@@ -14,6 +14,10 @@ const capital = (text: string | undefined) => text && text.charAt(0).toUpperCase
 const showIn = (units: UnitSystem) => (value: number | undefined, measure: Measure) =>
   value !== undefined && format(value, measure, units);
 
+/** Such as "Training: Rescue Diver". Says nothing for a dive that nobody said it of. */
+export const purposeOf = ({ purpose, course }: DiveFields) =>
+  [capital(purpose), course].filter(Boolean).join(": ");
+
 /** What a dive has beyond its headline numbers, sorted under headings. */
 export function sectionsOf(
   dive: DiveFields,
@@ -98,6 +102,7 @@ export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boole
       ["Date", dive.date && formatDate(dive.date)],
       ["Time", dive.entryTime],
       ["Dive number", dive.diveNumber?.toString()],
+      ["Training or fun", purposeOf(dive)],
       ["Deepest", show(dive.maxDepthMeters, "depth")],
       ["Dive time", show(dive.durationSeconds, "duration")],
       ["Coldest", show(dive.minWaterTempCelsius, "temperature")],
