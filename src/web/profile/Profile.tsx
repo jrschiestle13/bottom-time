@@ -1,7 +1,7 @@
 import { type PointerEvent, useId, useMemo } from "react";
 import { highest, lowest, middleOfWater, runsOf, valueAt } from "../../core/profile";
 import type { Readings } from "../../core/source";
-import { formatValue, type Measure, unitFor } from "../../core/units";
+import { formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
 import { useUnits } from "../units";
 
 /** Where each band of docs/style.md starts, in metres. */
@@ -29,7 +29,7 @@ const follow = (end: number, onMove: (moment: number) => void) => {
 export function Profile({ readings, end, moment, onMove }: Props) {
   const [units] = useUnits();
   const clip = useId();
-  const deepest = Math.max(5, highest(readings.values) ?? 0);
+  const deepest = useMemo(() => Math.max(5, highest(readings.values) ?? 0), [readings]);
   const water = useMemo(
     () =>
       runsOf(readings)
@@ -41,12 +41,14 @@ export function Profile({ readings, end, moment, onMove }: Props) {
     [readings],
   );
   const depth = valueAt(readings, moment);
-  const { symbol, toMetric } = unitFor("depth", units);
-  const step = toMetric(units === "metric" ? 10 : 30);
-  const marks = Array.from(
-    { length: Math.floor(deepest / step) },
-    (_, index) => (index + 1) * step,
-  );
+  const { symbol } = unitFor("depth", units);
+  const marks = useMemo(() => {
+    const step = unitFor("depth", units).toMetric(units === "metric" ? 10 : 30);
+    return Array.from({ length: Math.floor(deepest / step) }, (_, index) => {
+      const meters = (index + 1) * step;
+      return { meters, spot: middleOfWater(readings, meters) };
+    });
+  }, [readings, deepest, units]);
   const place = (second: number, meters: number) => ({
     left: `${(second / (end || 1)) * 100}%`,
     top: `${(meters / deepest) * 100}%`,
@@ -70,21 +72,18 @@ export function Profile({ readings, end, moment, onMove }: Props) {
           ))}
         </g>
       </svg>
-      {marks.map((meters) => {
-        const spot = middleOfWater(readings, meters);
-        return (
+      {marks.map(
+        ({ meters, spot }) =>
           spot !== undefined && (
             <span
               key={meters}
               className={`profile-mark ${meters > 16 ? "profile-mark-deep" : ""}`}
               style={place(spot, meters)}
             >
-              {formatValue(Math.round(meters * 1000) / 1000, "depth", units).replace(/\.0$/, "")}{" "}
-              {symbol}
+              {formatNumber(meters, "depth", units)} {symbol}
             </span>
-          )
-        );
-      })}
+          ),
+      )}
       {depth !== undefined && <span className="profile-here" style={place(moment, depth)} />}
     </div>
   );

@@ -14,6 +14,7 @@ picture and a rule below disagree, the rule wins.** Known differences:
 - "Add dive" is drawn too short, and the slider too thin and rounded, for the touch and corner rules.
 - "Send to SSI" is drawn as a solid block. It is a secondary button, so it gets an outline.
 - The dial's deepest blues are brighter in the app: the drawn ones were too faint on black.
+- The live depth is drawn over the profile. It goes under it, where it never hides the water.
 
 | Screen | Desktop, dark | Phone, light |
 | --- | --- | --- |

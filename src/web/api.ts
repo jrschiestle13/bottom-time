@@ -85,7 +85,8 @@ export async function fetchEverything(): Promise<SavedDive[]> {
 }
 
 /** Nothing is read from SSI's series yet. */
-const withReadings = ({ sources }: StoredDive) => sources.filter(({ kind }) => kind !== "ssi");
+export const withReadings = ({ sources }: StoredDive) =>
+  sources.filter(({ kind }) => kind !== "ssi");
 
 export const mayHaveSeries = (dive: StoredDive) => withReadings(dive).length > 0;
 

@@ -3,7 +3,7 @@ import type { Dive } from "../../core/dive";
 import { formatMoment, peakOf, runsOf, valueAt } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
-import { fetchSeries, mayHaveSeries } from "../api";
+import { fetchSeries, mayHaveSeries, withReadings } from "../api";
 import { messageOf } from "../log";
 import { useUnits } from "../units";
 import "./Instruments.css";
@@ -63,7 +63,7 @@ const tankName = (index: number, tanks: number) =>
 
 /** What will be there, as far as the log can tell, so that nothing below moves when it comes. */
 function Blank({ dive }: { dive: Dive }) {
-  const imported = dive.stored.sources.find(({ kind }) => kind !== "ssi")?.fields;
+  const imported = withReadings(dive.stored)[0]?.fields;
   const tanks = (imported?.tanks ?? []).filter(({ startBar }) => startBar !== undefined);
   const names = [
     ...(imported?.minWaterTempCelsius === undefined ? [] : ["Temperature"]),
