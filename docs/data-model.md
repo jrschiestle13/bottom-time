@@ -49,8 +49,7 @@ fill leaves with them. If tanks were typed for both, the first dive's stay as th
 A detail that an import has and someone removed is remembered under `removedFromTanks`, for each tank by its
 order. No import fills it again, even after taking the dives apart and combining them once more, until it is
 typed. The list goes with the typed tanks it is about, so it ends when nothing typed is left and the import
-leaves. On dives saved before there was such a list, a removed
-detail only shows by being missing, and then no further import fills those tanks at all.
+leaves.
 
 In a combined dive every field that is emptied goes on the `cleared` list, also without an import that has it, because
 another part may have a value for it.

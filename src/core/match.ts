@@ -170,29 +170,16 @@ type Half = Pick<StoredDive, "fields" | "sources">;
 
 /**
  * The imports that fill the gaps in one dive's typed tanks when it is combined with others, such as the
- * watch's pressures for a size typed by hand. Once a detail of an import was removed, no further import
- * fills them, and one whose tanks were cleared never does: what is missing on purpose mustn't come back.
+ * watch's pressures for a size typed by hand. They don't fill what was removed, which `removedFromTanks`
+ * remembers, and an import whose own dive's tanks were typed or cleared doesn't fill any.
  */
 function tanksFor({ fields, sources }: Half, others: Half[]): string[] {
   if (!fields.tanks) return [];
   const withTanks = (from: Source[]) => idsOf(from.filter((source) => source.fields.tanks));
   const before = withTanks(sources).filter((id) => fields.tanksFrom?.includes(id));
-  const isUntouched = (one: Pick<Half, "fields">) =>
-    !one.fields.tanks && !one.fields.cleared?.includes("tanks");
-  // Dives from before `removedFromTanks` only show it by what is missing. Imports that never filled these
-  // tanks, because their own dive's were typed or cleared, don't count.
-  const never = (fields.combined ?? [])
-    .filter((part) => !isUntouched(part) && !part.filled.includes("tanks"))
-    .flatMap((part) => part.sources);
-  const own = sources.filter(({ id }) => before.includes(id) || !never.includes(id));
-  const imported = importedFields(own).tanks ?? [];
-  const shown = shownFields(fields, sources).tanks ?? [];
-  const isMissing = (detail: string, index: number) =>
-    !(detail in (shown[index] ?? {})) &&
-    !fields.removedFromTanks?.[index]?.some((known) => known === detail);
-  if (imported.some((tank, index) => Object.keys(tank).some((detail) => isMissing(detail, index))))
-    return before;
-  const untouched = others.filter(isUntouched);
+  const untouched = others.filter(
+    (other) => !other.fields.tanks && !other.fields.cleared?.includes("tanks"),
+  );
   // Two dives can name one import after a backup was restored.
   return [...new Set([...before, ...untouched.flatMap((other) => withTanks(other.sources))])];
 }
@@ -306,7 +293,8 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   let removedFromTanks = leaves("tanks") ? undefined : typed.removedFromTanks;
   if (fields.tanks?.length && fields.tanks.every(isEmptyTank) && nextTanksFrom.length === 0) {
     // All that was typed was removed, and what filled them is gone.
-    if (importedFields(left).tanks) emptied.push("tanks");
+    // Another part or an import may have some, now or later.
+    if (others.length > 0 || importedFields(left).tanks) emptied.push("tanks");
     const { tanks: _, ...rest } = fields;
     fields = { ...rest, ...(emptied.length > 0 && { cleared: emptied }) };
     removedFromTanks = undefined;

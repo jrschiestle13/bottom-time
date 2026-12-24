@@ -290,10 +290,9 @@ export const isEmptyTank = (tank: object = {}) => Object.keys(tank).length === 0
 
 /** What to keep as typed about the tanks, for them to be shown like this. */
 function typedTanks(
-  tanks: Tanks | undefined,
+  tanks: Tanks,
   { fields, sources }: StoredDive,
 ): Pick<Typed, "tanks" | "tanksFrom" | "removedFromTanks"> {
-  if (!tanks) return {};
   const { tanks: before, tanksFrom, removedFromTanks: known = [] } = fields;
   const imported = importedFields(sources).tanks ?? [];
   const shown = shownFields(fields, sources).tanks ?? [];

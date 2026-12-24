@@ -417,7 +417,7 @@ describe("combining two dives", () => {
       const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
       expect(shown(changed).tanks).toEqual(tanks);
       // Its own import had pressures, and they were removed.
-      const own = { ...suunto, fields: { tanks: [{ volumeLiters: 12 }] } };
+      const own = { ...suunto, fields: typedFrom({ tanks: [{ volumeLiters: 12 }] }, suunto) };
       const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
       const [other] = regroup([own, ssi], combine(own, ssi), 2);
       expect(other && shown(other).tanks).toEqual([{ volumeLiters: 12 }]);
@@ -544,6 +544,30 @@ describe("combining two dives", () => {
           expect(tankOf(join(without, back))?.[detail], about).toBeUndefined();
         }
       }
+    });
+
+    it("remembers it when the tanks of another part take over", () => {
+      const changed = remove(join(hand, suunto), "endBar");
+      const plain = only(kinds.find(({ id }) => id === "n"));
+      const other = only(kinds.find(({ id }) => id === "i"));
+      const [left] = takeOut(join(join(plain, other), changed), "i");
+      expect(tankOf(left)).toEqual(tankOf(changed));
+      expect(left.fields.removedFromTanks).toEqual(changed.fields.removedFromTanks);
+    });
+
+    it("fills the gaps of dives that were combined before", () => {
+      const corrected = only(kinds.find(({ id }) => id === "r"));
+      const nested = join(dive("n", { rating: 3 }), join(hand, corrected));
+      expect(tankOf(join(nested, suunto))).toMatchObject({ volumeLiters: 12, startBar: 200 });
+    });
+
+    it("doesn't bring back another dive's tank once a further one came and went", () => {
+      const other = only(kinds.find(({ id }) => id === "i"));
+      const emptied = remove(join(join(hand, other), suunto), "volumeLiters");
+      const [left] = takeOut(emptied, "w");
+      expect(tankOf(left)).toBeUndefined();
+      const further = dive("e", {}, undefined, { tanks: [{ volumeLiters: 9 }] });
+      expect(tankOf(takeOut(join(left, further), "e")[0])).toBeUndefined();
     });
 
     it("doesn't bring back a value that another dive gave", () => {

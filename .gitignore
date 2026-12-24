@@ -1,6 +1,7 @@
 node_modules/
 coverage/
 .cloudflare/
+*.tsbuildinfo
 .dev.vars
 .env*
 *.local
