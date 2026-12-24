@@ -49,6 +49,8 @@ npm ci
 2. Choose **All traffic**, not "Previews only". This covers everything in your account. If you already have public
    Workers there, make each of those public again afterwards, under its **Access** tab.
 3. As the policy, choose **Cloudflare account**. That lets in the members of your account, which is only you.
+   **Whoever you add to this policy or to your account later gets your whole log.** To let someone into another Worker,
+   give that one an Access application of its own.
 4. Select **Enable Access**, then **Apply Access**.
 5. Go to **Zero Trust → Access controls → Applications**, edit the application this made, and copy the
    **Application Audience (AUD) Tag** under **Additional settings**. You need it in step 5.
@@ -74,7 +76,7 @@ It prints an `id` or `uuid`, which you need next. `npx cf d1 list` shows it agai
 Make a file called `.env.local` in the `bottom-time` folder, with your own three values:
 
 ```ini
-DATABASE_ID=01234567-89ab-4cde-8f01-23456789abcd
+BOTTOM_TIME_DATABASE_ID=01234567-89ab-4cde-8f01-23456789abcd
 LOGIN_TEAM=your-team-name
 LOGIN_AUDIENCE=the-64-characters-of-the-aud-tag
 ```
@@ -108,7 +110,7 @@ npm ci
 npm run deploy
 ```
 
-Save a backup from the app's **Backup** page first. If a step fails, the version that was online stays there.
+Save a backup from the app's **Backup** page first. If it stops, it says whether the version that was online still is.
 
 ## Deploying automatically
 

@@ -32,7 +32,7 @@ three settings, in `.env.local` or in the environment of a fork. `cloudflare.con
 all three it builds something that has no public address and answers nobody.
 
 **The server checks the login itself**, in `src/server/login.ts`, on every request for dives: Cloudflare Access
-signs a token for each request it lets through, for this deployment only. So a login that was never switched on, or
+signs a token for each request it lets through, and only one meant for this login counts. So a login that was never switched on, or
 was switched off by mistake, shows no dives to anyone. Cloudflare's shortcut for this, `ctx.access`, isn't
 there for a Worker that also serves files. `jose` does the checking, because that is no place for our own code.
 The files of the app itself are public anyway, being in this repository.
@@ -62,7 +62,7 @@ From Cloudflare's documentation, December 2026:
 | Workers | 100,000 requests a day, 10 ms of processing each | Plenty. Parse files in the browser, not the Worker |
 | D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
 | R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
-| Access | Up to 50 people | One needed |
+| Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
 R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
 free part. So when it's turned on, the app keeps its own running total and refuses uploads past a limit set below 10 GB.

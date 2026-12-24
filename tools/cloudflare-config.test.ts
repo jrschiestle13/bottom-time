@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SETTINGS = {
-  DATABASE_ID: "a-database",
+  BOTTOM_TIME_DATABASE_ID: "a-database",
   LOGIN_TEAM: "divers",
   LOGIN_AUDIENCE: "this-deployment",
 };
-const NOTHING = { DATABASE_ID: "", LOGIN_TEAM: "", LOGIN_AUDIENCE: "" };
+const NOTHING = { BOTTOM_TIME_DATABASE_ID: "", LOGIN_TEAM: "", LOGIN_AUDIENCE: "" };
 
 /** What is built with these settings, also if this computer has a `.env.local`. */
 async function workerFor(mode: string, settings: Partial<typeof SETTINGS>) {

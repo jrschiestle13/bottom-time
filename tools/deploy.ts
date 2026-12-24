@@ -7,7 +7,7 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 /** What each looks like, because it is easy to copy the wrong thing. */
 const NEEDED = {
-  DATABASE_ID: /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/,
+  BOTTOM_TIME_DATABASE_ID: /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/,
   LOGIN_TEAM: /^[a-z\d-]+$/,
   LOGIN_AUDIENCE: /^[\da-f]{64}$/,
 };
@@ -22,7 +22,7 @@ if (wrong.length > 0) {
   process.exit(1);
 }
 
-const run = (...args: string[]) => {
+const run = (problem: string, ...args: string[]) => {
   const { status } = spawnSync("npx", ["cf", ...args], {
     // Never asks anything: "No" to updating the database would still end well, and the new version would
     // then go online without the tables it needs.
@@ -31,12 +31,13 @@ const run = (...args: string[]) => {
     shell: process.platform === "win32",
   });
   if (status !== 0) {
-    console.error("\nStopped there. What was online before still is.");
+    console.error(`\nStopped there. ${problem}`);
     process.exit(status ?? 1);
   }
 };
 
 // In this order nothing is touched before the build works, and the database is ready for the new version.
-run("build");
-run("d1", "migrations", "apply", process.env.DATABASE_ID ?? "");
-run("deploy", "--prebuilt");
+const BEFORE = "The version that was online still is.";
+run(BEFORE, "build");
+run(BEFORE, "d1", "migrations", "apply", process.env.BOTTOM_TIME_DATABASE_ID ?? "");
+run("The new version may be online or not: run this again.", "deploy", "--prebuilt");

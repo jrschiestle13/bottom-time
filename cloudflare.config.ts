@@ -8,10 +8,10 @@ const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
 // Whose deployment this is comes from here or, in GitHub Actions, from the environment. Never from the
 // repository: everyone who uses Bottom Time has a deployment of their own. See docs/deploying.md.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
-const { DATABASE_ID, LOGIN_TEAM, LOGIN_AUDIENCE } = process.env;
+const { BOTTOM_TIME_DATABASE_ID, LOGIN_TEAM, LOGIN_AUDIENCE } = process.env;
 
 export default defineConfig(({ mode }) => {
-  const isComplete = Boolean(DATABASE_ID && LOGIN_TEAM && LOGIN_AUDIENCE);
+  const isComplete = Boolean(BOTTOM_TIME_DATABASE_ID && LOGIN_TEAM && LOGIN_AUDIENCE);
   const isDeployment = mode === "production" && isComplete;
   return {
     worker: {
@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => {
       env: {
         DB: bindings.d1({
           name: "bottom-time",
-          id: isDeployment ? DATABASE_ID : LOCAL_DATABASE_ID,
+          id: isDeployment ? BOTTOM_TIME_DATABASE_ID : LOCAL_DATABASE_ID,
         }),
         // Without either of these, the server answers nobody.
         ...(isDeployment && {
