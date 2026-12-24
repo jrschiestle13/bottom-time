@@ -314,6 +314,9 @@ function spotOf(
     }
     // A whole country still needs a closer look first.
     const isClose = chosen ? chosen.zoom >= CLOSE_ENOUGH : start;
+    if (!start && !chosen) {
+      return "Search for a place below the map, or zoom in until the pin is where you dived.";
+    }
     return `${isClose ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
   }
   const [longitude, latitude] = spot.position;
