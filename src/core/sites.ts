@@ -123,7 +123,7 @@ export const nameInFull = ({ siteName, place, country }: SiteFields): string =>
 
 /**
  * What to call each in a list. With the other name that was typed, if that is why it was found: "Hin Mu Sang
- * (Shark Point), Phuket". With the position, if there are two in one place.
+ * (Shark Point), Phuket". With the position, if there are two in one place or nothing else says where it is.
  */
 export function labelsFor(sites: KnownSite[], typed: string): string[] {
   const full = sites.map(nameInFull);
@@ -139,7 +139,9 @@ export function labelsFor(sites: KnownSite[], typed: string): string[] {
       ? nameInFull({ ...site, siteName: `${site.siteName} (${other})` })
       : (full[index] ?? "");
     const isAlone = sites.filter((other) => plain(nameInFull(other)) === plain(label)).length < 2;
-    return isAlone ? label : `${label}, ${site.latitude.toFixed(2)}, ${site.longitude.toFixed(2)}`;
+    return isAlone && (site.place || site.country)
+      ? label
+      : `${label}, ${site.latitude.toFixed(2)}, ${site.longitude.toFixed(2)}`;
   });
 }
 
@@ -152,13 +154,15 @@ export function whereabouts(sites: KnownSite[], { name, start, dives }: Unplaced
     ...dive,
     ...(latitude !== undefined && longitude !== undefined && { latitude, longitude }),
   });
+  // Bonaire is in the "Caribbean Netherlands" here, and in the "Netherlands" for many.
+  const country = wordsOf(dive.country ?? "").trim();
+  const isIn = (site: KnownSite) => `${wordsOf(site.country ?? "")} `.includes(` ${country} `);
   // Under another name for the country, nothing can be told from it.
-  const country = plain(dive.country ?? "");
-  const isKnown = sites.some((site) => plain(site.country ?? "") === country);
+  const isKnown = sites.some(isIn);
   return found.filter((site) =>
     start
       ? distanceKm(start.position, positionIn(site)) < FAR_KM
-      : !country || !isKnown || plain(site.country ?? "") === country,
+      : !country || !isKnown || isIn(site),
   );
 }
 
@@ -175,10 +179,11 @@ export const isAmong = (site: KnownSite, own: SiteFields[]): boolean =>
 
 export const positionIn = ({ longitude, latitude }: KnownSite): Position => [longitude, latitude];
 
-/** Whether this place, by its name, is in another country than the site, and in none that it could be. */
+/** Whether this place, by its name, is another country than the site's, or only in others. */
 export function isElsewhere(place: string, { country }: SiteFields, sites: KnownSite[]): boolean {
   const here = sites.filter(
-    (site) => site.place && site.country && plain(site.place) === plain(place),
+    (site) =>
+      site.country && [site.place, site.country].some((name) => plain(name ?? "") === plain(place)),
   );
   return Boolean(country) && here.length > 0 && !here.some((site) => site.country === country);
 }

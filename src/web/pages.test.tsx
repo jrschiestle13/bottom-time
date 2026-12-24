@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
+import type { Position } from "../core/places";
 import type { StoredDive } from "../core/source";
 import { App } from "./App";
-import type Picker from "./globe/Picker";
 
 // The whole app in a stand-in for a browser, with a stand-in for the log behind it. The real API has
 // its own tests, in src/server.
@@ -137,11 +136,24 @@ describe("adding a dive", () => {
   });
 });
 
-// The map needs a graphics card. This one says that the pin is where it was sent.
-vi.mock("./globe/Picker", () => ({
-  default: ({ target, onMove }: Parameters<typeof Picker>[0]) => {
-    useEffect(() => onMove(target && { position: target, isStill: true }), [target, onMove]);
-    return null;
+// The map needs a graphics card. This one only knows where it was sent.
+vi.mock("./globe/map", () => ({
+  STILL: "",
+  createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
+    const heard: Record<string, () => void> = {};
+    return {
+      on: (event: string, listener: () => void) => {
+        heard[event] = listener;
+      },
+      getCenter: () => ({ wrap: () => ({ lng: center[0], lat: center[1] }) }),
+      getZoom: () => zoom,
+      getCanvas: () => document.createElement("canvas"),
+      jumpTo: (to: { center: Position; zoom: number }) => {
+        ({ center, zoom } = to);
+        heard.moveend?.();
+      },
+      remove: () => {},
+    };
   },
 }));
 
@@ -191,10 +203,29 @@ describe("the database of dive sites", () => {
     log = [dive("wreck", { siteName: "Thistlegorm" })];
     const user = open("/dives/place");
     await user.click(await screen.findByRole("button", { name: /^SS Thistlegorm/ }));
-    await user.click(screen.getByRole("button", { name: "Place it" }));
+    const place = screen.getByRole("button", { name: "Place it" });
+    await waitFor(() => expect(place.getAttribute("aria-disabled")).toBe("false"));
+    await user.click(place);
     await waitFor(() => {
       expect(log[0]?.fields).toMatchObject({ latitude: 27.81409, longitude: 33.92005 });
     });
+  });
+
+  it("takes a known site for an answer where the map already was", async () => {
+    const at = { latitude: 27.81409, longitude: 33.92005 };
+    const where = { place: "Red Sea", country: "Egypt" };
+    log = [
+      dive("placed", { siteName: "SS Thistlegorm", ...where, ...at }),
+      dive("wreck", { siteName: "Thistlegorm", ...where }),
+    ];
+    const user = open("/dives/place");
+    const place = await screen.findByRole("button", { name: "Place it" });
+    const known = await screen.findByRole("button", { name: /^SS Thistlegorm/ });
+    expect(place.getAttribute("aria-disabled")).toBe("true");
+    await user.click(known);
+    await waitFor(() => expect(place.getAttribute("aria-disabled")).toBe("false"));
+    await user.click(place);
+    await waitFor(() => expect(log[1]?.fields).toMatchObject(at));
   });
 
   it("offers the sites around a dive that came without a name", async () => {

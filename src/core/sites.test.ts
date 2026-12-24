@@ -101,6 +101,7 @@ describe("searching for a site", () => {
   it("knows a place that is in another country", () => {
     const site = { siteName: "SS Thistlegorm", country: "Egypt" };
     expect(isElsewhere("Bonaire", site, SITES)).toBe(true);
+    expect(isElsewhere("Malaysia", site, SITES)).toBe(true);
     expect(isElsewhere("South Sinai", site, SITES)).toBe(false);
     expect(isElsewhere("Somewhere nobody mapped", site, SITES)).toBe(false);
   });
@@ -140,6 +141,8 @@ describe("where the site of a dive is", () => {
   it("is in the country that the dive names, if the database calls it the same", () => {
     expect(known("Blue Hole", undefined, "egypt")).toEqual(["Egypt"]);
     expect(known("Blue Hole", undefined, "Ägypten")).toHaveLength(3);
+    expect(known("Molasses Reef", undefined, "United States")).toHaveLength(1);
+    expect(known("Molasses Reef", undefined, "Egypt")).toEqual([]);
   });
 
   it("isn't looked up when a dive says where it is", () => {
