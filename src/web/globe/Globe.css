@@ -43,7 +43,8 @@
   background: var(--signal);
   font-weight: 600;
   width: max-content;
-  max-width: 170px;
+  /* Half of the narrowest screen, since a chosen pin is in the middle. */
+  max-width: min(170px, 50vw - var(--space-3));
   line-height: 1.2;
   overflow-wrap: anywhere;
   transform: translateY(-50%);
@@ -74,7 +75,7 @@
 }
 
 .globe-map .maplibregl-ctrl-top-left .maplibregl-ctrl {
-  margin: var(--space-2) 0 0 var(--map-edge);
+  margin: var(--space-2) 0 0 var(--map-edge, var(--gutter));
 }
 
 .globe-map .maplibregl-ctrl-group {

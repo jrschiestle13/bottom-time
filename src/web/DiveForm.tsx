@@ -18,6 +18,7 @@ import {
   type TextKey,
   toDraft,
 } from "../core/draft";
+import { knownSites } from "../core/places";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
@@ -148,6 +149,10 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
+  const { dives = [] } = useLog();
+  const [naming, setNaming] = useState(false);
+  const sites = naming ? knownSites(dives, draft.texts.siteName) : [];
+  const sitesId = useId();
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const shown = useRef(true);
@@ -169,6 +174,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const change = (next: Draft, key: FieldKey) => {
     setDraft(next);
     setUnsaved(true);
+    setNaming(key === "siteName");
     setErrors(({ [key]: _fixed, ...others }) => others);
   };
 
@@ -285,6 +291,29 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
 
       <div className="fields">
         {text("siteName", "Dive site", { className: "field-wide field-name", grows: true })}
+        {sites.length > 0 && (
+          <div className="field-wide form-sites">
+            <span id={sitesId}>Dived before:</span>
+            <ul aria-labelledby={sitesId}>
+              {sites.map((site) => (
+                <li key={`${site.siteName}/${site.place ?? site.country}`}>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      const { siteName = "" } = site;
+                      change(fillIn(setText(draft, "siteName", siteName), site, units), "siteName");
+                      setNaming(false);
+                      form.current?.querySelector("textarea")?.focus();
+                    }}
+                  >
+                    {[site.siteName, site.place ?? site.country].filter(Boolean).join(", ")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {text("place", "Island, town or area")}
         {text("country", "Country")}
         <fieldset className="field-date">

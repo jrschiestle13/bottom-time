@@ -1,29 +1,17 @@
-import { Map as MapLibre, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { type Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Place, Position, Site } from "../../core/places";
-import "./Globe.css";
-import { mapStyle, SITES_FROM } from "./style";
-
-setWorkerUrl(workerUrl);
+import { createMap, STILL, wholeGlobe } from "./map";
+import { SITES_FROM } from "./style";
 
 interface Props {
   places: Place[];
   /** The key of the chosen place, and of the chosen site in it. */
   chosen: string | undefined;
   chosenSite: string | undefined;
+  /** Whether the map fills the window. */
+  large: boolean;
   onChoose: (place: Place, site?: Site) => void;
-}
-
-const DARK = "(prefers-color-scheme: dark)";
-const STILL = "(prefers-reduced-motion: reduce)";
-
-/** The zoom at which the whole globe is just inside the box. */
-function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number): number {
-  const circumference = Math.min(clientWidth, clientHeight) * 0.92 * Math.PI;
-  // At one zoom level it is drawn larger towards the poles.
-  return Math.log2((circumference * Math.cos((latitude * Math.PI) / 180)) / 512);
 }
 
 /** Goes to one site, or to where all of them are in view. */
@@ -50,7 +38,7 @@ function goTo(map: MapLibre, positions: Position[]) {
 }
 
 /** The globe, which becomes a flat map as you zoom in. Loaded apart from the rest, because it is large. */
-export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
+export default function Globe({ places, chosen, chosenSite, large, onChoose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre>();
   const [near, setNear] = useState(false);
@@ -61,33 +49,10 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
 
   useEffect(() => {
     if (!box.current) return;
-    const colours = getComputedStyle(box.current);
-    const theme = matchMedia(DARK);
-    const style = () => mapStyle(theme.matches, (name) => colours.getPropertyValue(name).trim());
-    const center = start.current ?? [-40, 15];
-    const created = new MapLibre({
-      container: box.current,
-      style: style(),
-      center,
-      zoom: wholeGlobe(box.current, center[1]),
-      minZoom: -2,
-      maxZoom: 17,
-      // Folded up, the credits would be out of sight, and the pictures are free only with credit.
-      attributionControl: { compact: false },
-      transformRequest: (url) => ({ url, referrerPolicy: "no-referrer" }),
-      dragRotate: false,
-      pitchWithRotate: false,
-    });
-    created.touchZoomRotate.disableRotation();
-    created.addControl(new NavigationControl({ showCompass: false }), "top-left");
+    const created = createMap(box.current, start.current ?? [-40, 15]);
     created.on("zoom", () => setNear(created.getZoom() >= SITES_FROM));
-    const restyle = () => created.setStyle(style());
-    theme.addEventListener("change", restyle);
     setMap(created);
-    return () => {
-      theme.removeEventListener("change", restyle);
-      created.remove();
-    };
+    return () => created.remove();
   }, []);
 
   useEffect(() => {
@@ -146,10 +111,13 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
   // Goes to what was chosen, and back out to the whole globe when nothing is.
   const site = target?.sites.find(({ key }) => key === chosenSite);
   const seen = JSON.stringify(site ? [site.position] : target?.sites.map((one) => one.position));
-  const before = useRef<string>(undefined);
+  const before = useRef<{ seen: string | undefined; large: boolean }>({ seen: undefined, large });
   useEffect(() => {
-    if (!map || before.current === seen) return;
-    before.current = seen;
+    if (!map) return;
+    const same = before.current.seen === seen;
+    // In another size, what was chosen can be out of view.
+    if (same && (before.current.large === large || !seen)) return;
+    before.current = { seen, large };
     if (seen) {
       goTo(map, JSON.parse(seen));
       return;
@@ -157,7 +125,7 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
     const { lng, lat } = map.getCenter();
     const animate = !matchMedia(STILL).matches;
     map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
-  }, [map, seen]);
+  }, [map, seen, large]);
 
   return <div ref={box} className="globe-map" />;
 }

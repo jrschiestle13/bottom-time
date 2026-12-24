@@ -9,7 +9,7 @@ export type SourceKind = z.infer<typeof sourceKindSchema>;
  * Ids are made by whoever adds something, so that adding it again after a lost answer is safe. The
  * words refused are addresses of their own: a dive with one of them for an id couldn't be reached.
  */
-export const idSchema = z.string().regex(/^(?!(new|add|compare|regroup)$)[\w-]{1,64}$/);
+export const idSchema = z.string().regex(/^(?!(new|add|compare|place|regroup)$)[\w-]{1,64}$/);
 
 /**
  * Limits what the fields take as text. A dive and its imports leave the database as one text, which D1

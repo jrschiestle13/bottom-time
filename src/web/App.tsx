@@ -8,6 +8,7 @@ import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
 import { GlobePage } from "./globe/GlobePage";
+import { PlacePage } from "./globe/PlacePage";
 import { ImportPage } from "./ImportPage";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
@@ -48,6 +49,9 @@ export function App() {
                 <AddDivePage setUnsaved={setUnsaved} />
               </Route>
               <Route path="/dives/:id/code">{({ id }) => <CodePage key={id} id={id} />}</Route>
+              <Route path="/dives/place">
+                <PlacePage />
+              </Route>
               <Route path="/dives/compare">
                 <ComparePage />
               </Route>

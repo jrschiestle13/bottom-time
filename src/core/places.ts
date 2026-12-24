@@ -1,4 +1,4 @@
-import type { Dive } from "./dive";
+import type { Dive, DiveFields } from "./dive";
 import { oldestFirst, placeOf, plain } from "./logbook";
 
 /** Longitude first, as map libraries want it. */
@@ -76,18 +76,23 @@ export function groupByPlace(dives: Dive[]): Place[] {
     if (name === undefined) continue;
     const group = groups.find(
       (other) =>
-        other.name === name && (sameCountry(dive, other.dives) || isNear(dive, other.dives)),
+        plain(other.name ?? "") === plain(name) &&
+        (sameCountry(dive, other.dives) || isNear(dive, other.dives)),
     );
-    if (group) group.dives.push(dive);
-    else groups.push({ key: name, name, dives: [dive] });
+    if (group) {
+      group.dives.push(dive);
+      continue;
+    }
+    const taken = groups.some((other) => other.key === name);
+    groups.push({ key: taken ? `${name}/${dive.id}` : name, name, dives: [dive] });
   }
   // There is a Santa Maria in the Azores and one in Cape Verde.
+  const names = groups.map(({ name = "" }) => plain(name));
   for (const group of groups) {
-    if (groups.filter(({ key }) => key === group.key).length === 1) continue;
-    for (const same of groups.filter(({ name }) => name === group.name)) {
-      const country = same.dives.find((dive) => dive.country)?.country;
-      same.key = `${same.name}, ${country}`;
-      same.name = same.key;
+    const name = plain(group.name ?? "");
+    const country = group.dives.find((dive) => dive.country)?.country;
+    if (country && names.filter((other) => other === name).length > 1) {
+      group.name = `${group.name}, ${country}`;
     }
   }
 
@@ -167,4 +172,72 @@ function sitesOf(dives: Dive[]): Site[] {
     }
   }
   return sites;
+}
+
+/** Dives that get a position together, because they were at the same site. */
+export interface Unplaced {
+  name: string | undefined;
+  place: string | undefined;
+  dives: Dive[];
+  /** Where to start looking, and how sure that is: the site itself, or only the area. */
+  start: { position: Position; exact: boolean } | undefined;
+}
+
+const sameSite = (a: Dive, b: Dive) =>
+  a.siteName !== undefined &&
+  b.siteName !== undefined &&
+  plain(a.siteName) === plain(b.siteName) &&
+  placeOf(a) === placeOf(b);
+
+/** One dive with the others at its site that have no position either. */
+export function toPlace(dive: Dive, dives: Dive[]): Unplaced {
+  const others = dives.filter((other) => other.id !== dive.id);
+  const own = positionOf(dive);
+  const known = others.find((other) => sameSite(dive, other) && positionOf(other));
+  const position = own ?? (known && positionOf(known));
+  const place = placeOf(dive);
+  const area =
+    place === undefined
+      ? undefined
+      : middleOf(positionsOf(others.filter((other) => placeOf(other) === place)));
+  const start = position ? { position, exact: true } : area && { position: area, exact: false };
+  return {
+    name: dive.siteName,
+    place,
+    dives: [dive, ...others.filter((other) => sameSite(dive, other) && !positionOf(other))],
+    start,
+  };
+}
+
+/** Everything that isn't on the map yet, a site at a time, the most recently dived first. */
+export function unplaced(dives: Dive[]): Unplaced[] {
+  const groups: Unplaced[] = [];
+  for (const dive of oldestFirst(dives).toReversed()) {
+    if (positionOf(dive) || groups.some((group) => group.dives.includes(dive))) continue;
+    groups.push(toPlace(dive, dives));
+  }
+  return groups;
+}
+
+type SiteFields = Pick<DiveFields, "siteName" | "place" | "country" | "latitude" | "longitude">;
+
+/** Sites dived before whose name has a word starting with what was typed, the latest first. */
+export function knownSites(dives: Dive[], typed: string): SiteFields[] {
+  const query = plain(typed.trim());
+  if (query.length < 2) return [];
+  const found: Dive[] = [];
+  for (const dive of oldestFirst(dives).toReversed()) {
+    if (dive.siteName === undefined || !` ${plain(dive.siteName)}`.includes(` ${query}`)) continue;
+    const same = found.findIndex((other) => sameSite(dive, other));
+    const other = found[same];
+    if (!other) found.push(dive);
+    // One that is on the map says more.
+    else if (!positionOf(other) && positionOf(dive)) found[same] = dive;
+  }
+  return found.slice(0, 4).map(({ siteName, place, country, latitude, longitude }) => ({
+    ...(siteName !== undefined && { siteName }),
+    ...(place !== undefined && { place }),
+    ...(country !== undefined && { country }),
+    ...(latitude !== undefined && longitude !== undefined && { latitude, longitude }),
+  }));
 }

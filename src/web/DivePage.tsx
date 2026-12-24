@@ -124,6 +124,11 @@ function Details({ dive }: { dive: Dive }) {
             <Table rows={rows} className="facts" />
           </Section>
         ))}
+        <Section title="On the map">
+          <Link href={`/dives/place?dive=${dive.id}`} className="button">
+            {dive.latitude === undefined ? "Put it on the map" : "Move it on the map"}
+          </Link>
+        </Section>
         <Origins dive={dive} />
       </div>
     </>

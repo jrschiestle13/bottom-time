@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Dive, DiveFields } from "./dive";
-import { distanceKm, groupByPlace, middleOf } from "./places";
+import { distanceKm, groupByPlace, knownSites, middleOf, toPlace, unplaced } from "./places";
 
 const dive = (id: string, fields: DiveFields = {}) => ({ id, version: 1, ...fields }) as Dive;
 const at = (longitude: number, latitude: number) => ({ longitude, latitude });
@@ -73,18 +73,22 @@ describe("places", () => {
       ["Santa Maria, Cape Verde", "b"],
     ]);
     expect(new Set(places.map(({ key }) => key)).size).toBe(3);
+
+    const alike = groupByPlace([...dives, dive("f", { place: "Santa Maria, Portugal" })]);
+    expect(new Set(alike.map(({ key }) => key)).size).toBe(4);
+    expect(alike.at(-1)?.name).toBe("Santa Maria, Portugal");
   });
 
   it("doesn't split a place because its country was written differently", () => {
     const dives = [
       dive("a", { place: "Koh Tao", country: "Thailand", date: "2020" }),
-      dive("b", { place: "Koh Tao", country: "thailand", date: "2021" }),
+      dive("b", { place: "koh tao", country: "thailand", date: "2021" }),
       dive("c", { place: "Kona", country: "USA", date: "2022", ...at(-156, 19.6) }),
       dive("d", { place: "Kona", country: "United States", date: "2023", ...at(-156.1, 19.7) }),
     ];
     expect(shown(dives)).toEqual([
       ["Kona", "dc"],
-      ["Koh Tao", "ba"],
+      ["koh tao", "ba"],
     ]);
   });
 
@@ -106,5 +110,68 @@ describe("places", () => {
     expect(lat).toBeCloseTo(-17, 1);
     expect(distanceKm([179.9, 0], [-179.9, 0])).toBeCloseTo(22.2, 0);
     expect(middleOf([])).toBeUndefined();
+  });
+});
+
+describe("unplaced", () => {
+  const groups = (dives: Dive[]) =>
+    unplaced(dives).map(({ dives, start }) => [dives.map(({ id }) => id).join(""), start?.exact]);
+
+  it("takes the dives at one site together, and starts where the site or its area is known", () => {
+    const dives = [
+      dive("a", { siteName: "Salt Pier", place: "Bonaire", date: "2020" }),
+      dive("b", { siteName: "Salt Pier", place: "Bonaire", date: "2021", ...at(-68.28, 12.08) }),
+      dive("c", { siteName: "Salt Pier", place: "Bonaire", date: "2022" }),
+      dive("d", { siteName: "Karpata", place: "Bonaire", date: "2023" }),
+      dive("e", { siteName: "Salt Pier", place: "Elsewhere", date: "2024" }),
+    ];
+    expect(groups(dives)).toEqual([
+      ["e", undefined],
+      ["d", false],
+      ["ca", true],
+    ]);
+  });
+
+  it("never lumps dives together that have no site name", () => {
+    expect(groups([dive("a", { place: "Bonaire" }), dive("b", { place: "Bonaire" })])).toHaveLength(
+      2,
+    );
+  });
+
+  it("can move one dive without moving the others that have a position", () => {
+    const site = { siteName: "Salt Pier" };
+    const dives = [
+      dive("a", { ...site, ...at(-68, 12) }),
+      dive("b", { ...site, ...at(-68, 12) }),
+      dive("c", site),
+    ];
+    const [first] = dives;
+    expect(first && toPlace(first, dives)).toMatchObject({
+      dives: [{ id: "a" }, { id: "c" }],
+      start: { position: [-68, 12], exact: true },
+    });
+  });
+});
+
+describe("known sites", () => {
+  const dives = [
+    dive("a", { siteName: "Salt Pier", place: "Bonaire", date: "2020", ...at(-68.28, 12.08) }),
+    dive("b", { siteName: "Salt Pier", place: "Bonaire", country: "Bonaire", date: "2022" }),
+    dive("c", { siteName: "Pier 6", date: "2021" }),
+    dive("d", { siteName: "Île Pié", date: "2019" }),
+    dive("e", { place: "Pier town" }),
+  ];
+
+  it("finds a site by any word of its name, once, and prefers a dive that is on the map", () => {
+    expect(knownSites(dives, " PIE")).toEqual([
+      { siteName: "Salt Pier", place: "Bonaire", latitude: 12.08, longitude: -68.28 },
+      { siteName: "Pier 6" },
+      { siteName: "Île Pié" },
+    ]);
+  });
+
+  it("stays quiet until there is enough to go on", () => {
+    expect(knownSites(dives, "p")).toEqual([]);
+    expect(knownSites(dives, "ier")).toEqual([]);
   });
 });
