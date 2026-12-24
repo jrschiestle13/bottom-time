@@ -49,6 +49,11 @@
   transform: translateY(-50%);
 }
 
+.pin-label-left {
+  right: calc(50% + var(--space-2));
+  left: auto;
+}
+
 .pin:is(:hover, :focus-visible, [aria-pressed="true"]) {
   z-index: 1;
 }
@@ -62,6 +67,10 @@
   outline: 2px solid var(--signal);
   outline-offset: -4px;
   box-shadow: none;
+}
+
+.globe-map a:focus-visible {
+  outline-offset: 1px;
 }
 
 .globe-map .maplibregl-ctrl-top-left .maplibregl-ctrl {

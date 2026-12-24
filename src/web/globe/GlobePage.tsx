@@ -85,7 +85,7 @@ export function GlobePage() {
       <title>Bottom Time</title>
       <div className="globe-text">
         <h1>
-          <span className="globe-count">{dives ? dives.length : "–"}</span>
+          <span className="globe-count">{dives ? dives.length : "\u00a0"}</span>
           <span className="globe-line">
             {dives?.length === 1 ? "dive" : "dives"}
             {known > 0 && ` in ${known} ${known === 1 ? "place" : "places"}`}

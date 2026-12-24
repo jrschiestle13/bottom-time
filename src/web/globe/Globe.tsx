@@ -104,6 +104,12 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
       label.textContent = name;
       button.append(label);
       button.addEventListener("click", go);
+      // Towards the middle of the map, or a long name would be cut off at its right edge.
+      button.addEventListener("pointerenter", () => {
+        const { left, width } = map.getContainer().getBoundingClientRect();
+        const onRight = button.getBoundingClientRect().left > left + width / 2;
+        label.classList.toggle("pin-label-left", onRight);
+      });
       return new Marker({ element: button, opacityWhenCovered: "0" })
         .setLngLat(position)
         .addTo(map);

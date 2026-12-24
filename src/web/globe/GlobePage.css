@@ -94,6 +94,15 @@
   outline: none;
 }
 
+.globe-rows:empty {
+  display: none;
+}
+
+.globe-chosen .button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .globe-chosen h2 {
   padding: var(--space-3) 0;
   font-size: var(--text-name);
