@@ -1,7 +1,7 @@
 import { pressure } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
 import { highest, lowest } from "./profile";
-import { isDepth, type Readings, type ReadResult, type Series } from "./source";
+import { isDepth, isRoute, type Readings, type ReadResult, type Series } from "./source";
 
 const SCUBA = 51;
 
@@ -150,7 +150,7 @@ function readRoute(samples: Sample[]): Series["route"] {
   const route = { seconds: [] as number[], east: [] as number[], north: [] as number[] };
   for (const { seconds, DiveRoute } of samples) {
     const { X, Y } = object(DiveRoute) ?? {};
-    if (!isNumber(X) || !isNumber(Y)) continue;
+    if (!isNumber(X) || !isNumber(Y) || !isRoute(X) || !isRoute(Y)) continue;
     route.seconds.push(seconds);
     route.east.push(X);
     route.north.push(Y);

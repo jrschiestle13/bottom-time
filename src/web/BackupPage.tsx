@@ -1,13 +1,16 @@
 import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
 import { countDives } from "../core/dive";
-import { addDives, fetchEverything } from "./api";
+import { toDive } from "../core/source";
+import { UddfWriter } from "../core/uddf";
+import { addDives, DamagedReadings, fetchEverything, fetchSeries, listDives } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
 
 export function BackupPage() {
   const { reload } = useLog();
   const [saved, setSaved] = useState<string>();
+  const [exported, setExported] = useState<string>();
   const [restored, setRestored] = useState<string>();
   const [busy, setBusy] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
@@ -33,14 +36,45 @@ export function BackupPage() {
     const dives = await fetchEverything();
     const now = new Date();
     const content = writeBackup(dives, now);
-    const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-    const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
-    download(content, `bottom-time-${day}.json`);
+    download([content], "json", now);
     // Better to hear it now than on the day it is needed.
     if ("problem" in readBackup(content)) {
       return "Saved, but something in it can't be read back, so it couldn't be restored as it is. Your dives here are fine.";
     }
     return `Saved ${countDives(dives.length)} to your downloads.`;
+  };
+
+  const exportUddf = async () => {
+    const file = new UddfWriter();
+    let [added, left, unread] = [0, 0, 0];
+    // One after another, because all readings at once can take much memory.
+    for (const stored of await listDives()) {
+      let damaged = false;
+      const series = await fetchSeries(stored).catch((error) => {
+        // Damaged readings would otherwise keep every other dive from being exported.
+        if (!(error instanceof DamagedReadings)) throw error;
+        damaged = true;
+        return undefined;
+      });
+      if (file.add(toDive(stored), series)) {
+        added++;
+        if (damaged) unread++;
+      } else left++;
+    }
+    const why =
+      "UDDF needs the day, time, greatest depth and duration of each. Fill those in to include them.";
+    if (added + left === 0) return "There are no dives to save yet.";
+    if (added === 0) return `Nothing to save. ${why}`;
+    const now = new Date();
+    download(file.finish(now), "uddf", now);
+    return [
+      `Saved ${countDives(added)} to your downloads.`,
+      left > 0 && `Left out ${left}: ${why}`,
+      unread > 0 &&
+        `The readings of ${countDives(unread)} couldn't be read, so the profile is missing there.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
 
   const restore = async (file: File) => {
@@ -104,16 +138,36 @@ export function BackupPage() {
           />
           <p role="status">{restored}</p>
         </section>
+        <section>
+          <h2>Take it to another dive program</h2>
+          <p>
+            Most of them read UDDF files. Some things are left out, such as wildlife, buddies and
+            tanks without a starting pressure, so this is no backup.
+          </p>
+          <button
+            type="button"
+            className="button"
+            aria-disabled={busy}
+            onClick={() => run("Saving…", exportUddf, setExported)}
+          >
+            Download as UDDF
+          </button>
+          <p role="status">{exported}</p>
+        </section>
       </div>
     </>
   );
 }
 
-function download(content: string, name: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+/** Saves a file named after today. */
+function download(content: string[], ending: "json" | "uddf", now: Date) {
+  const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+  const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
+  const type = ending === "json" ? "application/json" : "application/xml";
+  const url = URL.createObjectURL(new Blob(content, { type }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = name;
+  link.download = `bottom-time-${day}.${ending}`;
   link.click();
   // The browser needs a moment to start reading it.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

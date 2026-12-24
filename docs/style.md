@@ -33,7 +33,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
-| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here" |
+| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
@@ -95,7 +95,8 @@ except in suggestions while typing, which mustn't push the form away.
 - Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
-  that the rows of the dive list only become one line at 1000 px, where the names have room.
+  that the rows of the dive list only become one line at 1000 px, where the names have room, and that the
+  header is more tightly spaced up to 380 px, so that it stays on one line at the normal text size.
 
 | Token | Size | Use |
 | --- | --- | --- |

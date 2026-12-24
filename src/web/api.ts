@@ -3,6 +3,7 @@ import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
 import { hasLine } from "../core/profile";
 import {
+  alsoDifferent,
   type Series,
   type SourceFiles,
   type StoredDive,
@@ -21,6 +22,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** Trying again doesn't help. */
+export class DamagedReadings extends ApiError {}
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -59,7 +63,7 @@ export async function markDifferent(dive: StoredDive, other: StoredDive): Promis
   const { id, version, fields } = dive;
   const typed = {
     ...fields,
-    differentFrom: [...new Set([...(fields.differentFrom ?? []), other.id])],
+    differentFrom: alsoDifferent(fields.differentFrom, other.id),
   };
   const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
   return { ...dive, version: saved.version, fields: typed };
@@ -106,7 +110,7 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
     if (hasLine(data?.depthMeters)) return data;
     if (!data) damaged = true;
   }
-  if (damaged) throw new ApiError("The readings are damaged, or there are too many.");
+  if (damaged) throw new DamagedReadings("The readings are damaged, or there are too many.");
   return undefined;
 }
 

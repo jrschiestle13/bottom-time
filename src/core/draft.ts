@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { animalKey } from "./animals";
 import { type Dive, type DiveFields, diveFieldsSchema } from "./dive";
 import { plain } from "./logbook";
 import type { SiteFields } from "./places";
@@ -162,7 +163,13 @@ export function fromDraft(
 
   const buddies = lines(texts.buddies);
   put(fields, "buddies", buddies.length ? buddies : undefined);
-  const wildlife = lines(texts.wildlife).map((name) => ({ name }));
+  const wildlife = lines(texts.wildlife).map(
+    // Its species isn't in the form, so that stays, also when only the spelling is corrected.
+    (name) => ({
+      ...original.wildlife?.find((animal) => animalKey(animal.name) === animalKey(name)),
+      name,
+    }),
+  );
   put(fields, "wildlife", wildlife.length ? wildlife : undefined);
 
   const hasTank = Object.keys(tank).length > 0;

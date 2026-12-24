@@ -39,9 +39,18 @@ Combining moves the other dive's imports to the first, which keeps its id. What 
 wins, then what was typed for the other, then what the imports say. The other is kept whole under
 `combined`, with the fields it filled, so it can be taken out again; edits made in between stay with the
 first. If the other was a combined dive, taking it out gives that combined dive back.
-If a restored backup has brought another dive with its id, it gets a new one. A dive can name at most 100
-others, as parts or as different.
-Pairs that were turned down are kept under `differentFrom`.
+If a restored backup has brought another dive with its id, it gets a new one. If it has brought one import
+under two parts, that goes with the last of them to leave.
+
+A tank typed for one of the two and imported for the other is put together one detail at a time, such as a
+typed size and the watch's pressures. `tanksFrom` names the imports that may fill such gaps, and what they
+fill leaves with them. If someone removed a detail that an import has, no further import fills that
+dive's tanks: something is missing there on purpose. If tanks were typed for both, the first dive's stay as they
+are. If someone removes a detail that was filled in, all of the tank becomes typed, or the detail would come
+back.
+
+Pairs that were turned down are kept under `differentFrom`. A dive can name at most 100 others in each; of the
+turned down ones the oldest makes room.
 
 ## In the database
 
@@ -85,8 +94,26 @@ the database, it adds to this file in the same PR.** Once the app is in use, tha
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
 
-UDDF, the exchange format other dive programs read, was considered for this. It has no place for much of
-what is kept here, so it can only be an extra: see the issues.
+### UDDF
+
+The backup page also makes a file in UDDF 3.2.3, the exchange format other dive programs read
+(`src/core/uddf.ts`). It is an extra, not a backup. These aren't in it:
+
+- **Buddies and guide:** UDDF wants first and last names apart. **Wildlife:** it wants each under a group of
+  animals. We keep neither.
+- **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
+  apart takes a list of the diver's own equipment, with the diver's name.
+- **Left out so far because nobody has asked:** water type, boat or shore, tank
+  material, suit and dive centre. **No place for them:** highest water temperature and the route.
+- **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
+  as UDDF gives a site one position. The first dive's is used.
+
+UDDF insists on the day, time, greatest depth and duration, so a dive without one of them is left out, and
+the page says how many were. Times are local to the site and without an offset.
+
+There is no copy of the schema here, as it says nothing about a licence. After a change, check an export with
+`xmllint --noout --schema uddf_3.2.3.xsd FILE`; the schema is at
+<https://streit.cc/resources/UDDF/v3.2.3/schema/uddf_3.2.3.xsd>.
 
 ## Fields
 
@@ -101,7 +128,7 @@ All optional except the id.
 | Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes, tags                                                                     |
-| Wildlife     | names today. Later a count, notes and a link to a reference record                      |
+| Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
 | Media        | photos and videos, or credited reference images                                         |
 | Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
 | Route        | points in metres east, north and down from an origin position                           |

@@ -26,7 +26,7 @@ export interface Place {
 /** A dive with no place joins the nearest one, if that is closer than this. */
 const SAME_PLACE_KM = 50;
 /** Two dives are at the same site if they have the same name or none, and are closer than this. */
-const SAME_SITE_KM = 0.3;
+export const SAME_SITE_KM = 0.3;
 
 export function positionOf({ longitude, latitude }: Dive): Position | undefined {
   return longitude === undefined || latitude === undefined ? undefined : [longitude, latitude];

@@ -7,14 +7,17 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | Part             | Choice                         | Why                                                                                            |
 | ---------------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | Language         | TypeScript throughout          | One language for parsing, UI and server                                                        |
-| UI               | React + Vite                   | Best library support for the 3D and map pieces                                                 |
+| UI               | React + Vite                   | Best library support for the map                                                               |
 | Pages            | wouter                         | Addresses for a handful of pages, in 2 KB                                                      |
 | QR codes         | uqr                            | Draws the code for the SSI app. Small, and depends on nothing else                             |
 | Validation       | Zod                            | One schema gives types and import checks                                                       |
 | Globe and map    | MapLibre GL JS                 | Has a globe that turns into a flat map as you zoom: exactly the feature wanted, in one library |
-| Dive route in 3D | three.js via react-three-fiber | Mature; the route is a coloured line in space                                                  |
+| Dive route in 3D | Plain SVG, `src/core/route.ts` | Turning a line is a few lines of maths; a 3D library would be over 100 times that              |
 | Depth charts     | Plain SVG, `src/web/profile/`  | Water coloured by depth, drawn our own way; a chart library would be mostly unused             |
 | Quality          | Biome, Vitest, GitHub Actions  | One fast tool each                                                                             |
+
+The pages are tested in jsdom with Testing Library, not in a real browser: it takes seconds and needs nothing
+extra on GitHub. It can't judge how things look, so every visible change is also looked at.
 
 Libraries are added by the issue that first uses them, not before.
 
@@ -102,11 +105,21 @@ an import can be previewed before anything is saved.
   pin of its own.
 - **The map is extra.** Its code is by far the largest part of the app, so it loads after the page, and
   everything can be reached from the list beside it when it can't be drawn.
+- **Routes** of the dives at a chosen site are fetched after the map, for the newest 8 with an import.
+  `/?dive=` with a dive's id chooses its site and draws only its own route.
 - **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see which
   part of the world is looked at. Choosing a place goes to its dives, so they can tell roughly where someone
-  dived, but not when, nor anything else about the dive. Placing a dive by hand shows them where it was to
-  within a few kilometres. The browser also tells them the app's address (as
+  dived (within a few kilometres once a route is shown or a dive is placed by hand; neither is sent itself),
+  but not when, nor anything else about the dive. The browser also tells them the app's address (as
   `Origin`). Their credits are on the map.
+
+### Wildlife
+
+- **Looking up a species** sends what is in the search field to `api.inaturalist.org`, and the app's address
+  with it (as `Origin`). That happens only when the button is pressed.
+- **Reference photos come from iNaturalist's store at Amazon** (`inaturalist-open-data.s3.amazonaws.com`)
+  each time they are shown, until there is somewhere to keep copies. So Amazon can tell which species
+  someone looks at, but nothing about the dives.
 
 ## This repository uses SHA-256
 

@@ -92,7 +92,7 @@ What `src/core/ssi.ts` does with it, until a real export says more:
   aren't read.
 - The gas is only read when the dive is ticked as nitrox. Otherwise it may be air, or not filled in.
 - Depth and temperature series and gear stay unread, but are kept: each dive keeps its own entry, its site
-  and its animals. Whatever nothing reads yet is kept once, with the first dive that is added
+  and its animals. Whatever nothing reads yet is kept once, with the smallest dive that is added
   from the file. Sites and animals that no dive mentions are left out.
 
 ## SSI: QR codes
@@ -139,5 +139,9 @@ already in the owner's SSI log could share the site as well. Unverified with the
   all-rights-reserved, so filter to Creative Commons. Reported guideline is about 60 requests a minute.
 - **Dive sites:** Wikimedia Commons, whose API returns licence and author with the image. Commons
   advises against linking directly to its files.
-- For both: save a copy with author, licence and source link, show the credit, and mark the image as
-  a reference photo so it is never mistaken for one from the dive.
+- **How wildlife uses it** (`src/core/animals.ts`): the browser asks iNaturalist only when the owner looks an
+  animal up, and the species they pick is kept on every dive that has that name then. Pictures are shown straight
+  from iNaturalist's public store on Amazon, because keeping copies needs R2 (see architecture.md).
+  Licences that forbid changes are left out, since small pictures are cropped.
+- For both: always show the credit, and mark the image as a reference photo so it is never mistaken for one
+  from the dive. Once there is somewhere to keep them, save a copy with author, licence and source link.

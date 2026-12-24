@@ -13,6 +13,7 @@ import { ImportPage } from "./ImportPage";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
 import { UnitsProvider } from "./units";
+import { WildlifePage } from "./wildlife/WildlifePage";
 
 export function App() {
   // Set while a form holds changes that aren't saved yet.
@@ -59,6 +60,9 @@ export function App() {
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
               </Route>
               <Route path="/dives/:id">{({ id }) => <DivePage id={id} />}</Route>
+              <Route path="/wildlife">
+                <WildlifePage />
+              </Route>
               <Route path="/import">
                 <ImportPage />
               </Route>
@@ -124,6 +128,7 @@ function Footer() {
   );
   return (
     <footer className="footer">
+      {link("/wildlife", "Wildlife")}
       {link("/import", "Import")}
       {link("/backup", "Backup")}
     </footer>

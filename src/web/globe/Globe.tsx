@@ -1,4 +1,4 @@
-import { type Map as MapLibre, Marker } from "maplibre-gl";
+import { type GeoJSONSource, type Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Place, Position, Site } from "../../core/places";
 import { createMap, STILL, wholeGlobe } from "./map";
@@ -11,11 +11,13 @@ interface Props {
   chosenSite: string | undefined;
   /** Whether the map fills the window. */
   large: boolean;
+  /** Routes swum at the chosen site. */
+  tracks: Position[][];
   onChoose: (place: Place, site?: Site) => void;
 }
 
-/** Goes to one site, or to where all of them are in view. */
-function goTo(map: MapLibre, positions: Position[]) {
+/** Goes to one site, or to where all positions are in view, as close as `maxZoom`. */
+function goTo(map: MapLibre, positions: Position[], maxZoom = 12) {
   const [first] = positions;
   if (!first) return;
   // The dives that open beside the larger map have just made it smaller.
@@ -33,12 +35,12 @@ function goTo(map: MapLibre, positions: Position[]) {
       [Math.min(...longitudes), Math.min(...latitudes)],
       [Math.max(...longitudes), Math.max(...latitudes)],
     ],
-    { padding: 70, maxZoom: 12, animate },
+    { padding: 70, maxZoom, animate },
   );
 }
 
 /** The globe, which becomes a flat map as you zoom in. Loaded apart from the rest, because it is large. */
-export default function Globe({ places, chosen, chosenSite, large, onChoose }: Props) {
+export default function Globe({ places, chosen, chosenSite, large, tracks, onChoose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre>();
   const [near, setNear] = useState(false);
@@ -127,5 +129,20 @@ export default function Globe({ places, chosen, chosenSite, large, onChoose }: P
     map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
   }, [map, seen, large]);
 
-  return <div ref={box} className="globe-map" />;
+  useEffect(() => {
+    if (!map) return;
+    const draw = () =>
+      map
+        .getSource<GeoJSONSource>("routes")
+        ?.setData({ type: "MultiLineString", coordinates: tracks });
+    draw();
+    // Not there yet at first, and emptied when the theme changes.
+    map.on("styledata", draw);
+    if (tracks.length > 0) goTo(map, tracks.flat(), 16);
+    return () => {
+      map.off("styledata", draw);
+    };
+  }, [map, tracks]);
+
+  return <div ref={box} className="globe-map" data-routes={tracks.length > 0} />;
 }

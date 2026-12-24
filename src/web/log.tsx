@@ -17,6 +17,7 @@ interface Log {
   dives: Dive[] | undefined;
   /** Why loading failed, in words. */
   problem: string | undefined;
+  /** The problem stays until this has worked. */
   reload: () => Promise<void>;
   add: (fields: DiveFields) => Promise<Dive>;
   update: (dive: Dive, fields: DiveFields) => Promise<Dive>;
@@ -35,9 +36,9 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const [problem, setProblem] = useState<string>();
 
   const reload = useCallback(async () => {
-    setProblem(undefined);
     try {
       setDives((await api.listDives()).map(toDive));
+      setProblem(undefined);
     } catch (error) {
       setProblem(messageOf(error));
     }

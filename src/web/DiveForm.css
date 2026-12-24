@@ -113,8 +113,8 @@
   letter-spacing: var(--track-name);
 }
 
-.form-sites,
-.form-sites ul {
+.form-suggestions,
+.form-suggestions ul {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -125,7 +125,7 @@
 }
 
 /* A long one mustn't push the rest of the form away. */
-.form-sites .button {
+.form-suggestions .button {
   display: block;
   max-width: calc(100vw - 2 * var(--gutter));
   overflow: hidden;

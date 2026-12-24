@@ -59,6 +59,8 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
         attribution:
           '<a href="https://cloudless.eox.at">Sentinel-2 cloudless by EOX</a> (contains modified Copernicus Sentinel data 2024)',
       },
+      // Filled in once a site is chosen.
+      routes: { type: "geojson", data: { type: "MultiLineString", coordinates: [] } },
       // It names its own sources.
       drawn: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
     },
@@ -141,6 +143,20 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
           "circle-opacity": fade(3, 1, 4.6, 0),
           "circle-pitch-alignment": "map",
         },
+      },
+      {
+        id: "routes-edge",
+        type: "line",
+        source: "routes",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": token("--on-signal"), "line-width": 6 },
+      },
+      {
+        id: "routes",
+        type: "line",
+        source: "routes",
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": token("--signal"), "line-width": 3 },
       },
       {
         id: "countries",

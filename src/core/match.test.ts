@@ -2,7 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import type { DiveFields } from "./dive";
-import { combine, likelyPairs, type Regroup, regroup, sameDay, separate } from "./match";
+import {
+  combine,
+  likelyPairs,
+  type Regroup,
+  regroup,
+  regroupSchema,
+  sameDay,
+  separate,
+} from "./match";
 import { readFile } from "./read";
 import { type SourceKind, type StoredDive, shownFields, type Typed, typedFrom } from "./source";
 
@@ -219,6 +227,209 @@ describe("combining two dives", () => {
     });
   });
 
+  describe("with a tank typed for one and imported for the other", () => {
+    const hand = dive("a", {}, undefined, { tanks: [{ volumeLiters: 12 }] });
+    const suunto = dive("b", { tanks: [{ startBar: 200, endBar: 50 }] }, "suunto");
+    const both = [{ volumeLiters: 12, startBar: 200, endBar: 50 }];
+    const shown = ({ fields, sources }: StoredDive) => shownFields(fields, sources);
+
+    it.each([
+      [hand, suunto],
+      [suunto, hand],
+    ])("shows both, and undoes it exactly", (first, second) => {
+      const [one] = regroup([first, second], combine(first, second), 2);
+      const [part] = one?.fields.combined ?? [];
+      if (!one || !part) throw new Error("nothing to undo");
+      expect(shown(one).tanks).toEqual(both);
+      // Something else was changed in between.
+      const fields = typedFrom({ ...shown(one), rating: 4 }, one);
+      const [left, apart] = regroup([one], separate({ ...one, fields }, part), 3);
+      expect(left?.fields).toEqual({ ...first.fields, rating: 4, differentFrom: [second.id] });
+      expect(apart?.fields).toEqual(second.fields);
+      expect(regroupSchema.safeParse(combine(first, second)).success).toBe(true);
+    });
+
+    it.each([
+      [hand, suunto],
+      [suunto, hand],
+    ])("keeps the pressures with their import when the tank is changed", (first, second) => {
+      const [one] = regroup([first, second], combine(first, second), 2);
+      const [part] = one?.fields.combined ?? [];
+      if (!one || !part) throw new Error("nothing to undo");
+      const tanks = [{ ...both[0], material: "steel" as const }];
+      const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
+      expect(shown(changed).tanks).toEqual(tanks);
+      expect(changed.fields.tanks).toEqual([{ volumeLiters: 12, material: "steel" }]);
+      const [left] = regroup([changed], separate(changed, part), 3);
+      expect(left?.fields.tanks).toEqual([{ volumeLiters: 12, material: "steel" }]);
+      // The pressures are still there only if their import is.
+      expect(left && shown(left).tanks).toEqual(first === hand ? left?.fields.tanks : tanks);
+    });
+
+    it("keeps filling them when a third dive joins or leaves", () => {
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const ssi = dive("c", { tanks: [{ endBar: 60, oxygenPercent: 32 }] }, "ssi");
+      if (!one) throw new Error("nothing left");
+      const all = [{ ...both[0], oxygenPercent: 32 }];
+      for (const [first, second] of [
+        [one, ssi],
+        [ssi, one],
+      ] as const) {
+        const [three] = regroup([first, second], combine(first, second), 3);
+        const part = three?.fields.combined?.at(-1);
+        if (!three || !part) throw new Error("nothing to undo");
+        expect(shown(three).tanks).toEqual(all);
+        // The imported details are never copied into the typed ones.
+        expect(three.fields.tanks).toEqual(hand.fields.tanks);
+        const [left, apart] = regroup([three], separate(three, part), 4);
+        expect(left && shown(left)).toEqual(shown(first));
+        expect(apart?.fields).toEqual(second.fields);
+      }
+    });
+
+    it("keeps a typed detail that an import has as well", () => {
+      const typed = { ...hand, fields: { tanks: [{ volumeLiters: 12, startBar: 200 }] } };
+      const [one] = regroup([typed, suunto], combine(typed, suunto), 2);
+      if (!one) throw new Error("nothing left");
+      const changed = typedFrom({ ...shown(one), rating: 4 }, one);
+      expect(changed.tanks).toEqual(typed.fields.tanks);
+    });
+
+    it("leaves no empty tank when all that was typed is removed", () => {
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [part] = one?.fields.combined ?? [];
+      if (!one || !part) throw new Error("nothing to undo");
+      const tanks = [{ startBar: 200, endBar: 50 }];
+      const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
+      expect(shown(changed).tanks).toEqual(tanks);
+      const [left] = regroup([changed], separate(changed, part), 3);
+      expect(left?.fields.tanks).toBeUndefined();
+    });
+
+    it("keeps no empty tank for a second one that is only imported", () => {
+      const twin = dive("b", { tanks: [{ startBar: 200 }, { startBar: 180 }] }, "suunto");
+      const [one] = regroup([hand, twin], combine(hand, twin), 2);
+      if (!one) throw new Error("nothing left");
+      expect(typedFrom({ ...shown(one), rating: 4 }, one).tanks).toEqual(hand.fields.tanks);
+    });
+
+    it("fills another typed tank when the first one leaves", () => {
+      const third = dive("c", {}, undefined, { tanks: [{ volumeLiters: 15 }] });
+      const [one] = regroup([suunto, hand], combine(suunto, hand), 2);
+      const [three] = one ? regroup([one, third], combine(one, third), 3) : [];
+      const part = three?.fields.combined?.[0];
+      if (!three || !part) throw new Error("nothing to undo");
+      expect(shown(three).tanks).toEqual(both);
+      const [left] = regroup([three], separate(three, part), 4);
+      expect(left && shown(left).tanks).toEqual([{ ...both[0], volumeLiters: 15 }]);
+    });
+
+    const corrected = dive("a", { tanks: [{ volumeLiters: 11 }] }, "ssi", hand.fields);
+    it.each([
+      [corrected, suunto],
+      [suunto, corrected],
+    ])("fills a size typed over an import too, if nothing was removed", (first, second) => {
+      const [one] = regroup([first, second], combine(first, second), 2);
+      const part = one?.fields.combined?.[0];
+      if (!one || !part) throw new Error("nothing to undo");
+      expect(shown(one).tanks).toEqual(both);
+      const [left, gone] = regroup([one], separate(one, part), 3);
+      expect(left && shown(left).tanks).toEqual(shown(first).tanks);
+      expect(gone && shown(gone).tanks).toEqual(shown(second).tanks);
+    });
+
+    describe("when the dive that gave the tank leaves", () => {
+      const nothing = dive("n", {});
+      const third = dive("c", {}, undefined, { tanks: [{ volumeLiters: 15 }] });
+      const without = (...dives: StoredDive[]) => {
+        const all = dives.reduce((one, next) => {
+          const [made] = regroup([one, next], combine(one, next), 2);
+          return made ?? one;
+        });
+        const part = all.fields.combined?.find(({ id }) => id === hand.id);
+        if (!part) throw new Error("nothing to undo");
+        return separate(all, part);
+      };
+      const tanksOf = (made: Regroup, ...dives: StoredDive[]) => {
+        const sources = dives.flatMap((one) => one.sources);
+        const [left] = made.to;
+        return (
+          left &&
+          shownFields(
+            left.fields,
+            sources.filter(({ id }) => left.sources.includes(id)),
+          ).tanks
+        );
+      };
+
+      it("fills the next one from a third dive's import", () => {
+        const made = without(nothing, hand, suunto, third);
+        expect(tanksOf(made, suunto)).toEqual([{ ...both[0], volumeLiters: 15 }]);
+      });
+
+      it("doesn't fill it from tanks that were cleared", () => {
+        const none = { ...suunto, fields: { cleared: ["tanks" as const] } };
+        const made = without(nothing, hand, third, none);
+        expect(tanksOf(made, none)).toEqual([{ volumeLiters: 15 }]);
+      });
+
+      it("names each import once, even if two parts share it", () => {
+        const made = without(nothing, hand, third, suunto, { ...suunto, id: "e" });
+        expect(made.to[0]?.fields.tanksFrom).toEqual(["b-source"]);
+      });
+    });
+
+    it("keeps what was filled when it joins a dive without tanks, though another's were cleared", () => {
+      const rejected = dive("c", { tanks: [{ oxygenPercent: 32 }] }, "ssi", { cleared: ["tanks"] });
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [three] = one ? regroup([one, rejected], combine(one, rejected), 3) : [];
+      if (!three) throw new Error("nothing left");
+      const nothing = dive("n", {});
+      const [all] = regroup([nothing, three], combine(nothing, three), 4);
+      expect(all && shown(all).tanks).toEqual(both);
+    });
+
+    it("keeps what an import may not fill in out of sight when all that was typed is removed", () => {
+      const rejected = dive("c", { tanks: [{ oxygenPercent: 32 }] }, "ssi", { cleared: ["tanks"] });
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [three] = one ? regroup([one, rejected], combine(one, rejected), 3) : [];
+      if (!three) throw new Error("nothing left");
+      const { tanks } = shown(suunto);
+      const changed = { ...three, fields: typedFrom({ ...shown(three), tanks }, three) };
+      expect(shown(changed).tanks).toEqual(tanks);
+    });
+
+    it("ignores imports it doesn't have", () => {
+      const odd = { ...hand, fields: { ...hand.fields, tanksFrom: ["v", "w", "x", "y", "z"] } };
+      const made = combine(odd, suunto);
+      expect(made.to[0]?.fields.tanksFrom).toEqual(["b-source"]);
+      expect(regroupSchema.safeParse(made).success).toBe(true);
+    });
+
+    it("doesn't bring back what was changed by hand", () => {
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      if (!one) throw new Error("nothing left");
+      const tanks = [{ volumeLiters: 12, startBar: 200 }];
+      const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
+      expect(shown(changed).tanks).toEqual(tanks);
+      // Its own import had pressures, and they were removed.
+      const own = { ...suunto, fields: { tanks: [{ volumeLiters: 12 }] } };
+      const ssi = dive("c", { tanks: [{ endBar: 60 }] }, "ssi");
+      const [other] = regroup([own, ssi], combine(own, ssi), 2);
+      expect(other && shown(other).tanks).toEqual([{ volumeLiters: 12 }]);
+      // Also not when that joins a dive whose gaps are filled.
+      const removed = dive("c", { tanks: [{ endBar: 60, oxygenPercent: 32 }] }, "ssi", {
+        tanks: [{ endBar: 60 }],
+      });
+      const [three] = regroup([one, removed], combine(one, removed), 3);
+      expect(three && shown(three).tanks).toEqual(both);
+      // Nor when the other's tanks were cleared.
+      const none = { ...suunto, fields: { cleared: ["tanks" as const] } };
+      const [bare] = regroup([hand, none], combine(hand, none), 2);
+      expect(bare && shown(bare).tanks).toEqual([{ volumeLiters: 12 }]);
+    });
+  });
+
   it("never puts a time with another dive's date", () => {
     const late = dive("a", { date: "2026-03-12", entryTime: "23:58" }, "ssi", {
       date: "2026-03-12",
@@ -261,6 +472,32 @@ describe("combining two dives", () => {
       ["new", []],
     ]);
     expect(to[0]?.fields.differentFrom).toEqual(["new"]);
+  });
+
+  it("keeps an import until the last part that names it leaves", () => {
+    const [part] = one.fields.combined ?? [];
+    if (!part) throw new Error("nothing to undo");
+    // Combined again after a backup came back with the dive that had left.
+    const twice = { ...one, fields: { ...one.fields, combined: [part, { ...part }] } };
+    const ids = (dive: StoredDive | undefined) => dive?.sources.map(({ id }) => id);
+    const imports = part.sources;
+    const [left, apart] = regroup([twice], separate(twice, part, "new"), 3);
+    expect(ids(left)).toEqual(expect.arrayContaining(imports));
+    expect(ids(apart)).toEqual([]);
+    const [last] = left?.fields.combined ?? [];
+    if (!left || !last) throw new Error("nothing left");
+    const [, own] = regroup([left], separate(left, last), 4);
+    expect(ids(own)).toEqual(imports);
+  });
+
+  it("can still be undone when it names as many other dives as fit", () => {
+    const [part] = one.fields.combined ?? [];
+    if (!part) throw new Error("nothing to undo");
+    const differentFrom = Array.from({ length: 100 }, (_, index) => `dive-${index}`);
+    const change = separate({ ...one, fields: { ...one.fields, differentFrom } }, part);
+    expect(regroupSchema.safeParse(change).success).toBe(true);
+    const named = change.to[0]?.fields.differentFrom;
+    expect([named?.length, named?.[0], named?.at(-1)]).toEqual([100, "dive-1", "b"]);
   });
 
   it("keeps two parts with one id apart", () => {
