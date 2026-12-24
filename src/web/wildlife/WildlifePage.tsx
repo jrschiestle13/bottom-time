@@ -222,7 +222,7 @@ function Reference({ name, photo }: { name: string; photo: Photo }) {
 async function search(query: string): Promise<Suggestion[]> {
   const params = new URLSearchParams({ q: query, per_page: "6", locale: "en" });
   const address = `https://api.inaturalist.org/v1/taxa/autocomplete?${params}`;
-  return readSuggestions(await askFor(address, { referrerPolicy: "no-referrer" }));
+  return readSuggestions(await askFor(address));
 }
 
 function Chooser({
@@ -260,7 +260,7 @@ function Chooser({
       }
     >
       {(found) => (
-        <ul>
+        <ul className="species-found">
           {found.map(({ name: common, ...species }) => (
             <li key={species.taxonId}>
               <button

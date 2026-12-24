@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
-import { type Found, readFound, SPOT } from "../../core/gazetteer";
+import { CLOSE_ENOUGH, CLOSEST, type Found, readFound } from "../../core/gazetteer";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
 import { labelsFor, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
@@ -59,9 +59,9 @@ export function PlacePage() {
     [database, group, mapless],
   );
 
-  // A new one each time, to go back there after moving away.
+  // Always given a new one, to go back there after moving away.
   const go = (to: Chosen) => {
-    setTarget({ ...to });
+    setTarget(to);
     map.current?.scrollIntoView({ block: "nearest" });
     // And what goes with it. Swiping back up to the button would move the map instead.
     says.current?.scrollIntoView({ block: "nearest" });
@@ -239,7 +239,8 @@ export function PlacePage() {
                 labels={labelsFor(known, group.name ?? "")}
                 onPick={(index) => {
                   const site = known[index];
-                  if (site) go({ position: positionIn(site), zoom: SPOT, by: "database" });
+                  if (site)
+                    go({ position: positionIn(site), zoom: CLOSEST, isSpot: true, by: "database" });
                 }}
               >
                 <SiteCredits />
@@ -260,7 +261,8 @@ async function search(query: string): Promise<Found[]> {
     limit: "5",
     "accept-language": "en",
   });
-  return readFound(await askFor(`https://nominatim.openstreetmap.org/search?${params}`));
+  const address = `https://nominatim.openstreetmap.org/search?${params}`;
+  return readFound(await askFor(address, { referrerPolicy: "strict-origin" }));
 }
 
 /** What helps to remember where it was. */
@@ -287,7 +289,12 @@ function spotsOf(group: Unplaced): string[] {
       spotOf(group, group.start && at(group.start.position), false),
       spotOf(group, at(somewhere), false),
       ...(["database", "search"] as const).map((by) =>
-        spotOf(group, at(somewhere), true, { position: somewhere, zoom: SPOT, by }),
+        spotOf(group, at(somewhere), true, {
+          position: somewhere,
+          zoom: CLOSEST,
+          isSpot: true,
+          by,
+        }),
       ),
     ]),
   ];
@@ -305,7 +312,9 @@ function spotOf(
       const how = start ? "move the map" : "zoom in";
       return `Choose a known site below the map, or ${how} until the pin is where you dived.`;
     }
-    return `${start || chosen ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
+    // A whole country still needs a closer look first.
+    const isClose = chosen ? chosen.zoom >= CLOSE_ENOUGH : start;
+    return `${isClose ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
   }
   const [longitude, latitude] = spot.position;
   if (chosen && distanceKm(chosen.position, spot.position) < 0.002) {

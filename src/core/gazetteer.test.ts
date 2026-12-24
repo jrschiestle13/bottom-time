@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFound, SPOT } from "./gazetteer";
+import { CLOSEST, readFound } from "./gazetteer";
 
 const result = (name: string, lat: string, lon: string, boundingbox?: string[]) => ({
   display_name: name,
@@ -17,7 +17,13 @@ describe("reading places by name", () => {
     expect(island).toMatchObject({ name: "Bonaire", position: [-68.247, 12.168] });
     expect(island?.zoom).toBeGreaterThan(9);
     expect(island?.zoom).toBeLessThan(10);
-    expect(spot?.zoom).toBe(SPOT);
+    expect(spot?.zoom).toBe(CLOSEST);
+    expect([island?.isSpot, spot?.isSpot]).toEqual([false, true]);
+  });
+
+  it("doesn't take a small island for a spot, though the map shows it as closely", () => {
+    const [islet] = readFound([result("Klein", "0", "0", ["-0.004", "0.004", "-0.004", "0.004"])]);
+    expect(islet).toMatchObject({ zoom: CLOSEST, isSpot: false });
   });
 
   it("goes by the height of what crosses the date line", () => {
@@ -52,7 +58,7 @@ describe("reading places by name", () => {
 
   it("does with a position alone", () => {
     expect(readFound([result("Reef", "1", "2", ["a"])])).toEqual([
-      { name: "Reef", position: [2, 1], zoom: 9 },
+      { name: "Reef", position: [2, 1], zoom: 9, isSpot: false },
     ]);
   });
 });

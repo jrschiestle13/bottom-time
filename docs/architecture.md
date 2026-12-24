@@ -145,7 +145,7 @@ an import can be previewed before anything is saved.
 
 - **"Go to a place"** on the page that puts dives on the map asks Nominatim, OpenStreetMap's own search
   (`nominatim.openstreetmap.org`). It is free for light use: at most one question a second, never while typing, and with
-  credit. So it is sent what is in the field, but only when the button is pressed.
+  credit. So it is sent what is in the field, which starts as the dive's own place, but only when the button is pressed.
 - Its rules want to know which app asks, so here the browser does send the app's address (as `Referer` and `Origin`).
 - **An answer moves the map, and no more.** The pin only counts at once if the answer is a single spot, not an area.
 

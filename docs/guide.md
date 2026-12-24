@@ -123,13 +123,15 @@ time or a depth altogether.
 Your dives are in your own database, at Cloudflare. Some things come from elsewhere, and who sends them can tell what was asked for:
 
 - **The map**, once you are close in: EOX and OpenFreeMap can tell which area you look at, and so roughly where you dived.
+- **Go to a place**, when you put dives on the map: OpenStreetMap gets what is in the field when you press Search. It starts with
+  the dive's own place.
 - **Looking up a species:** iNaturalist gets what you search for.
 - **Reference photos** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
 
-EOX, OpenFreeMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
+EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
-The dive sites come with the app, so what you type there goes nowhere.
+The dive sites come with the app, so what you type as a dive's site goes nowhere.
 
 ## Credits for the pictures
 

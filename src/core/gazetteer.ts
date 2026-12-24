@@ -5,12 +5,20 @@ import type { Position } from "./places";
 export interface Found {
   name: string;
   position: Position;
-  /** How close the map goes. Less than SPOT for anything larger than a dive site, such as an island. */
+  /** How close the map goes to show all of it. */
   zoom: number;
+  /** Whether its middle can be the dive site itself, as with a jetty and not with an island. */
+  isSpot: boolean;
 }
 
-/** Close enough to say that the middle of the map is the place itself. */
-export const SPOT = 14;
+/** Closer in than this, the middle of the map is somewhere in particular. */
+export const CLOSE_ENOUGH = 9;
+
+/** No closer than this at once, to see what is around. */
+export const CLOSEST = 14;
+
+/** About 200 metres, in degrees. */
+const SPOT = 0.002;
 
 /** Reads the answer of Nominatim, OpenStreetMap's search. */
 export function readFound(answer: unknown): Found[] {
@@ -23,27 +31,32 @@ export function readFound(answer: unknown): Found[] {
     if (!name || latitude === undefined || longitude === undefined) continue;
     // An island and its municipality can have one name. The first is the more important.
     if (found.has(name)) continue;
+    const size = sizeOf(boundingbox, latitude);
     found.set(name, {
       name,
       position: [longitude, latitude],
-      zoom: zoomFor(boundingbox, latitude),
+      zoom: size === undefined ? 9 : zoomFor(size),
+      isSpot: size !== undefined && size <= SPOT,
     });
   }
   return [...found.values()];
 }
 
-/** The zoom at which all of it fits on a phone. */
-function zoomFor(box: unknown, latitude: number): number {
-  const [south, north, west, east] = (Array.isArray(box) ? box : []).map(Number);
-  if (![south, north, west, east].every(isNumber)) return 9;
-  const high =
-    (Number(north) - Number(south)) / Math.max(Math.cos((latitude * Math.PI) / 180), 0.1);
-  const wide = Number(east) - Number(west);
+/** The larger of its height and width, both in degrees of longitude. */
+function sizeOf(box: unknown, latitude: number): number | undefined {
+  const [south, north, west, east] = Array.isArray(box) ? box.map(Number) : [];
+  if (!isNumber(south) || !isNumber(north) || !isNumber(west) || !isNumber(east)) return undefined;
+  const high = (north - south) / Math.max(Math.cos((latitude * Math.PI) / 180), 0.1);
+  const wide = east - west;
   // Across the date line it goes all around the world, as for Fiji, and says nothing.
-  const span = Math.max(high, wide > 180 ? 0 : wide);
+  return Math.max(high, wide > 180 ? 0 : wide);
+}
+
+/** The zoom at which that much fits on a phone. */
+function zoomFor(degrees: number): number {
   // The world is 512 pixels wide at zoom 0, and a phone's map about 320.
-  const zoom = Math.log2((360 * 320) / 512 / Math.max(span, 1e-6));
-  return Math.round(Math.min(Math.max(zoom, 2), SPOT) * 10) / 10;
+  const zoom = Math.log2((360 * 320) / 512 / Math.max(degrees, 1e-6));
+  return Math.round(Math.min(Math.max(zoom, 2), CLOSEST) * 10) / 10;
 }
 
 function coordinate(value: unknown, most: number): number | undefined {

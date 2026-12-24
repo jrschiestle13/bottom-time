@@ -33,10 +33,13 @@ export function Lookup<Answer>({
   const [status, setStatus] = useState<string>();
   // Only the last search counts, whichever answer comes last.
   const latest = useRef(0);
+  const askedAt = useRef(0);
 
   const look = async (event: FormEvent) => {
     event.preventDefault();
-    if (!query.trim()) return;
+    // Nominatim wants no more than one question a second.
+    if (!query.trim() || Date.now() - askedAt.current < 1000) return;
+    askedAt.current = Date.now();
     const turn = ++latest.current;
     onLook?.();
     setStatus("Looking…");
@@ -75,9 +78,13 @@ export function Lookup<Answer>({
   );
 }
 
-/** The answer of another service, without telling it more than it needs. */
+/** The answer of another service. It isn't told the page this comes from, unless `options` say so. */
 export async function askFor(address: string, options?: RequestInit): Promise<unknown> {
-  const response = await fetch(address, { signal: AbortSignal.timeout(15_000), ...options });
+  const response = await fetch(address, {
+    signal: AbortSignal.timeout(15_000),
+    referrerPolicy: "no-referrer",
+    ...options,
+  });
   if (!response.ok) throw new Error(`Answered ${response.status}`);
   return response.json();
 }
