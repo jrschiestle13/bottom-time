@@ -53,7 +53,8 @@ describe("fixtures", () => {
       .get_divelog;
     expect(logbook_details[0]).toMatchObject({
       odin_user_log_date: "2013-08-17",
-      odin_user_log_entry_time: null,
+      // SSI always writes a time.
+      odin_user_log_entry_time: "00:00",
       odin_user_log_divetime: null,
       odin_user_log_depth_m: null,
       odin_user_log_watertemp_c: null,

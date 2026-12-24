@@ -15,7 +15,7 @@ diver and the serial number are not. Never put a real export in this folder (see
 | `suunto-expected.json` | What an importer should read from each Suunto file |
 | `ssi/export.json` | Some of those dives as our SSI export script would save them |
 
-The Suunto and SSI files are written by `npm run fixtures`. Change `logbook.ts`, `suunto.ts` or `build.ts`, not the
+The Suunto and SSI files are written by `npm run fixtures`. Change `logbook.ts`, `suunto.ts`, `ssi.ts` or `build.ts`, not the
 files; a test checks that they match.
 
 Three dives are in both the Suunto and SSI files, for testing that they end up as one dive. In two of
@@ -42,13 +42,13 @@ and how it falls when the regulator is purged after the dive, follow other peopl
 watch works out by itself, such as the time left without a decompression stop, is only roughly right. **Never plan a dive with it.**
 
 With a real export in `private/`, this shows where the made-up files, taken together, differ from it in shape. It also looks for
-anything copied from it into the made-up files: long numbers, series of readings (the same eight changes in a row on both sides), and
+anything copied from it into the made-up files: long numbers, ids and phone numbers, series of readings (the same eight changes in a row on both sides), and
 a position less than a kilometre away. Days (as `2026-01-31`) and texts with a number in them, such as a serial number, it looks for in every
-file of the repository. It lists the fields with the same text on both sides, for you to look through: a name or a note must not be there.
+file of the repository but the public list of dive sites. It lists the fields with the same text on both sides, for you to look through: a name or a note must not be there.
 
 It can't tell that:
 
-- a single short number, such as the greatest depth, is the same
+- a single short number, such as the greatest depth, a time of day or a row of two-digit codes is the same
 - a curve looks alike, or is a copy with readings left out or with fewer than eight changes
 - a series was copied that only goes up and down by the same step, such as a number of satellites
 - a real position, name or note is somewhere else in the repository
@@ -57,5 +57,13 @@ It can't tell that:
 npm run fixtures:compare -- suunto private/*.json
 ```
 
-The SSI file has the fields an existing open-source tool reads. It doesn't follow the real export yet, which is
-[described](../docs/research.md) but has far more: see [#83](https://github.com/jrschiestle13/bottom-time/issues/83).
+The SSI file has every field of a real export, in the same order, empty in the same ways: `null`, an empty text or 0, depending on
+the field. It also has its oddities: the word "undefined" for a place, country names in capitals, codes for what was chosen from a list, and
+an address book. A few dives leave out more than the real one did, and it has six animals instead of more than 200. The field names in
+`ssi-fields.ts` are SSI's. Everything else is made up.
+
+```bash
+npm run fixtures:compare -- ssi private/ssi-export.json
+```
+
+It names a text that both files have, which is fine for a country, a species or a word of the format.
