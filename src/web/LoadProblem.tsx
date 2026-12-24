@@ -1,13 +1,53 @@
+import { useEffect, useRef, useState } from "react";
 import { useLog } from "./log";
 
 /** Goes under the heading of any page that shows saved dives. */
 export function LoadProblem() {
   const { problem, reload } = useLog();
-  if (!problem) return null;
+  return problem && <TryAgain problem={problem} retry={reload} next="h1" />;
+}
+
+interface Props {
+  problem: string;
+  /** Resolves once it is known how it went. The problem stays until then. */
+  retry: () => Promise<void>;
+  /** A selector of what to go to once it has worked. */
+  next: string;
+}
+
+/** Says what couldn't be loaded, and keeps whoever presses the button where they are. */
+export function TryAgain({ problem, retry, next }: Props) {
+  const [trying, setTrying] = useState(false);
+  const tried = useRef(false);
+
+  // Once it has worked, the button that had the focus is gone, and this with it.
+  useEffect(
+    () => () => {
+      if (!tried.current || document.activeElement !== document.body) return;
+      const target =
+        document.querySelector<HTMLElement>(next) ?? document.querySelector<HTMLElement>("h1");
+      if (!target) return;
+      if (target.tabIndex < 0) target.tabIndex = -1;
+      target.focus();
+    },
+    [next],
+  );
+
   return (
     <div role="alert" className="notice">
-      <p>{problem}</p>
-      <button type="button" className="button" onClick={reload}>
+      <p>{trying ? "Trying again…" : problem}</p>
+      <button
+        type="button"
+        className="button"
+        aria-disabled={trying}
+        onClick={async () => {
+          if (trying) return;
+          tried.current = true;
+          setTrying(true);
+          await retry();
+          setTrying(false);
+        }}
+      >
         Try again
       </button>
     </div>
