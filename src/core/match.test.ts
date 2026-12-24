@@ -279,10 +279,38 @@ describe("combining two dives", () => {
         const part = three?.fields.combined?.at(-1);
         if (!three || !part) throw new Error("nothing to undo");
         expect(shown(three).tanks).toEqual(all);
+        // The imported details are never copied into the typed ones.
+        expect(three.fields.tanks).toEqual(hand.fields.tanks);
         const [left, apart] = regroup([three], separate(three, part), 4);
         expect(left && shown(left)).toEqual(shown(first));
         expect(apart?.fields).toEqual(second.fields);
       }
+    });
+
+    it("keeps a typed detail that an import has as well", () => {
+      const typed = { ...hand, fields: { tanks: [{ volumeLiters: 12, startBar: 200 }] } };
+      const [one] = regroup([typed, suunto], combine(typed, suunto), 2);
+      if (!one) throw new Error("nothing left");
+      const changed = typedFrom({ ...shown(one), rating: 4 }, one);
+      expect(changed.tanks).toEqual(typed.fields.tanks);
+    });
+
+    it("leaves no empty tank when all that was typed is removed", () => {
+      const [one] = regroup([hand, suunto], combine(hand, suunto), 2);
+      const [part] = one?.fields.combined ?? [];
+      if (!one || !part) throw new Error("nothing to undo");
+      const tanks = [{ startBar: 200, endBar: 50 }];
+      const changed = { ...one, fields: typedFrom({ ...shown(one), tanks }, one) };
+      expect(shown(changed).tanks).toEqual(tanks);
+      const [left] = regroup([changed], separate(changed, part), 3);
+      expect(left?.fields.tanks).toBeUndefined();
+    });
+
+    it("keeps no empty tank for a second one that is only imported", () => {
+      const twin = dive("b", { tanks: [{ startBar: 200 }, { startBar: 180 }] }, "suunto");
+      const [one] = regroup([hand, twin], combine(hand, twin), 2);
+      if (!one) throw new Error("nothing left");
+      expect(typedFrom({ ...shown(one), rating: 4 }, one).tanks).toEqual(hand.fields.tanks);
     });
 
     it("fills another typed tank when the first one leaves", () => {
@@ -315,7 +343,9 @@ describe("combining two dives", () => {
       const [other] = regroup([own, ssi], combine(own, ssi), 2);
       expect(other && shown(other).tanks).toEqual([{ volumeLiters: 12 }]);
       // Also not when that joins a dive whose gaps are filled.
-      const removed = { ...ssi, fields: { tanks: [{ volumeLiters: 12 }] } };
+      const removed = dive("c", { tanks: [{ endBar: 60, oxygenPercent: 32 }] }, "ssi", {
+        tanks: [{ endBar: 60 }],
+      });
       const [three] = regroup([one, removed], combine(one, removed), 3);
       expect(three && shown(three).tanks).toEqual(both);
       // Nor when the other's tanks were cleared.
