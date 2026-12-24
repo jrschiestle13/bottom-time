@@ -5,6 +5,7 @@ import { BackupPage } from "./BackupPage";
 import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
+import { ImportPage } from "./ImportPage";
 import { LogProvider } from "./log";
 import { NotFound } from "./NotFound";
 import { UnitsProvider } from "./units";
@@ -47,6 +48,9 @@ export function App() {
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
               </Route>
               <Route path="/dives/:id">{({ id }) => <DivePage id={id} />}</Route>
+              <Route path="/import">
+                <ImportPage />
+              </Route>
               <Route path="/backup">
                 <BackupPage />
               </Route>
@@ -73,6 +77,7 @@ function Header() {
   const [here] = useLocation();
   const [adding] = useRoute("/dives/new");
   const [editing] = useRoute("/dives/:id/edit");
+  const [importing] = useRoute("/import");
   return (
     <header className="header">
       <Link href="/" className="header-name">
@@ -87,8 +92,8 @@ function Header() {
           Dives
         </Link>
       </nav>
-      {/* A form has its own main button, and there is only ever one. */}
-      {!adding && !editing && (
+      {/* These have a main button of their own, and there is only ever one. */}
+      {!adding && !editing && !importing && (
         <Link href="/dives/new" className="button button-main">
           Add dive
         </Link>
@@ -99,11 +104,15 @@ function Header() {
 
 function Footer() {
   const [here] = useLocation();
+  const link = (to: string, name: string) => (
+    <Link href={to} aria-current={here === to && "page"}>
+      {name}
+    </Link>
+  );
   return (
     <footer className="footer">
-      <Link href="/backup" aria-current={here === "/backup" && "page"}>
-        Backup
-      </Link>
+      {link("/import", "Import")}
+      {link("/backup", "Backup")}
     </footer>
   );
 }

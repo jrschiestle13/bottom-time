@@ -1,68 +1,157 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { SavedDive } from "../core/backup";
-import type { Dive, DiveFields } from "../core/dive";
+import type { DiveFields } from "../core/dive";
+import {
+  type SourceFiles,
+  type SourceKind,
+  type StoredDive,
+  sourceName,
+  type Typed,
+} from "../core/source";
 
-interface Row {
-  id: string;
-  version: number;
-  data: string;
+/** Characters of a file in one row. D1 allows 2 MB in a row, and in a value sent with a statement. */
+const PART = 900_000;
+
+/**
+ * Every dive with its imports, in the order they were added, as the JSON text of a list. The database puts
+ * it together, because reading and writing it here for a long log would take more than a request's 10 ms.
+ * Rows were checked when they were written, so they aren't checked again: one odd row must not hide the
+ * rest of the log.
+ */
+export async function listDives(db: D1Database): Promise<string> {
+  const { results } = await db
+    .prepare(
+      `SELECT json_object('id', id, 'version', version, 'fields', json(data), 'sources',
+         (SELECT json_group_array(json_object('id', s.id, 'kind', kind, 'key', external_id,
+            'fields', json(s.data)) ORDER BY s.rowid)
+          FROM sources AS s WHERE s.dive_id = dives.id)) AS dive
+       FROM dives ORDER BY rowid`,
+    )
+    .all<{ dive: string }>();
+  return `[${results.map(({ dive }) => dive).join(",")}]`;
 }
 
-const COLUMNS = "id, version, data";
-
-// Rows were checked against the schema when they were written, so they are not checked again here:
-// one odd row must not hide the rest of the log.
-const toDive = (row: Row): Dive => ({ ...JSON.parse(row.data), id: row.id, version: row.version });
-
-/** Every dive, in the order they were added. */
-export async function listDives(db: D1Database): Promise<Dive[]> {
-  const { results } = await db.prepare(`SELECT ${COLUMNS} FROM dives ORDER BY rowid`).all<Row>();
-  return results.map(toDive);
+export async function hasDive(db: D1Database, id: string): Promise<boolean> {
+  return (await db.prepare("SELECT 1 FROM dives WHERE id = ?").bind(id).first()) !== null;
 }
 
-export async function getDive(db: D1Database, id: string): Promise<Dive | undefined> {
-  const row = await db.prepare(`SELECT ${COLUMNS} FROM dives WHERE id = ?`).bind(id).first<Row>();
-  return row ? toDive(row) : undefined;
-}
-
-export async function createDive(db: D1Database, fields: DiveFields): Promise<Dive> {
+export async function createDive(db: D1Database, fields: DiveFields): Promise<StoredDive> {
   const id = crypto.randomUUID();
   await db
     .prepare("INSERT INTO dives (id, data) VALUES (?, ?)")
     .bind(id, JSON.stringify(fields))
     .run();
-  return { ...fields, id, version: 1 };
+  return { id, version: 1, fields, sources: [] };
 }
 
-/** Replaces every field. Returns nothing if the dive is gone or has changed since `version`. */
+/** Replaces everything typed. Returns false if the dive is gone or has changed since `version`. */
 export async function updateDive(
   db: D1Database,
   id: string,
   version: number,
-  fields: DiveFields,
-): Promise<Dive | undefined> {
+  fields: Typed,
+): Promise<boolean> {
   const { meta } = await db
     .prepare("UPDATE dives SET data = ?, version = version + 1 WHERE id = ? AND version = ?")
     .bind(JSON.stringify(fields), id, version)
     .run();
-  return meta.changes ? { ...fields, id, version: version + 1 } : undefined;
+  return meta.changes > 0;
 }
 
 /**
- * Puts back dives from a backup, with the ids and versions they had. A dive that is already here is
- * left alone, so this can be repeated and never overwrites anything. Returns how many were added.
+ * Adds whole dives with their imports, from a backup or a watch. What is already here is left alone,
+ * so this can be repeated and never overwrites anything: neither a dive with the same id, nor a dive
+ * whose imports are all in the log already. Returns the ids of those that were added.
  */
-export async function restoreDives(db: D1Database, dives: SavedDive[]): Promise<number> {
-  // One statement for all of them: the free plan allows few statements per request.
-  const { meta } = await db
-    .prepare(
-      `INSERT INTO dives (id, version, data)
-       SELECT value ->> 'id', value ->> 'version', value -> 'fields' FROM json_each(?) WHERE true
-       ON CONFLICT (id) DO NOTHING`,
-    )
-    .bind(JSON.stringify(dives))
-    .run();
-  return meta.changes;
+export async function addDives(db: D1Database, dives: SavedDive[]): Promise<string[]> {
+  const [ids, keys] = await db.batch<{ id: string } | { kind: SourceKind; key: string }>([
+    db
+      .prepare("SELECT id FROM dives WHERE id IN (SELECT value FROM json_each(?))")
+      .bind(JSON.stringify(dives.map(({ id }) => id))),
+    db
+      .prepare(
+        `SELECT kind, external_id AS key FROM sources
+         WHERE external_id IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(dives.flatMap(({ sources }) => sources.map(({ key }) => key)))),
+  ]);
+  const haveDives = new Set(((ids?.results ?? []) as { id: string }[]).map(({ id }) => id));
+  const haveSources = new Set(
+    ((keys?.results ?? []) as { kind: SourceKind; key: string }[]).map(sourceName),
+  );
+
+  const diveRows: { id: string; version: number; data: Typed }[] = [];
+  const sourceRows: unknown[] = [];
+  const parts: { source_id: string; name: string; part: number; data: string }[] = [];
+  for (const { id, version, fields, sources } of dives) {
+    const missing = sources.filter((source) => !haveSources.has(sourceName(source)));
+    if (haveDives.has(id) || (sources.length > 0 && missing.length === 0)) continue;
+    haveDives.add(id);
+    diveRows.push({ id, version, data: fields });
+    for (const { files, ...source } of missing) {
+      haveSources.add(sourceName(source));
+      sourceRows.push({ ...source, dive_id: id });
+      for (const [name, data] of Object.entries(files)) {
+        for (let part = 0; part * PART < data.length; part++) {
+          const piece = data.slice(part * PART, (part + 1) * PART);
+          parts.push({ source_id: source.id, name, part, data: piece });
+        }
+      }
+    }
+  }
+  if (diveRows.length === 0) return [];
+
+  // Few statements with many rows each, because the free plan counts statements.
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO dives (id, version, data)
+         SELECT value ->> 'id', value ->> 'version', value -> 'data' FROM json_each(?)`,
+      )
+      .bind(JSON.stringify(diveRows)),
+    db
+      .prepare(
+        `INSERT INTO sources (id, dive_id, kind, external_id, data)
+         SELECT value ->> 'id', value ->> 'dive_id', value ->> 'kind', value ->> 'key',
+                value -> 'fields'
+         FROM json_each(?)`,
+      )
+      .bind(JSON.stringify(sourceRows)),
+  ];
+  for (let from = 0; from < parts.length; ) {
+    let to = from;
+    let size = 0;
+    do size += parts[to++]?.data.length ?? 0;
+    while (to < parts.length && size + (parts[to]?.data.length ?? 0) <= PART);
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO source_files (source_id, name, part, data)
+           SELECT value ->> 'source_id', value ->> 'name', value ->> 'part', value ->> 'data'
+           FROM json_each(?)`,
+        )
+        .bind(JSON.stringify(parts.slice(from, to))),
+    );
+    from = to;
+  }
+  // All or nothing.
+  await db.batch(statements);
+  return diveRows.map(({ id }) => id);
+}
+
+/** The larger parts of one import, or nothing if there is no such import. */
+export async function getSourceFiles(
+  db: D1Database,
+  sourceId: string,
+): Promise<SourceFiles | undefined> {
+  const { results } = await db
+    .prepare("SELECT name, data FROM source_files WHERE source_id = ? ORDER BY name, part")
+    .bind(sourceId)
+    .all<{ name: string; data: string }>();
+  if (results.length === 0) return undefined;
+  const files: Record<string, string> = {};
+  for (const { name, data } of results) files[name] = (files[name] ?? "") + data;
+  return files as SourceFiles;
 }
 
 /** Deletes the dive and its sources. Returns false if it is gone or has changed since `version`. */

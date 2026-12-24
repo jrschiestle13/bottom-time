@@ -1,6 +1,6 @@
 # Data model
 
-`src/core/dive.ts` has the fields that can be saved today. This is where it is heading.
+`src/core/dive.ts` has the fields that can be saved today, and `src/core/source.ts` how imports fill them in. This is where it is heading.
 
 ## A dive and its sources
 
@@ -18,7 +18,12 @@ A field's displayed value is the first one present in this order:
 3. SSI, for everything else: site, notes, wildlife, buddies, conditions
 
 Lower-priority values are kept, not discarded. Editing never changes a source, and re-importing
-never overwrites an edit.
+never overwrites an edit. So `dives` holds only what differs from the imports, with a list, `cleared`, of
+the fields that were emptied on purpose. `src/core/source.ts` does this, in the app rather than the server.
+
+Two things are taken together: a date with its time and offset, and a latitude with its longitude. Tanks
+are matched by their order, and each detail of a tank is taken separately, because the watch knows the
+pressure and SSI the size.
 
 ### Matching
 
@@ -28,13 +33,18 @@ merges silently.
 
 ## In the database
 
-Three tables: `dives`, `sources` and `sites`. The descriptive fields of each are one JSON column, so
-adding an optional field needs no migration. A schema in `src/core` checks them before they are written.
-Only dives have one so far; sites and sources get theirs with the features that write them.
-`dives` holds only what was typed in Bottom Time; what an import said stays in `sources`. A source's kind
-and its key are unique together, so importing it twice can't make two. The key is the dive's id in the
-other app if it has one. Suunto's files don't, and SSI isn't known to, so there the
-importer has to work one out.
+Four tables: `dives`, `sources`, `source_files` and `sites`. The descriptive fields of the others are one JSON
+column, so adding an optional field needs no migration. Schemas in `src/core` check dives and sources before
+they are written; sites get theirs with the feature that writes them.
+
+A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
+id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
+moment the dive started.
+
+`source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
+Both are compressed with gzip in the browser and kept as base64 text, split across rows of 900,000
+characters. Text, because D1 hands binary data to a Worker as a list of numbers, which would use up its
+10 ms.
 
 ## Backup file
 
@@ -45,12 +55,13 @@ One JSON file, made and read by `src/core/backup.ts`:
 | `format` | `bottom-time-backup` |
 | `version` | `1`. Goes up when an older app couldn't read the file |
 | `exportedAt` | When it was made, in UTC |
-| `dives` | Every dive, in the order they were added: its `id`, its `version`, and `fields`: the ones below that have a value |
+| `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 
-Restoring adds the dives whose id isn't in the log yet and never changes one that is, so it can be repeated
-safely. **Whatever a feature adds to the database, it adds to this file in the same PR.** Once the app is in
-use, that also raises `version`, since an older app would refuse the file. A check on a field can't get
-stricter without a way to still read old backups: one dive that fails makes the whole file unreadable.
+Restoring adds the dives that aren't in the log yet and never changes one that is, so it can be repeated
+safely. A dive counts as being there if its id is, or if all its imports are. **Whatever a feature adds to
+the database, it adds to this file in the same PR.** Once the app is in use, that also raises `version`,
+since an older app would refuse the file. A check on a field can't get stricter without a way to still read
+old backups: one dive that fails makes the whole file unreadable.
 
 UDDF, the exchange format other dive programs read, was considered for this. It has no place for much of
 what is kept here, so it can only be an extra: see the issues.
@@ -86,5 +97,5 @@ they hold, which can't be converted without knowing their working pressure.
 - **Dive numbers are data, not ids.** They are added out of order and renumbered.
 - **Duration** needs care: computers and logs disagree on whether it means total time underwater or
   time until the ascent begins. Store total time underwater, and label it that way.
-- **Time series are stored as one compressed blob** per source, not a row per sample. They are only
+- **Time series are stored as one compressed piece** per source, not a row per sample. They are only
   ever read whole.

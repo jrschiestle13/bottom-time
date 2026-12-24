@@ -70,12 +70,12 @@ That may be all the phone app that's needed. If not, the same code can be wrappe
 
 | Request | Does |
 | --- | --- |
-| `GET /api/dives` | Every dive |
+| `GET /api/dives` | Every dive: what was typed, and what each of its imports says |
 | `POST /api/dives` | Saves a new dive from its fields. `{}` is a valid dive |
-| `GET /api/dives/:id` | One dive |
-| `PUT /api/dives/:id` | Replaces all fields. Body: `{ version, fields }` |
-| `DELETE /api/dives/:id` | Deletes the dive and its sources. Body: `{ version }` |
-| `POST /api/restore` | Adds dives from a backup, up to 1 MB at a time. Body: `{ dives }`. Skips ids that are already there; returns `{ added }` |
+| `POST /api/dives/add` | Adds whole dives with their imports and files, from a file or a backup. Skips what is already here |
+| `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
+| `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
+| `GET /api/sources/:id` | The files of one import: the original and its readings over time |
 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused

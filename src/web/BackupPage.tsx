@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
-import { listDives, restoreDives } from "./api";
+import { addDives, fetchEverything } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
 
@@ -31,7 +31,7 @@ export function BackupPage() {
 
   const save = async () => {
     // Asked for again, in case another device has added something since this page was opened.
-    const dives = await listDives();
+    const dives = await fetchEverything();
     const now = new Date();
     const content = writeBackup(dives, now);
     const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
@@ -49,8 +49,8 @@ export function BackupPage() {
     if ("problem" in backup) return backup.problem;
     let added = 0;
     try {
-      await restoreDives(backup.dives, (soFar) => {
-        added = soFar;
+      await addDives(backup.dives, (_, ids) => {
+        added += ids.length;
       });
       const already = backup.dives.length - added;
       return `Added ${count(added)}.${already ? ` ${already} already here and not changed.` : ""}`;

@@ -245,6 +245,11 @@ export function fillIn(draft: Draft, from: DiveFields, units: UnitSystem): Draft
 }
 
 /** A saved dive without what the database adds. */
-export function fieldsOf({ id: _id, version: _version, ...fields }: Dive): DiveFields {
+export function fieldsOf({
+  id: _id,
+  version: _version,
+  sources: _sources,
+  ...fields
+}: Dive): DiveFields {
   return fields;
 }

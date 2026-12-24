@@ -1,28 +1,36 @@
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
-import { inPieces, readBackup, writeBackup } from "./backup";
-import { diveFieldsSchema } from "./dive";
-import { fieldsOf } from "./draft";
+import { inPieces, readBackup, type SavedDive, writeBackup } from "./backup";
+import { FIELD_KEYS } from "./dive";
 
-const dives = logbook.map(({ dive }, index) => ({
-  ...dive,
-  // The one field that no made-up dive has.
-  ...(index === 0 && { guide: "Made-up Guide" }),
+const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
   id: `dive-${index}`,
   version: index + 1,
+  fields: {
+    ...dive,
+    // The one field that no made-up dive has.
+    ...(index === 0 && { guide: "Made-up Guide" }),
+    ...(index === 3 && { cleared: ["notes"] }),
+  },
+  sources:
+    index === 4
+      ? [
+          {
+            id: "source",
+            kind: "suunto",
+            key: "watch@time",
+            fields: { maxDepthMeters: 12 },
+            files: { original: "H4sIAA==", series: "H4sI" },
+          },
+        ]
+      : [],
 }));
 
 describe("backup", () => {
   it("reads back exactly what it wrote", () => {
-    const covered = new Set(dives.flatMap((dive) => Object.keys(fieldsOf(dive))));
-    expect([...covered].sort()).toEqual(Object.keys(diveFieldsSchema.shape).sort());
-    expect(readBackup(writeBackup(dives, new Date(0)))).toEqual({
-      dives: dives.map((dive) => ({
-        id: dive.id,
-        version: dive.version,
-        fields: fieldsOf(dive),
-      })),
-    });
+    const covered = new Set(dives.flatMap(({ fields }) => Object.keys(fields)));
+    expect(FIELD_KEYS.filter((key) => !covered.has(key))).toEqual([]);
+    expect(readBackup(writeBackup(dives, new Date(0)))).toEqual({ dives });
     expect(readBackup(writeBackup([], new Date(0)))).toEqual({ dives: [] });
   });
 
@@ -39,12 +47,12 @@ describe("backup", () => {
     ],
     [
       "a dive that would hide a page",
-      writeBackup([{ id: "new", version: 1 }], new Date(0)),
+      writeBackup([{ id: "new", version: 1, fields: {}, sources: [] }], new Date(0)),
       "dive 1",
     ],
     [
       "a dive that couldn't be edited",
-      writeBackup([{ id: "a", version: 1e15 }], new Date(0)),
+      writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], new Date(0)),
       "dive 1",
     ],
     ["a later version", '{"format":"bottom-time-backup","version":2}', "newer"],
@@ -52,8 +60,8 @@ describe("backup", () => {
       "a dive that can't be right",
       writeBackup(
         [
-          { id: "a", version: 1 },
-          { id: "b", version: 1, maxDepthMeters: -1 },
+          { id: "a", version: 1, fields: {}, sources: [] },
+          { id: "b", version: 1, fields: { maxDepthMeters: -1 }, sources: [] },
         ],
         new Date(0),
       ),
@@ -68,8 +76,9 @@ describe("backup", () => {
       id: `small-${index}`,
       version: 1,
       fields: { notes: "Drift along the wall" },
+      sources: [],
     }));
-    const long = { id: "long", version: 1, fields: { notes: "x".repeat(100_000) } };
+    const long = { id: "long", version: 1, fields: { notes: "x".repeat(100_000) }, sources: [] };
     const all = [...small.slice(0, 500), long, ...small.slice(500)];
     const pieces = inPieces(all);
     expect(pieces.flat()).toEqual(all);

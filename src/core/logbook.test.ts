@@ -3,7 +3,12 @@ import { formatDate, formatOffset } from "./dates";
 import type { Dive, DiveFields } from "./dive";
 import { oldestFirst, placesOf, search, totalsOf } from "./logbook";
 
-const dive = (id: string, fields: DiveFields = {}): Dive => ({ id, version: 1, ...fields });
+const dive = (id: string, fields: DiveFields = {}): Dive => ({
+  id,
+  version: 1,
+  sources: [],
+  ...fields,
+});
 const ids = (dives: Dive[]) => dives.map(({ id }) => id).join(" ");
 
 describe("the dive list", () => {

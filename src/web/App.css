@@ -52,6 +52,8 @@ main {
 }
 
 .footer {
+  display: flex;
+  gap: var(--space-3);
   padding: 0 var(--gutter) var(--space-4);
   color: var(--muted);
 }

@@ -1,5 +1,6 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
+import { type SourceFiles, type StoredDive, typedFrom } from "../core/source";
 
 /** A problem with a message meant for the person using the app. */
 export class ApiError extends Error {
@@ -34,24 +35,48 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   return answer as T;
 }
 
-export const listDives = () => send<Dive[]>("GET", "/dives");
-export const createDive = (fields: DiveFields) => send<Dive>("POST", "/dives", fields);
-export const updateDive = ({ id, version }: Dive, fields: DiveFields) =>
-  send<Dive>("PUT", `/dives/${id}`, { version, fields });
+export const listDives = () => send<StoredDive[]>("GET", "/dives");
+export const createDive = (fields: DiveFields) => send<StoredDive>("POST", "/dives", fields);
+/** Sends only what differs from the dive's imports, which an edit never changes. */
+export async function updateDive(
+  { id, version, sources }: Dive,
+  fields: DiveFields,
+): Promise<StoredDive> {
+  const typed = typedFrom(fields, sources);
+  const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
+  return { id, version: saved.version, fields: typed, sources };
+}
 export const deleteDive = ({ id, version }: Dive) =>
   send<void>("DELETE", `/dives/${id}`, { version });
 
+/** Every dive with everything recorded about it, for a backup. */
+export async function fetchEverything(): Promise<SavedDive[]> {
+  const result: SavedDive[] = [];
+  for (const dive of await listDives()) {
+    const sources = await Promise.all(
+      dive.sources.map(async (source) => ({
+        ...source,
+        files: await send<SourceFiles>("GET", `/sources/${source.id}`),
+      })),
+    );
+    result.push({ ...dive, sources });
+  }
+  return result;
+}
+
 /**
- * Sends a backup in pieces, and hears after each how many dives were added so far. Safe to repeat: dives
- * that are already there are left alone.
+ * Adds dives with their imports, from a file or a backup. What is already in the log is left alone, so
+ * this can be repeated. `onSent` hears after each request what was sent and which of it was added.
  */
-export async function restoreDives(
+export async function addDives(
   dives: SavedDive[],
-  onProgress: (added: number) => void,
+  onSent: (sent: string[], added: string[]) => void,
 ): Promise<void> {
-  let added = 0;
   for (const piece of inPieces(dives)) {
-    added += (await send<{ added: number }>("POST", "/restore", { dives: piece })).added;
-    onProgress(added);
+    const { added } = await send<{ added: string[] }>("POST", "/dives/add", { dives: piece });
+    onSent(
+      piece.map(({ id }) => id),
+      added,
+    );
   }
 }

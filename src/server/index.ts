@@ -2,16 +2,25 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { diveFieldsSchema, versionSchema } from "../core/dive";
-import { createDive, deleteDive, getDive, listDives, restoreDives, updateDive } from "./dives";
+import { typedSchema } from "../core/source";
+import {
+  addDives,
+  createDive,
+  deleteDive,
+  getSourceFiles,
+  hasDive,
+  listDives,
+  updateDive,
+} from "./dives";
 
 export interface Env {
   DB: D1Database;
 }
 
-/** Far more than any typed dive needs. Imported files will have their own route and limit. */
+/** Far more than any typed dive needs. */
 const MAX_DIVE_BYTES = 256 * 1024;
-/** A backup is sent back in pieces of about half this. */
-const MAX_RESTORE_BYTES = 1024 * 1024;
+/** Room for one imported dive with its files. A backup is sent back in pieces. */
+const MAX_ADD_BYTES = 10 * 1024 * 1024;
 
 class HttpError extends Error {
   constructor(
@@ -22,8 +31,13 @@ class HttpError extends Error {
   }
 }
 
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const json = (body: unknown, status = 200) => jsonText(JSON.stringify(body), status);
+
+const jsonText = (body: string, status = 200) =>
+  new Response(body, {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
 async function readBody<T>(
   request: Request,
@@ -54,12 +68,12 @@ async function readBody<T>(
   return result.data;
 }
 
-const updateSchema = z.strictObject({ version: versionSchema, fields: diveFieldsSchema });
-const restoreSchema = z.strictObject({ dives: z.array(savedDiveSchema) });
+const updateSchema = z.strictObject({ version: versionSchema, fields: typedSchema });
+const addSchema = z.strictObject({ dives: z.array(savedDiveSchema) });
 const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {
-  return (await getDive(db, id))
+  return (await hasDive(db, id))
     ? new HttpError(
         409,
         "This dive was changed somewhere else, so this wasn't saved. Open it again to see it as it is now.",
@@ -71,32 +85,34 @@ async function route(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
 
   if (pathname === "/api/dives") {
-    if (request.method === "GET") return json(await listDives(env.DB));
+    if (request.method === "GET") return jsonText(await listDives(env.DB));
     if (request.method === "POST") {
       return json(await createDive(env.DB, await readBody(request, diveFieldsSchema)), 201);
     }
     throw new HttpError(405, "That can't be done here.");
   }
 
-  if (pathname === "/api/restore") {
+  if (pathname === "/api/dives/add") {
     if (request.method !== "POST") throw new HttpError(405, "That can't be done here.");
-    const { dives } = await readBody(request, restoreSchema, MAX_RESTORE_BYTES);
-    return json({ added: await restoreDives(env.DB, dives) });
+    const { dives } = await readBody(request, addSchema, MAX_ADD_BYTES);
+    return json({ added: await addDives(env.DB, dives) });
+  }
+
+  const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];
+  if (sourceId) {
+    if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
+    const files = await getSourceFiles(env.DB, sourceId);
+    if (!files) throw new HttpError(404, "There is no such import.");
+    return json(files);
   }
 
   const id = pathname.match(/^\/api\/dives\/([\w-]+)$/)?.[1];
   if (!id) throw new HttpError(404, "There is nothing here.");
 
-  if (request.method === "GET") {
-    const dive = await getDive(env.DB, id);
-    if (!dive) throw new HttpError(404, "There is no such dive.");
-    return json(dive);
-  }
   if (request.method === "PUT") {
     const { version, fields } = await readBody(request, updateSchema);
-    const dive = await updateDive(env.DB, id, version, fields);
-    if (!dive) throw await missingOrChanged(env.DB, id);
-    return json(dive);
+    if (!(await updateDive(env.DB, id, version, fields))) throw await missingOrChanged(env.DB, id);
+    return json({ version: version + 1 });
   }
   if (request.method === "DELETE") {
     const { version } = await readBody(request, deleteSchema);
