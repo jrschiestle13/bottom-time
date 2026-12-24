@@ -46,7 +46,13 @@ export function readBackup(text: string): { dives: SavedDive[] } | { problem: st
   if (typeof version === "number" && version > 1) {
     return { problem: "That backup was made by a newer Bottom Time. Update this one first." };
   }
-  const result = backupSchema.safeParse(value);
+  let result: ReturnType<typeof backupSchema.safeParse>;
+  try {
+    result = backupSchema.safeParse(value);
+  } catch {
+    // Dives combined with each other thousands of levels deep, which only a made-up file has.
+    return { problem: "The file is damaged. Nothing was restored." };
+  }
   if (!result.success) {
     const where = result.error.issues[0]?.path;
     const dive = where?.[0] === "dives" && typeof where[1] === "number" ? where[1] + 1 : undefined;

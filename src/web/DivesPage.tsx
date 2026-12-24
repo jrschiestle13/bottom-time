@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
 import { oldestFirst, placeOf, placesOf, search, totalsOf } from "../core/logbook";
+import { likelyPairs } from "../core/match";
 import { format, formatDuration, formatValue } from "../core/units";
 import "./DivesPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -19,6 +20,10 @@ export function DivesPage() {
   const all = oldestFirst(dives ?? []);
   const shown = search(all, query).filter((dive) => !place || placeOf(dive) === place);
   const places = placesOf(all);
+  const pairs = useMemo(
+    () => likelyPairs((dives ?? []).map(({ stored }) => stored)).length,
+    [dives],
+  );
   const filtered = query !== "" || place !== undefined;
 
   const set = (name: string, value: string | undefined) =>
@@ -79,6 +84,17 @@ export function DivesPage() {
             </fieldset>
           )}
         </div>
+      )}
+
+      {pairs > 0 && (
+        <p className="notice">
+          {pairs === 1
+            ? "One dive looks like it was logged twice."
+            : "Some dives look like they were logged more than once."}
+          <Link href="/dives/compare" className="button">
+            Compare
+          </Link>
+        </p>
       )}
 
       {all.length > 0 && shown.length === 0 && filtered && (

@@ -3,6 +3,7 @@ import { Link, Redirect, Route, Router, Switch, useLocation, useRoute } from "wo
 import "./App.css";
 import { BackupPage } from "./BackupPage";
 import { CodePage } from "./CodePage";
+import { ComparePage } from "./ComparePage";
 import { AddDivePage, EditDivePage } from "./DiveForm";
 import { DivePage } from "./DivePage";
 import { DivesPage } from "./DivesPage";
@@ -46,6 +47,9 @@ export function App() {
                 <AddDivePage setUnsaved={setUnsaved} />
               </Route>
               <Route path="/dives/:id/code">{({ id }) => <CodePage key={id} id={id} />}</Route>
+              <Route path="/dives/compare">
+                <ComparePage />
+              </Route>
               <Route path="/dives/:id/edit">
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
               </Route>
@@ -95,7 +99,7 @@ function Header() {
         </Link>
       </nav>
       {/* These have a main button of their own, and there is only ever one. */}
-      {!adding && !editing && !importing && (
+      {!adding && !editing && !importing && here !== "/dives/compare" && (
         <Link href="/dives/new" className="button button-main">
           Add dive
         </Link>

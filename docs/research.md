@@ -113,7 +113,7 @@ already in the owner's SSI log could share the site as well. Unverified with the
   is wrong when a code is made at home after a trip. Ours must use the dive's own.
 - The SSI app is reported to scan only with the live camera, not from a saved image, so a code has to
   be shown on a different screen from the phone scanning it.
-- Depth and temperatures have one decimal, in the reference tool only if it isn't 0.
+- Depth and temperatures have one decimal, like the reference tool; whole temperatures have none.
 - Temperatures that weren't recorded are left out, and the names stay empty, as in the working example. A code
   without temperatures hasn't been tried with the app yet.
 - A code can't hold a depth profile.
