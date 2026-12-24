@@ -124,8 +124,9 @@ already in the owner's SSI log could share the site as well. Unverified with the
   about zoom 13. Sharper pictures of the whole world (Mapbox, MapTiler, Google) need an account and a
   key, and cost money past a free amount.
 - **Land dots of the globe:** `src/web/globe/land-dots.json`, made from the 1:110m land of
-  [Natural Earth](https://www.naturalearthdata.com) (public domain): a dot every 2.6 degrees along
-  rows 2.6 degrees apart, from 58 south to 82 north, kept where it falls on land.
+  [Natural Earth](https://www.naturalearthdata.com) (public domain): rows 2.6 degrees apart
+  from 58 south to 82 north, with a dot every 2.6 / cos(latitude) degrees, so that they are equally far
+  apart everywhere, kept where they fall on land.
 - **Dive sites:** OpenStreetMap has some, tagged `sport=scuba_diving`. Useful for suggestions, not
   complete.
 

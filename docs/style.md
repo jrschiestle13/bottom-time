@@ -35,6 +35,9 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here" |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
+| `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
+| `--map-coast` | `#7fd3d2` | `#eef9f6` | Closer in: the coast line |
+| `--map-text`, `--map-halo` | `#eefaf8`, `#061a2b` | the same | Closer in: names, and the edge around them |
 
 The theme follows the device. There is no switch in the app.
 
@@ -44,9 +47,9 @@ dial. It stays dark in both themes, so it always uses the dark column.
 
 ### Depth bands
 
-Bands of blue mean depth and nothing else; the globe's land is the one exception. The bands are
-fixed, so the same colour is the same depth on every screen and every dive. A depth exactly on a
-boundary belongs to the shallower band.
+Bands of blue mean depth and nothing else. The one exception is the globe: its land, and its sea and
+coast closer in. The bands are fixed, so the same colour is the same depth on every screen and every dive.
+A depth exactly on a boundary belongs to the shallower band.
 
 | Token | Metres | Colour | Text on it |
 | --- | --- | --- | --- |

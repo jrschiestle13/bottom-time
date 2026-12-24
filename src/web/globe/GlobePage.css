@@ -65,7 +65,7 @@
   grid-template-columns: minmax(0, 1fr) 7em 4em;
 }
 
-.globe-row small {
+.globe-page small {
   display: block;
   color: var(--muted);
   font-size: var(--text-small);

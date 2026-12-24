@@ -68,7 +68,7 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "pin";
-      // The list beside the map does the same, in an order that makes sense from a keyboard.
+      // The list beside the map leads to the same dives, in an order that makes sense from a keyboard.
       button.tabIndex = -1;
       button.setAttribute("aria-pressed", String(on));
       const label = document.createElement("span");

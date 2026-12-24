@@ -11,7 +11,7 @@ import {
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives, type Dive } from "../../core/dive";
-import { type Place, placesFor } from "../../core/places";
+import { groupByPlace, type Place, positionOf } from "../../core/places";
 import { format } from "../../core/units";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
@@ -28,7 +28,7 @@ export function GlobePage() {
   const { dives, problem } = useLog();
   const [params, setParams] = useSearchParams();
   const [large, setLarge] = useState(false);
-  const places = useMemo(() => placesFor(dives ?? []), [dives]);
+  const places = useMemo(() => groupByPlace(dives ?? []), [dives]);
   const place = places.find(({ key }) => key === params.get("place"));
   const site = place?.sites.find(({ key }) => key === params.get("site"));
 
@@ -123,20 +123,22 @@ export function GlobePage() {
 }
 
 function Row({ place, onChoose }: { place: Place; onChoose: () => void }) {
-  const [units] = useUnits();
   const depths = place.dives.flatMap(({ maxDepthMeters }) => maxDepthMeters ?? []);
   const deepest = depths.length > 0 ? Math.max(...depths) : undefined;
+  const missing = place.dives.filter((dive) => !positionOf(dive)).length;
   return (
     <li>
       <button type="button" className="globe-row" onClick={onChoose}>
         <span>
           {nameOf(place)}
-          {!place.position && <small>Not on the map yet</small>}
+          {missing > 0 && (
+            <small>{place.position ? `${missing} not on the map yet` : "Not on the map yet"}</small>
+          )}
         </span>
         <span className="globe-bar">{deepest !== undefined && <WaterBar depth={deepest} />}</span>
         <span>{countDives(place.dives.length)}</span>
         <span className="globe-depth">
-          {deepest === undefined ? "–" : format(deepest, "depth", units)}
+          <Depth meters={deepest} />
         </span>
       </button>
     </li>
@@ -154,7 +156,6 @@ function Chosen({
   back: string;
   onBack: () => void;
 }) {
-  const [units] = useUnits();
   return (
     <section className="globe-chosen">
       <button type="button" className="button" onClick={onBack}>
@@ -165,18 +166,30 @@ function Chosen({
         {dives.map((dive) => (
           <li key={dive.id}>
             <Link href={`/dives/${dive.id}`} className="globe-dive">
-              <span>{dive.siteName ?? "Site not recorded"}</span>
+              <span>
+                {dive.siteName ?? "Site not recorded"}
+                {!positionOf(dive) && <small>Not on the map yet</small>}
+              </span>
               <span>{dive.date ? formatDate(dive.date) : "No date"}</span>
               <span className="globe-depth">
-                {dive.maxDepthMeters === undefined
-                  ? "–"
-                  : format(dive.maxDepthMeters, "depth", units)}
+                <Depth meters={dive.maxDepthMeters} />
               </span>
             </Link>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function Depth({ meters }: { meters: number | undefined }) {
+  const [units] = useUnits();
+  if (meters !== undefined) return format(meters, "depth", units);
+  return (
+    <>
+      <span aria-hidden="true">–</span>
+      <span className="visually-hidden">Depth not recorded</span>
+    </>
   );
 }
 

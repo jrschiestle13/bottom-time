@@ -33,7 +33,11 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
       "text-size": 14,
       "symbol-sort-key": ["get", "rank"],
     },
-    paint: { "text-color": "#eefaf8", "text-halo-color": "#061a2bcc", "text-halo-width": 1.2 },
+    paint: {
+      "text-color": token("--map-text"),
+      "text-halo-color": token("--map-halo"),
+      "text-halo-width": 1.2,
+    },
   };
 
   return {
@@ -91,7 +95,7 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
         type: "background",
         minzoom: 13,
         paint: {
-          "background-color": dark ? "#0c2a3f" : "#d5e9e4",
+          "background-color": token("--map-land"),
           "background-opacity": fade(13, 0, 15, dark ? 0.55 : 0.45),
         },
       },
@@ -122,7 +126,7 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
         "source-layer": "water",
         minzoom: 4,
         paint: {
-          "line-color": dark ? token("--depth-1") : "#eef9f6",
+          "line-color": token("--map-coast"),
           "line-opacity": fade(4, 0, 6, 0.8),
         },
       },

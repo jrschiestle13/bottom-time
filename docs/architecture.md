@@ -99,8 +99,9 @@ an import can be previewed before anything is saved.
   own from zoom 7. A dive without a position counts for its place, but has no pin of its own.
 - **The map is extra.** Its code is by far the largest part of the app, so it loads after the page, and
   everything can be reached from the list beside it when it can't be drawn.
-- **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see which
-  part of the world is looked at, but not the dives. Their credits are on the map.
+- **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see
+  which part of the world is looked at. Choosing a place goes to its dives, so they can tell roughly where
+  someone dived, but not when, nor what the dive or this app is called. Their credits are on the map.
 
 ## This repository uses SHA-256
 

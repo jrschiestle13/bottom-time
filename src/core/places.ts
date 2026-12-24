@@ -54,21 +54,15 @@ export function middleOf(positions: Position[]): Position | undefined {
 }
 
 /** Every dive under its place, the most recently dived place first. */
-export function placesFor(dives: Dive[]): Place[] {
+export function groupByPlace(dives: Dive[]): Place[] {
   const newest = oldestFirst(dives).toReversed();
   const groups: { key: string; name: string | undefined; dives: Dive[] }[] = [];
-  const named = new Map<string, Dive[]>();
   for (const dive of newest) {
     const name = placeOf(dive);
     if (name === undefined) continue;
-    const group = named.get(name);
-    if (group) {
-      group.push(dive);
-      continue;
-    }
-    const fresh = [dive];
-    named.set(name, fresh);
-    groups.push({ key: name, name, dives: fresh });
+    const group = groups.find((other) => other.name === name);
+    if (group) group.dives.push(dive);
+    else groups.push({ key: name, name, dives: [dive] });
   }
 
   // A watch gives a position but no name.

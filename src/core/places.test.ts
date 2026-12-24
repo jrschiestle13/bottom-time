@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Dive, DiveFields } from "./dive";
-import { distanceKm, middleOf, placesFor } from "./places";
+import { distanceKm, groupByPlace, middleOf } from "./places";
 
 const dive = (id: string, fields: DiveFields = {}) => ({ id, version: 1, ...fields }) as Dive;
 const at = (longitude: number, latitude: number) => ({ longitude, latitude });
 const shown = (dives: Dive[]) =>
-  placesFor(dives).map(({ name, dives }) => [name, dives.map(({ id }) => id).join("")]);
+  groupByPlace(dives).map(({ name, dives }) => [name, dives.map(({ id }) => id).join("")]);
 
 describe("places", () => {
   it("puts every dive under one place, the latest dived first", () => {
@@ -43,7 +43,7 @@ describe("places", () => {
       dive("d", { place: "Bonaire", siteName: "Hilma Hooker", date: "2023", ...at(-68.289, 12.1) }),
       dive("e", { place: "Bonaire", siteName: "Somewhere" }),
     ];
-    const [place] = placesFor(dives);
+    const [place] = groupByPlace(dives);
     expect(place?.sites.map(({ name, dives }) => [name, dives.length])).toEqual([
       ["Hilma Hooker", 1],
       ["Salt Pier", 3],
