@@ -625,6 +625,21 @@ describe("combining two dives", () => {
     });
   });
 
+  it("keeps a course with the dive that was training", () => {
+    const fun = dive("a", { purpose: "fun" });
+    const training = dive("b", { purpose: "training", course: "Rescue Diver" });
+    const { fields } = only(regroup([fun, training], combine(fun, training), 2)[0]);
+    expect(fields).toMatchObject({ purpose: "fun" });
+    expect(fields).not.toHaveProperty("course");
+
+    const open = dive("c", { notes: "Cold" });
+    const both = only(regroup([open, training], combine(open, training), 2)[0]);
+    const part = only(both.fields.combined?.[0]);
+    const corrected = { ...both, fields: { ...both.fields, course: "Advanced" } };
+    const [first] = regroup([corrected], separate(corrected, part), 3);
+    expect(first?.fields).toMatchObject({ purpose: "training", course: "Advanced" });
+  });
+
   it("never puts together half of two times or positions", () => {
     const ssi = dive("a", { date: "2026-03-12", entryTime: "23:50", ...at(12.1, -68.1) }, "ssi", {
       entryTime: "23:58",

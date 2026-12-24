@@ -68,6 +68,9 @@ Type what you remember. While you type the site, your own sites come up, and kno
 The database is [OpenDiving Commons](https://github.com/opendiving/opendiving-commons), with sites from OpenStreetMap.
 Is yours missing? Type its name anyway, and it comes up next time.
 
+**Training or fun** marks the dives you made for a certification, with the course if you like. Once a dive is marked as training, the
+list of dives can show only those. Leave it open if you don't know: that isn't taken for fun.
+
 ## Import from Suunto and SSI
 
 **Import**, at the bottom of every page, takes several files at once and shows what is in them before it adds
