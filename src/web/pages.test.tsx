@@ -934,6 +934,72 @@ describe("choosing a file whose dive is in the log", () => {
   });
 });
 
+describe("a page that stays open", () => {
+  const OWN = "0123456789abcdef";
+  const NEWER = "fedcba9876543210";
+  let latest: string | undefined;
+  const opened = Date.now();
+  const comeBack = (minutes: number) => {
+    vi.spyOn(Date, "now").mockReturnValue(opened + minutes * 60_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  const offer = () => screen.queryByRole("button", { name: "Reload" });
+  const settle = () => new Promise((done) => setTimeout(done, 20));
+
+  beforeEach(() => {
+    const meta = document.createElement("meta");
+    meta.name = "version";
+    meta.content = OWN;
+    document.head.append(meta);
+    latest = OWN;
+    vi.stubGlobal("fetch", async (address: string, init?: RequestInit) => {
+      if (address !== "/version.txt") return answer(address, init);
+      if (!latest) throw new TypeError("offline");
+      return new Response(latest);
+    });
+  });
+  afterEach(() => document.querySelector('meta[name="version"]')?.remove());
+
+  it("offers to reload once a newer version is online", async () => {
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    // The same version, no connection, and what a login in front could answer.
+    for (const [index, said] of [OWN, undefined, "<h1>Log in</h1>"].entries()) {
+      latest = said;
+      comeBack(2 + index * 2);
+      await settle();
+      expect(offer()).toBeNull();
+    }
+    latest = NEWER;
+    comeBack(10);
+    await waitFor(() => expect(offer()).toBeTruthy());
+    expect(screen.getByRole("status").textContent).toBe("There is a new version of Bottom Time.");
+  });
+
+  it("says so when it was old from the start, and not without a connection", async () => {
+    latest = NEWER;
+    const user = open("/dives");
+    await waitFor(() => expect(offer()).toBeTruthy());
+    window.dispatchEvent(new Event("offline"));
+    await waitFor(() => expect(offer()).toBeNull());
+    comeBack(2);
+    await waitFor(() => expect(offer()).toBeTruthy());
+    // The connection is gone, but the browser hasn't noticed. Reloading would lose the page.
+    latest = undefined;
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(offer()).toBeNull());
+  });
+
+  it("leaves the foot of the screen to a login that has run out", async () => {
+    latest = NEWER;
+    instead = () => Response.json({ error: "Log in." }, { status: 401 });
+    open("/dives");
+    expect(await screen.findByRole("link", { name: "Log in again" })).toBeTruthy();
+    await settle();
+    expect(offer()).toBeNull();
+  });
+});
+
 describe("a dive from a watch", () => {
   const realFetch = globalThis.fetch;
   const seconds = [0, 60, 600, 1200, 1500, 1680, 1740];

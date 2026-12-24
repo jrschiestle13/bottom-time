@@ -91,6 +91,8 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   list of the app's files. Pages come from the network first, so that the login can ask, and from the
   device after 3 seconds or without a connection. It never touches `/api` or the login's `/cdn-cgi`. A new version
   takes over once no page uses the old one. `npm run dev` has none, since it would show old code.
+- **A page that stays open** keeps running the version it was opened with, in any browser. So it asks for `/version.txt` when it
+  opens or comes back into view, and every half hour, and offers to reload if that differs from its own (`src/web/version.ts`).
 - **Waiting for the log** (`src/web/api.ts`), in every browser: loading gives up after 30 seconds in which nothing came, and
   a change after 20 seconds or more, depending on how much is sent.
 - **What a device keeps.** Only an installed app keeps anything: every file of the app, the log as it last was, and the

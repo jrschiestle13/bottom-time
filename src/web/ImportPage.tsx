@@ -147,6 +147,15 @@ export function ImportPage() {
   const toUpdate = waiting.filter(({ replaces }) => replaces).length;
   const toAdd = waiting.length - toUpdate;
 
+  // Reloading would drop what was chosen here.
+  const wouldLose = busy || waiting.some(({ shared }) => !shared);
+  useEffect(() => {
+    if (!wouldLose) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [wouldLose]);
+
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
     setFailure(undefined);
@@ -162,13 +171,16 @@ export function ImportPage() {
       const show = async () => {
         const read = await readItems(file, path, seen);
         // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
-        const again = new Set(read.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
-        const isReplaced = ({ found }: Item) => {
-          const name = found && sourceName(found.source);
-          return name !== undefined && done.has(name) && again.has(name);
-        };
+        const replaced = new Set(
+          read
+            .flatMap(({ found }) => (found ? sourceName(found.source) : []))
+            .filter((name) =>
+              // Only once, or a second file with the same dive would take the place of the first.
+              done.delete(name),
+            ),
+        );
+        const isReplaced = ({ found }: Item) => found && replaced.has(sourceName(found.source));
         setItems((all) => [...all.filter((item) => !isReplaced(item)), ...read]);
-        for (const name of again) done.delete(name);
         await new Promise((done) => setTimeout(done));
       };
       await (path ? readOnce(path, show) : show());
