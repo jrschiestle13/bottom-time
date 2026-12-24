@@ -98,6 +98,11 @@ describe("searching for a site", () => {
     ]);
   });
 
+  it("says at least the position of a site that has nothing else", () => {
+    const bare = readSites(tableOf([record("8 Fathom Rock", "", [24.69945, -83])]));
+    expect(labelsFor(bare, "fathom")).toEqual(["8 Fathom Rock, 24.70, -83.00"]);
+  });
+
   it("knows a place that is in another country", () => {
     const site = { siteName: "SS Thistlegorm", country: "Egypt" };
     expect(isElsewhere("Bonaire", site, SITES)).toBe(true);
