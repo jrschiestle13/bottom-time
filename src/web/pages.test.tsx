@@ -817,55 +817,6 @@ describe("without a connection", () => {
     expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
   });
 
-  it("offers to update a dive that an earlier version of the app read less of", async () => {
-    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
-    const before = { ...suuntoSource(), id: "import", fields: less };
-    log = [{ ...dive("known", { notes: "Mantas" }), sources: [before] }];
-    // This stand-in for a browser can't pack a file.
-    vi.spyOn(packing, "pack").mockResolvedValue("H4sI");
-    vi.spyOn(packing, "unpack").mockResolvedValue("{}");
-    const user = open("/import");
-    const chooser = () => document.querySelector('input[type="file"]') as Element;
-    await screen.findByRole("button", { name: "Choose files" });
-    const choose = () =>
-      fireEvent.change(chooser(), { target: { files: [new File([suuntoFile], "one.json")] } });
-    choose();
-    expect(await screen.findByText("1 dive to update.")).toBeTruthy();
-    const usual = answer.getMockImplementation();
-    answer.mockImplementation(async (address, init) => {
-      if (init?.method !== "PUT") return usual?.(address, init) as Promise<Response>;
-      calls.push(`PUT ${address}`);
-      log = log.map((one) => ({ ...one, sources: [{ ...suuntoSource(), id: "import" }] }));
-      return new Response(null, { status: 204 });
-    });
-    await user.click(screen.getByRole("button", { name: "Update 1 dive" }));
-    expect(await screen.findByText("1 dive updated.")).toBeTruthy();
-    if (usual) answer.mockImplementation(usual);
-    expect(sent("PUT")).toEqual(["PUT /api/sources/import"]);
-    expect(sent("POST")).toEqual([]);
-  });
-
-  it("offers to update a dive whose readings over time are all that differs", async () => {
-    log = [{ ...dive("known", {}), sources: [{ ...suuntoSource(), id: "import" }] }];
-    stored = { original: "H4sI", series: "H4sI" };
-    vi.spyOn(packing, "unpack").mockResolvedValue('{"routeMeters":1}');
-    const choose = () => {
-      const chooser = document.querySelector('input[type="file"]') as Element;
-      fireEvent.change(chooser, { target: { files: [new File([suuntoFile], "one.json")] } });
-    };
-    open("/import");
-    await screen.findByRole("button", { name: "Choose files" });
-    choose();
-    expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
-    cleanup();
-    keepsReadings();
-    open("/import");
-    await screen.findByRole("button", { name: "Choose files" });
-    choose();
-    expect(await screen.findByText("Already in your log.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
-  });
-
   it("says why adding failed only while there is something to add", async () => {
     const caches = install(true);
     const shared = await caches.open("shared");
@@ -898,6 +849,88 @@ describe("without a connection", () => {
     fireEvent.change(chooser as Element, { target: { files: [new File([next], "two.json")] } });
     await screen.findByText(/^1 dive to add/);
     expect(why()).toBeNull();
+  });
+});
+
+describe("choosing a file whose dive is in the log", () => {
+  const inLog = (fields: DiveFields = suuntoSource().fields) => {
+    const known = { ...suuntoSource(), id: "import", fields };
+    log = [{ ...dive("known", { notes: "Mantas" }), sources: [known] }];
+  };
+  const choose = async (text = suuntoFile) => {
+    await screen.findByRole("button", { name: /^Choose/ });
+    const chooser = document.querySelector('input[type="file"]') as Element;
+    fireEvent.change(chooser, { target: { files: [new File([text], "one.json")] } });
+  };
+
+  beforeEach(() => {
+    // This stand-in for a browser can't pack a file.
+    vi.spyOn(packing, "pack").mockResolvedValue("H4sI");
+    keepsReadings();
+  });
+
+  it("offers to update what an earlier version of the app read less of", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog(less);
+    const user = open("/import");
+    await choose();
+    const button = await screen.findByRole("button", { name: "Update 1 dive" });
+    const usual = answer.getMockImplementation() as typeof answer;
+    answer.mockImplementation(async (address, init) => {
+      if (init?.method !== "PUT") return usual(address, init);
+      calls.push(`PUT ${address}`);
+      inLog();
+      return new Response(null, { status: 204 });
+    });
+    await user.click(button);
+    expect(await screen.findByText("1 dive updated.")).toBeTruthy();
+    answer.mockImplementation(usual);
+    expect(sent("PUT")).toEqual(["PUT /api/sources/import"]);
+    expect(sent("POST")).toEqual([]);
+  });
+
+  it("offers it when the readings over time are all that differs", async () => {
+    inLog();
+    vi.spyOn(packing, "unpack").mockResolvedValue("{}");
+    open("/import");
+    await choose();
+    expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+  });
+
+  it("offers nothing when all is the same, however often, and still sees a change", async () => {
+    inLog();
+    open("/import");
+    for (const _ of [1, 2]) {
+      await choose();
+      expect(await screen.findByText("Nothing to add.")).toBeTruthy();
+      expect(await screen.findAllByText("Already in your log.")).toHaveLength(1);
+    }
+    const { maxDepthMeters = 0 } = suuntoSource().fields;
+    inLog();
+    const changed = JSON.parse(suuntoFile);
+    changed.DeviceLog.Header.Depth.Max = maxDepthMeters + 1;
+    await choose(JSON.stringify(changed));
+    expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+  });
+
+  it("leaves it out at first when something would be lost", async () => {
+    inLog({ ...suuntoSource().fields, visibilityMeters: 20 });
+    const user = open("/import");
+    await choose();
+    await screen.findByText(/lacks some of what is there now/);
+    expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Put back/ }));
+    expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Leave out/ }));
+    expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
+  });
+
+  it("says so when the readings can't be compared", async () => {
+    inLog();
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("damaged"));
+    open("/import");
+    await choose();
+    expect(await screen.findByText(/couldn't be compared/)).toBeTruthy();
   });
 });
 

@@ -170,8 +170,10 @@ export async function replaceSource(
     // So that an edit made from an old copy is refused.
     db
       .prepare(
-        // What was typed can name its imports. An id is found by its quotes, which text can't have as they are.
-        `UPDATE dives SET version = version + 1, data = replace(data, ?2, ?3)
+        // What was typed can name its imports, always in a list. The end of the list or a comma after it tells an id
+        // from the name of a field, and the quotes from what is in a text.
+        `UPDATE dives SET version = version + 1,
+           data = replace(replace(data, ?2 || ',', ?3 || ','), ?2 || ']', ?3 || ']')
          WHERE id = (SELECT dive_id FROM sources WHERE id = ?1)`,
       )
       .bind(id, JSON.stringify(id), JSON.stringify(now.id)),

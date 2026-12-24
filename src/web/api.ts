@@ -227,14 +227,16 @@ export async function replaceImport(
   await send<void>("PUT", `/sources/${id}`, now);
 }
 
-/** Whether an import in the log has other readings than these, or none. */
-export async function hasOtherReadings(id: string, series: Series): Promise<boolean> {
+/** How the readings of an import in the log compare with these. */
+export async function compareReadings(
+  id: string,
+  series: Series,
+): Promise<"same" | "other" | "lacking"> {
   const packed = await packedSeries(id);
-  if (!packed) return true;
-  const stored = await unpack(packed, MOST_CHARACTERS).catch(() => undefined);
-  const given = JSON.stringify(series);
-  if (!stored || stored === given) return !stored;
-  return !same(JSON.parse(stored), JSON.parse(given));
+  const stored = packed ? JSON.parse(await unpack(packed, MOST_CHARACTERS)) : {};
+  const given = JSON.parse(JSON.stringify(series));
+  if (same(stored, given)) return "same";
+  return Object.keys(stored).some((name) => !(name in given)) ? "lacking" : "other";
 }
 
 /**

@@ -4,16 +4,10 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import {
-  carriersOf,
-  type Found,
-  importOf,
-  type Series,
-  sourceName,
-  withOthers,
-} from "../core/source";
+import { matchImports } from "../core/reimport";
+import { carriersOf, type Found, type Source, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
-import { addDives, hasOtherReadings, replaceImport } from "./api";
+import { addDives, compareReadings, replaceImport } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -28,9 +22,11 @@ interface Item {
   found?: Found;
   /** Waiting to be added, added, brought up to date, not wanted, or not possible to add. */
   state: "new" | "added" | "updated" | "left out" | "skipped";
+  /** Whether it was left out or put back by hand. */
+  isDecided?: boolean;
   /** The import in the log that this file takes the place of. */
   replaces?: string;
-  /** Why it isn't going to be added. */
+  /** Why it isn't going to be added, or what adding it would do. */
   message?: string;
   /** Where its file waits on this device, if it was shared from another app. */
   shared?: string;
@@ -41,9 +37,18 @@ const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
 const LOOKING = "Looking in your log…";
 const OUTDATED = "Already in your log. This file has changes. What you typed stays.";
-const LACKING = "Already in your log. This file has changes, and lacks some of what is there now.";
+const LACKING =
+  "Already in your log. This file has changes, but lacks some of what is there now. Updating would lose that.";
+const UNSURE =
+  "Your log has a dive at the same time, and the file doesn't tell if it is this one. Add it only if it's another.";
+const FAILED =
+  "Already in your log. Its readings couldn't be compared. Choose the file again to try once more.";
 
-const listed = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
+type Comparison = "same" | "other" | "lacking" | "failed";
+/** Whether there is still something to decide about it. */
+const isOpen = (state: Item["state"]) => state === "new" || state === "left out";
+
+const inOneLine = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
 
 /** Whether the server would take it. */
 const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
@@ -98,35 +103,45 @@ export function ImportPage() {
   }, []);
 
   const logged = dives?.flatMap(({ stored }) => stored.sources) ?? [];
-  /** For imports that are the same otherwise, whether their readings over time are too. */
-  const [readings, setReadings] = useState<Record<string, "same" | "other">>({});
-  const toCompare: { id: string; series: Series }[] = [];
-  const taken = new Set<string>();
+  const matches = matchImports(
+    items.flatMap(({ found, state }) => (found && isOpen(state) ? found : [])),
+    logged,
+  );
+  /** For each item whose dive is in the log, how the readings over time there compare with the file's. */
+  const [readings, setReadings] = useState<Record<string, Comparison>>({});
+  const toCompare: { id: string; before: Source; found: Found }[] = [];
   // Checked while showing, because the log may arrive after the files.
   const shown = items.map((item): Item => {
-    const { found, state } = item;
-    if (!found || (state !== "new" && state !== "left out")) return item;
-    const free = logged.filter(({ id }) => !taken.has(id));
-    const before = importOf(found, free);
-    if (!before) return item;
-    taken.add(before.id);
-    if (before.isCurrent) {
-      const isKnown = Object.keys(found.series).length === 0 || readings[before.id];
-      if (!isKnown) toCompare.push({ id: before.id, series: found.series });
-      if (!isKnown || isKnown === true || isKnown === "same") {
-        return { ...item, state: "skipped", message: isKnown ? ALREADY : LOOKING };
-      }
+    const { id, found, state } = item;
+    const match = found && matches.get(found);
+    if (!match) return item;
+    /** Only done if asked for, since it may not be what is wanted. */
+    const inDoubt = (change: Partial<Item>): Item => ({
+      ...item,
+      ...change,
+      state: item.isDecided ? state : "left out",
+    });
+    if (match === "unsure") return inDoubt({ message: UNSURE });
+    const { before, isCurrent, lacksSome } = match;
+    // SSI has none.
+    const compared = before.kind === "ssi" ? "same" : readings[id];
+    if (!compared) {
+      toCompare.push({ id, before, found });
+      return { ...item, state: "skipped", message: LOOKING };
     }
-    return { ...item, replaces: before.id, message: before.lacksSome ? LACKING : OUTDATED };
+    if (isCurrent && compared === "same") return { ...item, state: "skipped", message: ALREADY };
+    if (isCurrent && compared === "failed") return { ...item, state: "skipped", message: FAILED };
+    const replaces = before.id;
+    if (lacksSome || compared === "lacking") return inDoubt({ replaces, message: LACKING });
+    return { ...item, replaces, message: OUTDATED };
   });
   const [next] = toCompare;
   // biome-ignore lint/correctness/useExhaustiveDependencies: one after another, each once
   useEffect(() => {
     if (!next) return;
-    const know = (isOther: boolean) =>
-      setReadings((all) => ({ ...all, [next.id]: isOther ? "other" : "same" }));
-    // Without an answer there is nothing to offer.
-    hasOtherReadings(next.id, next.series).then(know, () => know(false));
+    const know = (comparison: Comparison) =>
+      setReadings((all) => ({ ...all, [next.id]: comparison }));
+    compareReadings(next.before.id, next.found.series).then(know, () => know("failed"));
   }, [next?.id]);
   const waiting = shown.filter(({ state }) => state === "new");
   const toUpdate = waiting.filter(({ replaces }) => replaces).length;
@@ -137,14 +152,23 @@ export function ImportPage() {
     setFailure(undefined);
     // Chosen by hand, as the message asks.
     if (files.some(({ path }) => !path)) setWasTooMuch(false);
-    // One that is done with may have changed since.
-    const listed = shown.filter(({ state }) => state === "new" || state === "left out");
-    const seen = new Set(listed.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
+    const named = shown.flatMap(({ found, state }) =>
+      found ? { name: sourceName(found.source), state } : [],
+    );
+    const seen = new Set(named.flatMap(({ name, state }) => (isOpen(state) ? name : [])));
+    // What is done with can be chosen again, in another file that says more.
+    const done = new Set(named.flatMap(({ name }) => (seen.has(name) ? [] : name)));
     for (const { file, path } of files) {
       const show = async () => {
         const read = await readItems(file, path, seen);
         // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
-        setItems((all) => [...all, ...read]);
+        const again = new Set(read.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
+        const isReplaced = ({ found }: Item) => {
+          const name = found && sourceName(found.source);
+          return name !== undefined && done.has(name) && again.has(name);
+        };
+        setItems((all) => [...all.filter((item) => !isReplaced(item)), ...read]);
+        for (const name of again) done.delete(name);
         await new Promise((done) => setTimeout(done));
       };
       await (path ? readOnce(path, show) : show());
@@ -177,7 +201,8 @@ export function ImportPage() {
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
     for (const { shared, state, message } of shown) {
       // An old copy can't tell what is in the log.
-      const isUnsure = (copyFrom && message === ALREADY) || message === LOOKING;
+      const isUnsure =
+        (copyFrom && message === ALREADY) || message === LOOKING || message === FAILED;
       if (shared && (state === "new" || isUnsure)) files.delete(shared);
     }
     for (const path of files) forgetShared(path);
@@ -188,8 +213,8 @@ export function ImportPage() {
 
   /** Leaves a dive out, or takes it back in. */
   const toggle = (id: string) => {
-    const isOut = items.find((item) => item.id === id)?.state === "left out";
-    mark(id, { state: isOut ? "new" : "left out" });
+    const isOut = shown.find((item) => item.id === id)?.state === "left out";
+    mark(id, { state: isOut ? "new" : "left out", isDecided: true });
     // With nothing left to add, why adding failed no longer matters.
     if (!isOut && waiting.length === 1) setFailure(undefined);
   };
@@ -259,9 +284,14 @@ export function ImportPage() {
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)
-    summary = `${listed(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${countDives(toUpdate)} to update`)}${skipped}.`;
+    summary = `${inOneLine(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${countDives(toUpdate)} to update`)}${skipped}.`;
   else if (added + updated > 0)
-    summary = `${listed(added && `${countDives(added)} added`, updated && `${countDives(updated)} updated`)}${skipped}.`;
+    summary = `${inOneLine(added && `${countDives(added)} added`, updated && `${countDives(updated)} updated`)}${skipped}.`;
+
+  let buttonText = `Add ${toAdd} and update ${countDives(toUpdate)}`;
+  if (next) buttonText = LOOKING;
+  else if (toUpdate === 0) buttonText = `Add ${countDives(toAdd)}`;
+  else if (toAdd === 0) buttonText = `Update ${countDives(toUpdate)}`;
 
   return (
     <>
@@ -341,20 +371,16 @@ export function ImportPage() {
             </p>
           )}
           <div className="import-actions">
-            {waiting.length > 0 ? (
+            {waiting.length > 0 || next ? (
               <button
                 type="button"
                 className="button button-main"
-                aria-disabled={busy || !dives}
+                aria-disabled={busy || !dives || next !== undefined}
                 onClick={() => {
-                  if (!busy && dives) add();
+                  if (!busy && dives && !next) add();
                 }}
               >
-                {toUpdate === 0
-                  ? `Add ${countDives(toAdd)}`
-                  : toAdd === 0
-                    ? `Update ${countDives(toUpdate)}`
-                    : `Add ${toAdd} and update ${countDives(toUpdate)}`}
+                {buttonText}
               </button>
             ) : (
               <Link

@@ -25,7 +25,9 @@ says the same, because that import may leave again. `src/core/source.ts` does th
 Choosing a file again whose dive is in the log already offers to update that import, if the file now gives other
 values or readings: because it was exported anew, or because the app has learned to read more of it. The new import
 takes the place of the old one, file and all, under a new id. SSI dives had other keys before the app knew SSI's ids,
-so `formerKey` finds those too, if depth and dive time agree. What was typed stays, as always.
+so `formerKey` finds those too (`src/core/reimport.ts`). Dives at the same time shared one, so if site, depth and dive time
+don't tell which is which, the app says so and leaves the dive out unless told otherwise. The same goes for a file that
+lacks something the log has. What was typed stays, as always.
 
 Some things are taken together: a date with its time and offset, a latitude with its longitude, and training with its course. Tanks
 are matched by their order, and each detail of a tank is taken separately, because the watch knows the
@@ -80,7 +82,7 @@ id in the other app if it has one. Suunto's files don't, so theirs is the watch'
 moment the dive started. SSI's do. Should one lack it, its key is the date and time, or for
 want of a time the date, site, depth and dive time, and a count if that still isn't unique. The dive number is no use:
 adding an older dive may move it along.
-What is corrected in the other app after importing doesn't come through: the dive is already here, so its import stays as it was.
+What is corrected in the other app after importing comes through only when the new file is chosen and the update accepted.
 
 `source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
 An SSI export holds the whole logbook, so each dive gets its own part of it.

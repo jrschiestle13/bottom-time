@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import type { DiveFields } from "./dive";
+import { countedKey, lacks, matchImports } from "./reimport";
+import type { Found, Source } from "./source";
+
+const FORMER = "2009-07-01 09:15";
+const found = (key: string, count: number, fields: DiveFields = {}): Found => ({
+  source: { kind: "ssi", key, fields },
+  series: {},
+  original: "{}",
+  formerKey: countedKey(FORMER, count),
+});
+const old = (id: string, key: string, fields: DiveFields = {}): Source => ({
+  id,
+  kind: "ssi",
+  key,
+  fields,
+});
+const shallow = { maxDepthMeters: 12 };
+const deep = { maxDepthMeters: 30 };
+
+/** The key of each dive in the file, and the id of its import. */
+const pairs = (files: Found[], log: Source[]) =>
+  Object.fromEntries(
+    [...matchImports(files, log)].map(([{ source }, match]) => [
+      source.key,
+      match === "unsure" ? match : match.before.id,
+    ]),
+  );
+
+describe("finding the import of a dive in a file", () => {
+  it("goes by the key, and says whether anything is new", () => {
+    const [same, other] = [found("76", 1, shallow), found("77", 1, deep)];
+    const log = [old("a", "76", shallow), old("b", "77", { ...deep, notes: "Mantas" })];
+    const matches = matchImports([same, other], log);
+    expect(matches.get(same)).toMatchObject({ isCurrent: true, lacksSome: false });
+    expect(matches.get(other)).toMatchObject({ isCurrent: false, lacksSome: true });
+    expect(pairs([found("78", 1)], log)).toEqual({});
+  });
+
+  it("finds one that an earlier version knew by its date and time, also if it was corrected since", () => {
+    expect(pairs([found("76", 1, deep)], [old("a", FORMER, shallow)])).toEqual({ 76: "a" });
+  });
+
+  it("tells dives at the same time apart by what is known of them, and not by their order", () => {
+    const log = [old("a", FORMER, deep), old("b", countedKey(FORMER, 2), shallow)];
+    const files = [found("76", 1, shallow), found("77", 2, deep)];
+    expect(pairs(files, log)).toEqual({ 76: "b", 77: "a" });
+    // One more than there was.
+    const more = [found("80", 1, { maxDepthMeters: 5 }), ...files];
+    expect(pairs(more, log)).toEqual({ 76: "b", 77: "a" });
+  });
+
+  it("never guesses", () => {
+    // Which of the two was imported can't be known, whatever the order.
+    const files = [found("80", 1, shallow), found("76", 2, shallow)];
+    expect(pairs(files, [old("a", FORMER, shallow)])).toEqual({ 76: "unsure", 80: "unsure" });
+    const second = [old("a", countedKey(FORMER, 2))];
+    expect(pairs([found("76", 1), found("77", 2)], second)).toEqual({ 76: "unsure", 77: "unsure" });
+    // Gone from SSI since, or not: one of two.
+    const log = [old("a", FORMER), old("b", countedKey(FORMER, 2))];
+    expect(pairs([found("77", 1)], log)).toEqual({ 77: "unsure" });
+  });
+
+  it("leaves an import to the dive that has its key", () => {
+    const log = [old("a", "76", shallow)];
+    expect(pairs([found("80", 1, shallow), found("76", 2, shallow)], log)).toEqual({ 76: "a" });
+  });
+
+  it("sees when something would be lost, however deep inside", () => {
+    expect(lacks({ tanks: [{ startBar: 200 }] }, { tanks: [{ startBar: 190, endBar: 50 }] })).toBe(
+      false,
+    );
+    expect(lacks({ tanks: [{ startBar: 200 }] }, { tanks: [{ endBar: 50 }] })).toBe(true);
+    expect(lacks({ buddies: ["Ann", "Bo"] }, { buddies: ["Ann"] })).toBe(true);
+  });
+});

@@ -1,6 +1,7 @@
 import type { DiveFields } from "./dive";
 import { isNumber, type Loose, object, plausible, plausibleTank } from "./loose";
 import { roundDegrees } from "./places";
+import { countedKey } from "./reimport";
 import type { Found, ReadResult } from "./source";
 
 // SSI's numbers for what is chosen from a list. How they are known: docs/research.md.
@@ -40,7 +41,7 @@ export function readSsi(file: unknown): ReadResult {
   const numbered = (key: string) => {
     const repeat = (repeats.get(key) ?? 0) + 1;
     repeats.set(key, repeat);
-    return repeat > 1 ? `${key} again ${repeat}` : key;
+    return countedKey(key, repeat);
   };
   const found: Found[] = [];
   let characters = 0;
