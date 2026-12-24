@@ -183,6 +183,8 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const wildlifeBox = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
+  /** Whether it was last saved with the button at the top, so what went wrong is said there. */
+  const [fromTop, setFromTop] = useState(false);
   const shown = useRef(true);
 
   if (shownUnits !== units) {
@@ -221,10 +223,23 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     form.current?.querySelector("textarea")?.focus();
   };
 
+  // Enter in a field saves too, far from where a problem is said. A marked field says more itself.
+  const problemLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (problem && !form.current?.querySelector('[aria-invalid="true"]')) {
+      problemLine.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [problem]);
+
   // Take the reader to the first mistake, once it is on the page.
   const [refusals, setRefusals] = useState(0);
   useEffect(() => {
-    if (refusals) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (!refusals) return;
+    const mistake = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    mistake?.focus();
+    // It may have the focus already, which scrolls nothing.
+    // With its label, and what is wrong with it below.
+    (mistake?.closest(".field") ?? mistake)?.scrollIntoView({ block: "nearest" });
   }, [refusals]);
 
   // After "Save and add the next", carry on typing.
@@ -264,14 +279,22 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     if ("errors" in result || errors.entryTime) {
       setErrors(errors);
       setRefusals((count) => count + 1);
-      setProblem("Not saved yet. Fix the fields marked above.");
+      setProblem("Not saved yet. Fix the marked fields.");
       if (Object.keys(errors).some((key) => !COMMON.includes(key as FieldKey))) {
         setOpen(true);
       }
       return;
     }
+    // Another field may have put it right.
+    setErrors({});
     attempt("saved", () => onSave(result.fields, another));
   };
+
+  const whatWentWrong = problem && (
+    <p role="alert" className="form-problem" ref={problemLine}>
+      {problem}
+    </p>
+  );
 
   const text = (key: TextKey, label: string, props: Partial<TextProps> = {}) => (
     <TextField
@@ -311,6 +334,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        setFromTop(false);
         save(false);
       }}
     >
@@ -336,6 +360,23 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
         )}
         <UnitsSwitch />
       </div>
+      {/* Stays in view, so that a small change takes no scrolling. */}
+      {onDelete && (
+        <div className="form-save">
+          <button
+            type="button"
+            className="button"
+            aria-disabled={busy}
+            onClick={() => {
+              setFromTop(true);
+              save(false);
+            }}
+          >
+            Save dive
+          </button>
+          {fromTop && whatWentWrong}
+        </div>
+      )}
 
       <div className="fields">
         {text("siteName", "Dive site", {
@@ -447,11 +488,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
         </Group>
       </details>
 
-      {problem && (
-        <p role="alert" className="form-problem">
-          {problem}
-        </p>
-      )}
+      {!fromTop && whatWentWrong}
       <div className="form-actions">
         <button type="submit" className="button button-main" aria-disabled={busy}>
           Save dive
@@ -463,8 +500,10 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
             aria-disabled={busy}
             onClick={() => {
               // Asking during a save would be for nothing.
-              if (!busy && window.confirm("Delete this dive for good?"))
+              if (!busy && window.confirm("Delete this dive for good?")) {
+                setFromTop(false);
                 attempt("deleted", onDelete);
+              }
             }}
           >
             Delete dive
