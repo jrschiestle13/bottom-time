@@ -197,11 +197,23 @@ function readPlace(site: Loose) {
   };
 }
 
-/** SSI writes some names in capitals, and some in its own way. */
-function countryOf(code: unknown) {
+/** Named as in `data/dive-sites`, where a browser says it in another way. */
+const COUNTRIES = new Map([
+  ["CZ", "Czech Republic"],
+  ["LC", "Saint Lucia"],
+  ["MM", "Myanmar"],
+  ["TR", "Turkey"],
+  ["VC", "Saint Vincent and the Grenadines"],
+]);
+
+/** By the code, since SSI writes some names in capitals, and some in its own way. */
+export function countryOf(code: unknown): string | undefined {
   // ZZ stands for an unknown one.
   if (typeof code !== "string" || !/^[A-Z]{2}$/.test(code) || code === "ZZ") return undefined;
-  return new Intl.DisplayNames("en", { type: "region", fallback: "none" }).of(code);
+  return (
+    COUNTRIES.get(code) ??
+    new Intl.DisplayNames("en", { type: "region", fallback: "none" }).of(code)
+  );
 }
 
 const idsIn = (list: unknown) => (Array.isArray(list) ? list : []).map(idOf).filter(Boolean);

@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import { readFile } from "./read";
+import { readSites } from "./sites";
 import { carriersOf, withOthers } from "./source";
+import { countryOf } from "./ssi";
 
 const content = readFileSync("fixtures/ssi/export.json", "utf8");
 const made = logbook.filter(({ ssi }) => ssi);
@@ -436,5 +438,21 @@ describe("reading an SSI export", () => {
     expect(readFile(`${start}}`)).toEqual({ problem: expect.stringContaining("damaged") });
     const empty = `${start},"responses":{"get_divelog":{"logbook_details":[]}}}`;
     expect(readFile(empty)).toEqual({ problem: expect.stringContaining("no dives") });
+  });
+
+  it("gives each country the name it has in the database of dive sites", () => {
+    const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+    const names = letters.flatMap((one) => letters.map((two) => countryOf(one + two)));
+    const sites = readSites(readFileSync("data/dive-sites/sites.tsv", "utf8"));
+    const countries = new Set(sites.flatMap(({ country }) => country ?? []));
+    expect(countries.size).toBeGreaterThan(80);
+    expect([...countries].filter((country) => !names.includes(country))).toEqual([]);
+    expect(["CZ", "LC", "MM", "TR", "VC"].map(countryOf)).toEqual([
+      "Czech Republic",
+      "Saint Lucia",
+      "Myanmar",
+      "Turkey",
+      "Saint Vincent and the Grenadines",
+    ]);
   });
 });
