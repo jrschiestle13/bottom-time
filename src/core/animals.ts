@@ -1,0 +1,99 @@
+import { type Dive, type DiveFields, LICENCES, type Species } from "./dive";
+import { oldestFirst, plain } from "./logbook";
+
+/** An animal seen on one or more dives, going by its name. */
+export interface Animal {
+  key: string;
+  name: string;
+  /** What was chosen for any of its sightings. */
+  species: Species | undefined;
+  /** The latest first. */
+  dives: Dive[];
+}
+
+/** The same animal, however it was capitalised. */
+export const animalKey = (name: string) => plain(name).replace(/\s+/g, " ");
+
+/** Everything ever seen, the most recently seen first. */
+export function animalsIn(dives: Dive[]): Animal[] {
+  const animals = new Map<string, Animal>();
+  for (const dive of oldestFirst(dives).toReversed()) {
+    for (const { name, species } of dive.wildlife ?? []) {
+      const key = animalKey(name);
+      const animal = animals.get(key);
+      if (!animal) {
+        animals.set(key, { key, name, species, dives: [dive] });
+        continue;
+      }
+      animal.species ??= species;
+      if (!animal.dives.includes(dive)) animal.dives.push(dive);
+    }
+  }
+  return [...animals.values()];
+}
+
+/** The animals of a dive with a species chosen for one of them, or taken away. */
+export function withSpecies(
+  wildlife: DiveFields["wildlife"] = [],
+  key: string,
+  species: Species | undefined,
+): DiveFields["wildlife"] {
+  return wildlife.map((animal) =>
+    animalKey(animal.name) === key ? { name: animal.name, ...(species && { species }) } : animal,
+  );
+}
+
+/** Animals seen before with a word that starts like this, for finishing the last line of a list. */
+export function knownAnimals(animals: Animal[], list: string): string[] {
+  const listed = list.split("\n").map(animalKey);
+  const typed = listed.pop() ?? "";
+  const query = typed.trim();
+  if (query.length < 2) return [];
+  return animals
+    .filter(({ key }) => key !== query && !listed.includes(key) && ` ${key}`.includes(` ${query}`))
+    .slice(0, 4)
+    .map(({ name }) => name);
+}
+
+/** A species that iNaturalist suggests for a name. */
+export interface Suggestion extends Species {
+  /** Its common name, or the Latin one if it has none. */
+  name: string;
+}
+
+type Loose = Record<string, unknown>;
+const object = (value: unknown): Loose =>
+  typeof value === "object" && value !== null ? (value as Loose) : {};
+const words = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** Reads the answer of iNaturalist's species search. Pictures that may not be shown are left out. */
+export function readSuggestions(answer: unknown): Suggestion[] {
+  const { results } = object(answer);
+  if (!Array.isArray(results)) return [];
+  return results.flatMap((result): Suggestion[] => {
+    const taxon = object(result);
+    const latin = words(taxon.name);
+    // Viruses are the ones without a group of their own.
+    if (typeof taxon.id !== "number" || !latin || !words(taxon.iconic_taxon_name)) return [];
+    const photo = readPhoto(object(taxon.default_photo));
+    return [
+      {
+        taxonId: taxon.id,
+        name: words(taxon.preferred_common_name) || latin,
+        latin,
+        ...(photo && { photo }),
+      },
+    ];
+  });
+}
+
+function readPhoto(photo: Loose): Species["photo"] {
+  const code = words(photo.license_code).toUpperCase().replace("-", " ");
+  const licence = LICENCES.find((known) => known === code);
+  const url = words(photo.medium_url);
+  // "(c) Someone, some rights reserved (CC BY), uploaded by Someone"
+  const credit = words(photo.attribution);
+  const by = /^\(c\) (.+?), (?:some|no) rights reserved/.exec(credit)?.[1] ?? credit;
+  const stored = url.startsWith("https://inaturalist-open-data.s3.amazonaws.com/photos/");
+  return licence && stored && by ? { url, by, licence } : undefined;
+}

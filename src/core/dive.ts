@@ -16,6 +16,28 @@ export const tankSchema = z.strictObject({
   endBar: pressure.optional(),
 });
 
+/** Licences that allow showing a picture here, with credit. Not the ones that forbid changing it. */
+export const LICENCES = ["CC0", "CC BY", "CC BY-SA", "CC BY-NC", "CC BY-NC-SA"] as const;
+
+/** Which species an animal is, as chosen from iNaturalist by the diver. */
+const speciesSchema = z.strictObject({
+  taxonId: z.number().int().positive(),
+  latin: text,
+  /** Someone else's picture of one, always shown with its credit. */
+  photo: z
+    .strictObject({
+      // Only iNaturalist's public picture store, whatever a restored backup says.
+      url: z
+        .string()
+        .regex(/^https:\/\/inaturalist-open-data\.s3\.amazonaws\.com\/photos\/\d+\/\w+\.\w+$/),
+      by: text,
+      licence: z.enum(LICENCES),
+    })
+    .optional(),
+});
+
+export type Species = z.infer<typeof speciesSchema>;
+
 /**
  * What can be recorded about a dive. See docs/data-model.md for the full plan.
  *
@@ -65,8 +87,8 @@ export const diveFieldsSchema = z.strictObject({
   buddies: z.array(text).optional(),
   guide: text.optional(),
   diveCenter: text.optional(),
-  /** Objects, so a count or a link to a reference record can be added later. */
-  wildlife: z.array(z.strictObject({ name: text })).optional(),
+  /** The name is the diver's own words, and stays that way when a species is chosen. */
+  wildlife: z.array(z.strictObject({ name: text, species: speciesSchema.optional() })).optional(),
 
   rating: z.number().int().min(1).max(5).optional(),
   notes: text.optional(),

@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { animalsIn, knownAnimals } from "../core/animals";
 import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
@@ -148,6 +149,13 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
+  const { dives = [] } = useLog();
+  const known = useMemo(() => animalsIn(dives), [dives]);
+  // The line being typed, going by the end of the list.
+  const seen = draft.texts.wildlife.split("\n");
+  seen.pop();
+  const animals = knownAnimals(known, draft.texts.wildlife);
+  const animalsId = useId();
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const shown = useRef(true);
@@ -342,6 +350,33 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
         <Group title="People and wildlife">
           {text("buddies", "Buddies", { rows: 3, hint: "One on each line" })}
           {text("wildlife", "Seen", { rows: 3, hint: "One on each line" })}
+          {animals.length > 0 && (
+            <div className="field-wide form-sites">
+              <span id={animalsId}>Seen before:</span>
+              <ul aria-labelledby={animalsId}>
+                {animals.map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={(event) => {
+                        // The field itself is just before this.
+                        const field = event.currentTarget.closest(".form-sites");
+                        const box = field?.previousElementSibling?.querySelector("textarea");
+                        change(
+                          setText(draft, "wildlife", `${[...seen, name].join("\n")}\n`),
+                          "wildlife",
+                        );
+                        box?.focus();
+                      }}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {text("guide", "Guide")}
           {text("diveCenter", "Dive centre")}
         </Group>
