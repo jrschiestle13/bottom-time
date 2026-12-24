@@ -1,6 +1,8 @@
 .title {
   /* The larger the letters, the further their tails hang down. */
   padding: var(--space-3) var(--gutter) max(var(--space-4), 0.2em);
+  /* Large as it is. Larger, it would break within a word. */
+  text-size-adjust: 100%;
 }
 
 .title-long {
@@ -74,6 +76,8 @@
 
 .stats dd {
   font-size: var(--text-stat);
+  /* Large as it is, too. */
+  text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-name);
   line-height: 1;

@@ -42,9 +42,11 @@
   list-style: none;
 }
 
+/* Columns. With larger text on a phone, what doesn't fit goes below rather than break a name within a word. */
 .globe-row,
 .globe-dive {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   width: 100%;
@@ -57,16 +59,29 @@
   font: inherit;
   text-align: left;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .globe-row {
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr) 4.5em 4em;
+  --count: 4.5em;
+  --depth: 4em;
+  --bar: 5 / 11;
   cursor: pointer;
 }
 
-.globe-dive {
-  grid-template-columns: minmax(0, 1fr) 7em 4em;
+.globe-row > :first-child,
+.globe-dive > :first-child {
+  flex: 1 1 min-content;
+  min-width: 0;
+}
+
+.globe-row > :nth-child(3) {
+  width: var(--count);
+  min-width: min-content;
+}
+
+.globe-dive > :nth-child(2) {
+  width: 7em;
 }
 
 .globe-page small {
@@ -86,10 +101,15 @@
 
 .globe-bar {
   container-type: inline-size;
+  /* Its share of what the numbers leave. */
+  width: calc((100% - var(--count) - var(--depth) - 3 * var(--space-2)) * var(--bar));
 }
 
 .globe-depth {
+  min-width: var(--depth, 4em);
+  margin-left: auto;
   text-align: right;
+  white-space: nowrap;
 }
 
 .globe-list {
@@ -137,6 +157,11 @@
   background: var(--bg);
   color: inherit;
   cursor: pointer;
+}
+
+/* Without a line of text to stand on, which larger text would move. */
+.globe-size svg {
+  display: block;
 }
 
 .globe-size path {
@@ -230,7 +255,9 @@
   }
 
   .globe-row {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr) 4.2em 3.8em;
+    --count: 4.2em;
+    --depth: 3.8em;
+    --bar: 4 / 11;
   }
 
   .globe-large {
