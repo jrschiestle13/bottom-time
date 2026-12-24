@@ -74,6 +74,7 @@ id in the other app if it has one. Suunto's files don't, so theirs is the watch'
 moment the dive started. SSI's do. Should one lack it, its key is the date and time, or for
 want of a time the date, site, depth and dive time, and a count if that still isn't unique. The dive number is no use:
 adding an older dive may move it along.
+What is corrected in the other app after importing doesn't come through: the dive is already here, so its import stays as it was.
 
 `source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
 An SSI export holds the whole logbook, so each dive gets its own part of it.

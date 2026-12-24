@@ -155,7 +155,7 @@ function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {
     source: {
       kind: "ssi",
       // Without an id, never the dive's number, which can move to another dive when an older one is added.
-      key: idOf(get("id")) || `${date ?? "?"} ${entryTime ?? about}`,
+      key: idOf(told(get("id"))) || `${date ?? "?"} ${entryTime ?? about}`,
       fields: plausible(fields),
     },
     series: {},
@@ -170,7 +170,7 @@ function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {
 }
 
 /** What the diver wrote about their gear is mostly the suit. Anything else has no field. */
-const SUIT = /suit|short(y|ie)|\dmm/i;
+const SUIT = /suit|short(y|ie)|\d ?mm/i;
 
 /** SSI has the rest of a buddy's address book entry too. Their contact details have no place in a dive log. */
 const whoIs = (buddy: Loose | undefined): Loose[] =>
@@ -182,8 +182,10 @@ function readPlace(site: Loose) {
     const words = text(site[`odin_dive_sites_${name}`]);
     return words === "undefined" ? undefined : words;
   };
-  const [latitude, longitude] = [told(site.odin_dive_sites_lat), told(site.odin_dive_sites_lon)];
-  const isPlaced = latitude !== undefined && longitude !== undefined;
+  // Half a position is none, so what isn't given is as impossible as what can't be.
+  const latitude = told(site.odin_dive_sites_lat) ?? Number.NaN;
+  const longitude = told(site.odin_dive_sites_lon) ?? Number.NaN;
+  const isPlaced = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
   return {
     place: get("areas_name") ?? get("regions_name") ?? get("meta_area") ?? get("meta_region"),
     country: countryOf(site.odin_countries_code_iso) ?? get("meta_country"),

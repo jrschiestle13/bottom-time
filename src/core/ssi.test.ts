@@ -161,6 +161,38 @@ describe("reading an SSI export", () => {
     });
   });
 
+  it.each([
+    ["var_watertype_id", "waterType", { 4: "fresh", 5: "salt", 6: undefined }],
+    ["var_entry_id", "entryType", { 21: "shore", 22: "boat", 23: undefined }],
+    ["var_current_id", "current", { 6: "none", 7: "light", 8: "strong", 9: undefined }],
+    ["var_tanktype_id", "tanks", { 19: [{ material: "steel" }], 20: [{ material: "aluminium" }] }],
+  ] as const)("knows what SSI's numbers for %s mean", (name, field, meanings) => {
+    for (const [number, meaning] of Object.entries(meanings)) {
+      const { fields } = full({}, { [`odin_user_log_${name}`]: Number(number) }).source;
+      expect(fields[field]).toEqual(meaning);
+    }
+  });
+
+  it("doesn't take 0 for SSI's own id", () => {
+    expect(full({}, { odin_user_log_id: 0 }).source.key).not.toBe("0");
+  });
+
+  it("takes only a suit for a suit", () => {
+    const suit = (gear: string) =>
+      full({}, { odin_user_log_gear_details: gear }).source.fields.suit;
+    for (const gear of ["Green drysuit", "Green shorty", "Green shortie", "7 mm green neoprene"]) {
+      expect(suit(gear)).toBe(gear);
+    }
+    expect(suit("Green long fins")).toBeUndefined();
+  });
+
+  it("rounds a position, and leaves it out when half of it can't be right", () => {
+    const { latitude } = full({ odin_dive_sites_lat: 1.23456789 }).source.fields;
+    expect(latitude).toBe(1.23457);
+    const { fields } = full({ odin_dive_sites_lat: 95 }).source;
+    expect([fields.latitude, fields.longitude]).toEqual([undefined, undefined]);
+  });
+
   it("keeps a buddy's name, and none of their contact details, in whatever form they come", () => {
     const { original, others } = full();
     expect(original).toContain("Someone");
@@ -172,6 +204,10 @@ describe("reading an SSI export", () => {
   });
 
   it("takes the closest name for where a site is, and the country by its code", () => {
+    const area = { odin_dive_sites_meta_area: "Rock Islands" };
+    const region = { odin_dive_sites_regions_name: "Koror" };
+    expect(full({ ...area, ...region }).source.fields.place).toBe("Koror");
+    expect(full(area).source.fields.place).toBe("Rock Islands");
     const { fields } = full({
       odin_dive_sites_areas_name: "Peleliu",
       odin_dive_sites_regions_name: "Palau",
