@@ -235,9 +235,12 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   const { combined = [], cleared = [], differentFrom = [], ...typed } = dive.fields;
   const sourcesOf = (ids: string[]) => dive.sources.filter(({ id }) => ids.includes(id));
   // After a backup was restored, two parts can name one import. It goes with the last of them.
-  const named = combined.filter((other) => other !== part).flatMap((other) => other.sources);
-  const leaving = part.sources.filter((id) => !named.includes(id));
-  const left = dive.sources.filter(({ id }) => !leaving.includes(id));
+  // Not by its id, which two parts can share as well.
+  const others = combined.filter((other) => other !== part);
+  const leaving = dive.sources
+    .filter(({ id }) => part.sources.includes(id))
+    .filter(({ id }) => !others.some((other) => other.sources.includes(id)));
+  const left = dive.sources.filter((source) => !leaving.includes(source));
 
   const theirs = shownFields(part.fields, sourcesOf(part.sources));
   // If half of a position was changed since, neither half leaves.
@@ -256,22 +259,19 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   };
   // Another part may have something for the gaps this leaves.
   const gaps = part.filled.filter(leaves);
-  const others = combined
-    // Not by its id, which two parts can share after a backup was restored.
-    .filter((other) => other !== part)
-    .map((other) => {
-      const own = { fields: other.fields, sources: sourcesOf(other.sources) };
-      const next = fillGaps({ fields, sources: left }, own);
-      const filled = next.filled.filter((key) => gaps.includes(key));
-      const { cleared: nextCleared = [] } = next.fields;
-      const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
-      fields = {
-        ...fields,
-        ...pick(next.fields, filled),
-        ...(nowCleared.length > 0 && { cleared: nowCleared }),
-      };
-      return { ...other, filled: [...new Set([...other.filled, ...filled])] };
-    });
+  const remaining = others.map((other) => {
+    const own = { fields: other.fields, sources: sourcesOf(other.sources) };
+    const next = fillGaps({ fields, sources: left }, own);
+    const filled = next.filled.filter((key) => gaps.includes(key));
+    const { cleared: nextCleared = [] } = next.fields;
+    const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
+    fields = {
+      ...fields,
+      ...pick(next.fields, filled),
+      ...(nowCleared.length > 0 && { cleared: nowCleared }),
+    };
+    return { ...other, filled: [...new Set([...other.filled, ...filled])] };
+  });
   return {
     from: [versionOf(dive)],
     to: [
@@ -280,12 +280,12 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
         fields: {
           ...fields,
           differentFrom: alsoDifferent(differentFrom, id),
-          ...(others.length > 0 && { combined: others }),
+          ...(remaining.length > 0 && { combined: remaining }),
         },
         sources: idsOf(left),
       },
       // An import that was in the log before a backup was restored isn't here.
-      { id, fields: part.fields, sources: idsOf(sourcesOf(leaving)) },
+      { id, fields: part.fields, sources: idsOf(leaving) },
     ],
   };
 }
