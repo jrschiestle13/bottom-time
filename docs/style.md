@@ -90,6 +90,16 @@ One giant thing per screen; everything around it is small. The jump in size is t
 other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off,
 except in suggestions while typing, which mustn't push the form away.
 
+## Logo
+
+The dial of a dive, with ticks that stop short of a B, and a diver at the bottom of it. The files are
+the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks below 48 px.
+
+- Header: logo and name, or the logo alone on a phone. Browser tab: the small logo.
+- Home screen: `apple-touch-icon.png`, the large logo at 180 px. Render it again when that changes.
+- Page titles and running text: the name alone.
+- Always on its own dark square, in light and dark. Never redraw it in other colours.
+
 ## Shape and layout
 
 - Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills.
