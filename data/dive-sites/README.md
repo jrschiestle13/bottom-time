@@ -4,8 +4,9 @@
 where they are and their positions. **None of it is for navigation.**
 
 They come from [OpenDiving Commons](https://github.com/opendiving/opendiving-commons), as of 20 December 2026
-(commit `1794e893`), and are changed only in form: one line for each site, five decimals, and some countries
-named as divers name them.
+(commit `1794e893`). Changed here: one line for each site, five decimals, some countries named as divers name
+them, and four sites left out that were there twice. Depths, the type of water, and the source and licence of each
+single site are left out too, so look those up there.
 
 ## Licence
 
@@ -21,7 +22,7 @@ share your version of the database under the same licence.
 - [NOAA Florida Keys National Marine Sanctuary](https://floridakeys.noaa.gov/mbuoy/) and
   [NOAA Thunder Bay National Marine Sanctuary](https://thunderbay.noaa.gov/), public domain
 - [Florida Fish and Wildlife Conservation Commission (FWC-FWRI)](https://github.com/opendiving/opendiving-commons/tree/main/sources/fwc-artificial-reefs),
-  public domain, with [its metadata](https://github.com/opendiving/opendiving-commons/blob/main/sources/fwc-artificial-reefs/metadata.xml)
+  public domain, with [its metadata](fwc-metadata.xml), which has to go along with it
 
 ## A newer copy, or a missing site
 

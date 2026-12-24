@@ -17,11 +17,15 @@ const MOST = 4;
 const NEAR_KM = 1;
 const FAR_KM = 300;
 
-/** Reads `data/dive-sites/sites.tsv`. */
+const HEADER = ["name", "place", "country", "latitude", "longitude", "other names"].join("\t");
+
+/** Reads `data/dive-sites/sites.tsv`. Throws for anything else, such as a page that says it isn't there. */
 export function readSites(table: string): KnownSite[] {
-  return table
-    .split("\n")
-    .slice(1)
+  const lines = table.split("\n");
+  const header = lines.indexOf(HEADER);
+  if (header === -1) throw new Error("This is not the table of dive sites.");
+  return lines
+    .slice(header + 1)
     .filter(Boolean)
     .map((line) => {
       const [siteName = "", place, country, latitude, longitude, others = ""] = line.split("\t");

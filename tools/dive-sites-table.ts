@@ -1,5 +1,5 @@
 /** What is used of a record in OpenDiving Commons. */
-export interface Record {
+export interface SiteRecord {
   geometry: { coordinates: number[] };
   properties: { name: string; location?: { name?: string }; other_names?: string[] };
 }
@@ -14,11 +14,16 @@ const COUNTRIES = new Map([
 ]);
 const CARIBBEAN_NETHERLANDS = ["Bonaire", "Saba", "Sint Eustatius"];
 
+/** The table is also a file of its own on every deployment, so its licence goes with it. */
+const NOTICE =
+  "# © OpenDiving Commons contributors, © OpenStreetMap contributors. Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/";
 const HEADER = ["name", "place", "country", "latitude", "longitude", "other names"];
 
 /** One line for each site, so that a new copy shows what changed. */
-export function tableOf(records: Record[]): string {
-  const locations = records.map(({ properties }) => (properties.location?.name ?? "").split(", "));
+export function tableOf(records: SiteRecord[]): string {
+  const locations = records.map(({ properties }) =>
+    oneLine(properties.location?.name ?? "").split(", "),
+  );
   const countries = new Set([
     ...locations.filter((parts) => parts.length > 1).map((parts) => parts.at(-1)),
     ...COUNTRIES.keys(),
@@ -39,7 +44,7 @@ export function tableOf(records: Record[]): string {
     return [oneLine(properties.name), place, country, latitude, longitude, others].join("\t");
   });
   // Mapped twice at the same spot.
-  return `${[HEADER.join("\t"), ...new Set(lines.sort())].join("\n")}\n`;
+  return `${[NOTICE, HEADER.join("\t"), ...new Set(lines.sort())].join("\n")}\n`;
 }
 
 const oneLine = (text: string) => text.replace(/[\s|]+/g, " ").trim();

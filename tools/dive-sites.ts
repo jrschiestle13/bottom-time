@@ -1,6 +1,6 @@
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Record, tableOf } from "./dive-sites-table.ts";
+import { type SiteRecord, tableOf } from "./dive-sites-table.ts";
 
 // Makes data/dive-sites/sites.tsv from a copy of https://github.com/opendiving/opendiving-commons.
 
@@ -10,7 +10,7 @@ if (!from) {
   process.exit(1);
 }
 const files = globSync("sites/**/*.geojson", { cwd: from }).sort();
-const records = files.map((file): Record => JSON.parse(readFileSync(join(from, file), "utf8")));
+const records = files.map((file): SiteRecord => JSON.parse(readFileSync(join(from, file), "utf8")));
 const table = tableOf(records);
 writeFileSync(new URL("../data/dive-sites/sites.tsv", import.meta.url), table);
-console.log(`${table.trim().split("\n").length - 1} sites from ${files.length} records.`);
+console.log(`${table.trim().split("\n").length - 2} sites from ${files.length} records.`);

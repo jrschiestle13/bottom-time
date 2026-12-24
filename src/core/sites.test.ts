@@ -21,7 +21,7 @@ const SITES = readSites(
     record("Blue Hole", "Gozo, Malta", [36.0514, 14.1893]),
     record("The Blue Hole Wall", "Belize, Belize", [17.3158, -87.5347]),
     record("SS Thistlegorm\t(wreck)", "South Sinai, Egypt", [27.8140921, 33.920048]),
-    record("Salt Pier", "Bonaire, Netherlands", [12.0836, -68.2836]),
+    record("Salt Pier", "Bonaire,\tNetherlands\n", [12.0836, -68.2836]),
     record("Molasses Reef", "Florida, United States of America", [25.0101, -80.3765]),
     record("Somewhere", "Egypt", [27, 34]),
   ]),
@@ -38,6 +38,10 @@ describe("the table of sites", () => {
     expect(where("Salt Pier")).toEqual(["Bonaire", "Caribbean Netherlands"]);
     expect(where("Molasses Reef")).toEqual(["Florida", "United States"]);
     expect(where("Somewhere")).toEqual([undefined, "Egypt"]);
+  });
+
+  it("is not mistaken for a page that says it isn't there", () => {
+    expect(() => readSites("<!doctype html>\n<title>Bottom Time</title>\n")).toThrow();
   });
 
   it("holds every site in the file that comes with the app", () => {

@@ -130,8 +130,6 @@ already in the owner's SSI log could share the site as well. Unverified with the
   [Natural Earth](https://www.naturalearthdata.com) (public domain): rows 2.6 degrees apart
   from 58 south to 82 north, with a dot every 2.6 / cos(latitude) degrees, rounded so that a whole number goes
   round. They are about equally far apart everywhere, and kept where they fall on land.
-- **Dive sites:** OpenStreetMap has some, tagged `sport=scuba_diving`. Useful for suggestions, not
-  complete.
 
 ## Dive sites
 

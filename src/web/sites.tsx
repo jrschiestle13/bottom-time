@@ -34,6 +34,6 @@ export const SiteCredits = () => (
     target="_blank"
     rel="noreferrer"
   >
-    © OpenDiving Commons, OpenStreetMap contributors
+    © OpenDiving Commons, OpenStreetMap contributors (ODbL)
   </a>
 );
