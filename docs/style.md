@@ -11,6 +11,7 @@ never raw values. (`index.html` repeats the two page colours for the browser's o
 These are the approved mock-ups, on made-up dives. Take the layout and the feel from them. **Where a
 picture and a rule below disagree, the rule wins.** Known differences:
 
+- The header has only the name, from before there was a logo.
 - "Add dive" is drawn too short, and the slider too thin and rounded, for the touch and corner rules.
 - "Send to SSI" is drawn as a solid block. It is a secondary button, so it gets an outline.
 - The dial's deepest blues are brighter in the app: the drawn ones were too faint on black.
