@@ -15,6 +15,8 @@ interface Sample {
   Latitude?: number;
   Longitude?: number;
   EHPE?: number;
+  Temperature?: number;
+  DiveEvents?: { State?: { Type: string }; Notify?: { Active: boolean; Type: string } };
 }
 
 describe("fixtures", () => {
@@ -101,6 +103,56 @@ describe("fixtures", () => {
       expect(errors[0]).toBeGreaterThan(20);
       expect(errors.at(-1)).toBeLessThan(10);
       expect(Number.isInteger(full.Header.DiveTime)).toBe(false);
+    });
+
+    it("a watch that cools down after the dive", () => {
+      const waters = ({ Samples }: typeof full, from: number, to: number) => {
+        const start = Date.parse(Samples[0]?.TimeISO8601 ?? "");
+        return Samples.flatMap(({ TimeISO8601, Temperature }) => {
+          const second = (Date.parse(TimeISO8601) - start) / 1000;
+          return Temperature && second >= from && second < to ? [Temperature] : [];
+        });
+      };
+      const { DiveTime } = full.Header;
+      const during = Math.min(...waters(full, 0, DiveTime));
+      expect(Math.min(...waters(full, DiveTime, 9999))).toBeLessThan(during - 0.5);
+      // Every second in this one, as from a real watch.
+      expect(waters(full, 100, 200)).toHaveLength(100);
+    });
+
+    it("a thermometer that is slow to follow", () => {
+      const coldest = Math.min(
+        ...full.Samples.flatMap(({ Temperature }) => Temperature ?? []).slice(0, 1200),
+      );
+      const when = (is: (sample: Sample) => boolean) =>
+        Date.parse(full.Samples.find(is)?.TimeISO8601 ?? "");
+      const deepest = Math.max(...full.Samples.map(({ Depth }) => Depth ?? 0));
+      const late =
+        when(({ Temperature }) => Temperature === coldest) - when(({ Depth }) => Depth === deepest);
+      expect(late).toBeGreaterThan(60_000);
+    });
+
+    it("satellite fixes some metres from the end of the route", () => {
+      const end = full.Samples.findLast(({ DiveRoute }) => DiveRoute)?.DiveRoute;
+      const degrees = (value = 0) => (value * 180) / Math.PI;
+      const fixes = full.Samples.filter(({ Latitude }) => Latitude !== undefined);
+      for (const { Latitude, Longitude } of fixes) {
+        const north = (degrees(Latitude) - 12.1044) * 111_320 - (end?.Y ?? 0);
+        const east =
+          (degrees(Longitude) + 68.2889) * 111_320 * Math.cos((12.1044 * Math.PI) / 180) -
+          (end?.X ?? 0);
+        expect(Math.hypot(north, east)).toBeGreaterThan(9);
+        expect(Math.hypot(north, east)).toBeLessThan(21);
+      }
+      expect(fixes.length).toBeGreaterThan(2);
+    });
+
+    it("a safety stop that is announced, begins and ends", () => {
+      const events = full.Samples.flatMap(({ DiveEvents }) => {
+        const { State, Notify } = DiveEvents ?? {};
+        return State?.Type ?? (Notify?.Active ? Notify.Type : []);
+      });
+      expect([...new Set(events)]).toEqual(["Safety Stop Ahead", "At Safety Stop", "Stop done"]);
     });
 
     it("a route in some files and not in others", () => {

@@ -16,9 +16,9 @@
       "longitude": -68.2889
     },
     "route": {
-      "points": 266,
-      "eastMost": 0,
-      "northMost": 45
+      "points": 2636,
+      "eastMost": -0.07788430154323578,
+      "northMost": 44.999996185302734
     }
   },
   {
@@ -38,9 +38,9 @@
       "longitude": -68.2816
     },
     "route": {
-      "points": 380,
-      "eastMost": 120,
-      "northMost": 80
+      "points": 378,
+      "eastMost": 119.99950408935547,
+      "northMost": 79.99968719482422
     }
   },
   {
@@ -69,9 +69,9 @@
       "longitude": -156.0545
     },
     "route": {
-      "points": 290,
-      "eastMost": 25,
-      "northMost": 10
+      "points": 288,
+      "eastMost": 24.999629974365234,
+      "northMost": 9.999959945678711
     }
   },
   {
@@ -87,9 +87,9 @@
       "longitude": 147.6219
     },
     "route": {
-      "points": 242,
-      "eastMost": 70,
-      "northMost": 55
+      "points": 240,
+      "eastMost": 69.99987030029297,
+      "northMost": 54.99589538574219
     }
   }
 ]

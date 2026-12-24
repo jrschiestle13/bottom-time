@@ -7,6 +7,12 @@ export interface Watch {
   tank?: { start: number; end: number };
   /** Size of the swim in metres, when the watch recorded a route. */
   route?: { east: number; north: number };
+  /** As often as a real watch writes temperature and route, which makes a large file. Otherwise every 10 seconds. */
+  everySecond?: boolean;
+  /** Metres and seconds up and down over land, which a real watch gives for some dives and not for others. */
+  climb?: number;
+  /** What the diver answered when the watch asked how it was, from 1 to 5. */
+  feeling?: number;
 }
 
 /** What only the SSI app knows. Its times are whole minutes, and can be a few off the watch's. */
@@ -282,6 +288,9 @@ export const logbook: MadeUpDive[] = [
       file: "bonaire-1-tank-and-route",
       tank: { start: 208, end: 74 },
       route: { east: -140, north: 90 },
+      everySecond: true,
+      climb: 10,
+      feeling: 4,
     },
     ssi: { site: 9010, minutesLate: 2, animals: [9101], weightKg: 6 },
   },
