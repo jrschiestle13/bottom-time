@@ -88,6 +88,7 @@ describe("reading an SSI export", () => {
         minWaterTempCelsius: 26,
         maxWaterTempCelsius: 27,
         waterType: "salt",
+        purpose: "fun",
         weightKilograms: 5,
         tanks: [
           {
@@ -172,6 +173,7 @@ describe("reading an SSI export", () => {
 
   it.each([
     ["var_watertype_id", "waterType", { 4: "fresh", 5: "salt", 6: undefined }],
+    ["var_divetype_id", "purpose", { 24: "fun", 25: undefined }],
     ["var_entry_id", "entryType", { 21: "shore", 22: "boat", 23: undefined }],
     ["var_current_id", "current", { 6: "none", 7: "light", 8: "strong", 9: undefined }],
     ["var_tanktype_id", "tanks", { 19: [{ material: "steel" }], 20: [{ material: "aluminium" }] }],
@@ -302,6 +304,7 @@ describe("reading an SSI export", () => {
         comment: "  ",
         animal_ids: null,
         dive_sites_id: 0,
+        var_divetype_id: 0,
         var_watertype_id: 0,
         rating: 0,
         ean: 1,
