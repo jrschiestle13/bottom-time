@@ -9,6 +9,11 @@
   --signal: #06263c;
   --on-signal: #eef9f6;
   --land: #38a9bd;
+  /* The map closer in, over satellite pictures. */
+  --map-land: #d5e9e4;
+  --map-coast: #eef9f6;
+  --map-text: #eefaf8;
+  --map-halo: #061a2bcc;
 
   /* Depth bands: down to 5, 10, 16, 22 and 28 metres, then everything deeper. */
   --depth-0: #c9efe6;
@@ -69,6 +74,8 @@
     --signal: #ffe45c;
     --on-signal: #061a2b;
     --land: #7fd3d2;
+    --map-land: #0c2a3f;
+    --map-coast: #7fd3d2;
   }
 }
 

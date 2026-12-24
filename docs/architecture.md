@@ -95,6 +95,18 @@ with made-up dives: see [fixtures](../fixtures/README.md).
 are functions from file contents to a common "imported dive" shape. Parsing runs in the browser, so
 an import can be previewed before anything is saved.
 
+### The globe page
+
+- **Where dives are** comes from `src/core/places.ts`: dives at one place are one pin, and each site gets its
+  own from zoom 7, or when its place is chosen. A dive without a position counts for its place, but has no
+  pin of its own.
+- **The map is extra.** Its code is by far the largest part of the app, so it loads after the page, and
+  everything can be reached from the list beside it when it can't be drawn.
+- **Map pictures come from others** (`tiles.maps.eox.at` and `tiles.openfreemap.org`), who can see which
+  part of the world is looked at. Choosing a place goes to its dives, so they can tell roughly where someone
+  dived, but not when, nor anything else about the dive. The browser also tells them the app's address (as
+  `Origin`). Their credits are on the map.
+
 ## This repository uses SHA-256
 
 Its commit ids are 64 characters, not the usual 40. Tools that assume SHA-1 fail with errors like
