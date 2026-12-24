@@ -102,6 +102,7 @@ describe("species suggestions", () => {
     expect(by("(c) Diver, A., osa oikeuksista pidätetään (CC BY), lähettänyt B")).toBe("Diver, A.");
     expect(by("(c) A. Diver，保留部分权利（CC BY-NC）, 由 A. Diver 上传")).toBe("A. Diver");
     expect(by("(c) A. Diver，保留部分权利（CC BY）")).toBe("A. Diver");
+    expect(by("(c) A. Diver，保留部份權利CC BY")).toBe("A. Diver");
   });
 
   it("leaves out pictures that may not be shown, but keeps the species", () => {
