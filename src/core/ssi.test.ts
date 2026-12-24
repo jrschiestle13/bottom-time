@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import { readFile } from "./read";
-import { originalsOf } from "./source";
+import { carriersOf, withOthers } from "./source";
 
 const content = readFileSync("fixtures/ssi/export.json", "utf8");
 const made = logbook.filter(({ ssi }) => ssi);
@@ -218,17 +218,17 @@ describe("reading an SSI export", () => {
       expect(animals).toEqual({ get_wildlife_vars: { wildlife: [{ id: 1 }] } });
     });
 
-    it("is saved once, with whichever dive is added first", () => {
+    it("is saved once, with the smallest of the dives that are added", () => {
       const file = JSON.parse(content);
       file.responses.get_divelog.logbook_buddies = [{ id: 4 }];
       const [, second, third] = read(JSON.stringify(file));
       if (!second || !third) throw new Error("Too few dives");
-      const [one, two] = originalsOf([second, third]).map((original) => JSON.parse(original));
-      expect(one).toEqual({
-        ...JSON.parse(second.original),
+      const large = { ...second, original: JSON.stringify({ notes: "x".repeat(10_000) }) };
+      expect(carriersOf([large, third])).toEqual([third]);
+      expect(JSON.parse(withOthers(third))).toEqual({
+        ...JSON.parse(third.original),
         others: { get_divelog: { logbook_buddies: [{ id: 4 }] } },
       });
-      expect(two).toEqual(JSON.parse(third.original));
     });
   });
 
