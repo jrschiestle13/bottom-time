@@ -90,6 +90,8 @@ Spacing between letters comes from `--track-tight` (-0.06em), `--track-name` (-0
 One giant thing per screen; everything around it is small. The jump in size is the style, so use no
 other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off,
 except in suggestions while typing, which mustn't push the form away.
+From `--text-name` up, text is large as it is and doesn't grow with a phone's larger text (`text-size-adjust: 100%`). Larger, it would
+break within a word.
 
 ## Logo
 

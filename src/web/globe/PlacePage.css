@@ -9,6 +9,7 @@
 
 .place-now h2 {
   font-size: var(--text-name);
+  text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-name);
   line-height: 1;

@@ -108,6 +108,7 @@
 .globe-chosen h2 {
   padding: var(--space-3) 0;
   font-size: var(--text-name);
+  text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-name);
   line-height: 1;
@@ -137,6 +138,11 @@
   background: var(--bg);
   color: inherit;
   cursor: pointer;
+}
+
+/* Without a line of text to stand on, which larger text would move. */
+.globe-size svg {
+  display: block;
 }
 
 .globe-size path {
@@ -229,8 +235,44 @@
     margin-bottom: var(--space-3);
   }
 
-  .globe-row {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr) 4.2em 3.8em;
+  /* The same columns. But where a row has no room, as with larger text, the last ones go below rather than
+     break a name within a word. */
+  .globe-row,
+  .globe-dive {
+    --count-width: 4.2em;
+    --depth-width: 3.8em;
+    display: flex;
+    flex-wrap: wrap;
+    overflow-wrap: break-word;
+  }
+
+  .globe-dive {
+    --depth-width: 4em;
+  }
+
+  .globe-row > :first-child,
+  .globe-dive > :first-child {
+    flex: 1 1 min-content;
+    min-width: 0;
+  }
+
+  .globe-bar {
+    width: calc((100% - var(--count-width) - var(--depth-width) - 3 * var(--space-2)) * 4 / 11);
+  }
+
+  .globe-row > :nth-child(3) {
+    min-width: var(--count-width);
+    white-space: nowrap;
+  }
+
+  .globe-dive > :nth-child(2) {
+    width: 7em;
+  }
+
+  .globe-depth {
+    min-width: var(--depth-width);
+    margin-left: auto;
+    white-space: nowrap;
   }
 
   .globe-large {

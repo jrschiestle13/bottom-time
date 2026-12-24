@@ -128,6 +128,8 @@
 
 .row-name {
   font-size: var(--text-name);
+  /* Large as it is. Larger, it would break within a word. */
+  text-size-adjust: 100%;
   font-weight: 600;
   letter-spacing: var(--track-name);
   line-height: 1;
