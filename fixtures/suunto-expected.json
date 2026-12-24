@@ -1,0 +1,95 @@
+[
+  {
+    "file": "bonaire-1-tank-and-route.json",
+    "startedAt": "2026-03-12T10:05:37.250-04:00",
+    "durationSeconds": 2657,
+    "maxDepthMeters": 30.1,
+    "avgDepthMeters": 17.3,
+    "minWaterTempCelsius": 26.9,
+    "maxWaterTempCelsius": 27.6,
+    "tank": {
+      "startBar": 207.82,
+      "endBar": 74
+    },
+    "entry": {
+      "latitude": 12.1044,
+      "longitude": -68.2889
+    },
+    "route": {
+      "points": 266,
+      "eastMost": 140,
+      "northMost": 45
+    }
+  },
+  {
+    "file": "bonaire-2-hour-later.json",
+    "startedAt": "2026-03-12T11:58:37.250-04:00",
+    "durationSeconds": 3797,
+    "maxDepthMeters": 17.8,
+    "avgDepthMeters": 10.51,
+    "minWaterTempCelsius": 26.8,
+    "maxWaterTempCelsius": 27.9,
+    "tank": {
+      "startBar": 200.82,
+      "endBar": 58
+    },
+    "entry": {
+      "latitude": 12.0834,
+      "longitude": -68.2816
+    },
+    "route": {
+      "points": 380,
+      "eastMost": 120,
+      "northMost": 80
+    }
+  },
+  {
+    "file": "silfra-no-tank-no-route.json",
+    "startedAt": "2026-08-02T14:20:37.250+00:00",
+    "durationSeconds": 2177,
+    "maxDepthMeters": 16.8,
+    "avgDepthMeters": 9.97,
+    "minWaterTempCelsius": 2.4,
+    "maxWaterTempCelsius": 2.9
+  },
+  {
+    "file": "kona-night-tomorrow-in-utc.json",
+    "startedAt": "2026-10-09T18:41:37.250-10:00",
+    "durationSeconds": 2897,
+    "maxDepthMeters": 11.6,
+    "avgDepthMeters": 7.14,
+    "minWaterTempCelsius": 25.8,
+    "maxWaterTempCelsius": 26.2,
+    "tank": {
+      "startBar": 211.76,
+      "endBar": 91
+    },
+    "entry": {
+      "latitude": 19.7357,
+      "longitude": -156.0545
+    },
+    "route": {
+      "points": 290,
+      "eastMost": 25,
+      "northMost": 10
+    }
+  },
+  {
+    "file": "yongala-south-of-the-equator.json",
+    "startedAt": "2026-11-21T07:52:37.250+10:00",
+    "durationSeconds": 2417,
+    "maxDepthMeters": 28.4,
+    "avgDepthMeters": 16.36,
+    "minWaterTempCelsius": 25.1,
+    "maxWaterTempCelsius": 26,
+    "entry": {
+      "latitude": -19.3044,
+      "longitude": 147.6219
+    },
+    "route": {
+      "points": 242,
+      "eastMost": 70,
+      "northMost": 55
+    }
+  }
+]

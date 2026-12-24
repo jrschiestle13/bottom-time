@@ -81,7 +81,8 @@ too, so nothing is dropped silently. Writes must be sent as JSON, which stops an
 changing dives through the owner's login.
 
 `npm run dev` runs the app, the Worker and a local database together, with no account. Its data is in
-`.cloudflare/`, which git ignores; delete that folder to start again.
+`.cloudflare/`, which git ignores; delete that folder to start again. `npm run sample` fills an empty one
+with made-up dives: see [fixtures](../fixtures/README.md).
 
 `src/core` is pure TypeScript and knows nothing about React, the browser or Cloudflare. Importers
 are functions from file contents to a common "imported dive" shape. Parsing runs in the browser, so

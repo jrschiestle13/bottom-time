@@ -35,6 +35,20 @@ Traps:
 | Tank pressure                      | Keeps reporting after surfacing, so the last reading isn't the end pressure |
 | `DeviceInternalTemperature`        | The watch's temperature, not the water's                                    |
 
+The [mapping notes in divejson-rs](https://github.com/michidk/divejson-rs/blob/main/docs/suunto-json-mapping.md)
+add more, all seen in real Ocean files:
+
+- Each sensor writes its own entries in `Samples`, up to a second out of order. Sort by `TimeISO8601`.
+- `DiveTime` is time in the water. `Duration` runs from before the dive until recording stops.
+- Tank pressures come as five numbered slots per entry, `null` where nothing is paired. The Ocean
+  records no gas mix or tank size at all.
+- The entry position is `DiveRouteOrigin`; `0, 0` means none. Satellite fixes come after surfacing, and
+  the first can be 50 m or more out. Its error in metres, `EHPE`, is in a separate entry with the same
+  time.
+- The file holds no id for the dive.
+
+`fixtures/` has made-up files with all of these.
+
 Getting files out: per dive, from the app's export menu. Suunto's cloud API is
 [not offered for personal use](https://apizone.suunto.com/faq). Unverified: whether the app's
 account-wide data export includes the dive JSON, which would make the back catalogue one step.
@@ -60,6 +74,9 @@ It takes the account password in the web address. So this will be a small script
 their own computer, which saves the raw response to a file; the app imports that file. The password
 never goes to Bottom Time or into a Claude session. Saving the raw response matters because the
 existing tool's CSV keeps only some of the fields.
+
+The file is JSON: `format` (`bottom-time-ssi-export`), `version`, `exportedAt`, and `responses`, holding
+each answer untouched under the name of its request, `get_divelog` and `get_wildlife_vars`.
 
 Fields seen: dive number, site, date, entry time, duration, max and average depth, temperatures,
 notes, weight, tank, gas, start and end pressure, gear, wildlife ids, dive centre, and depth and
