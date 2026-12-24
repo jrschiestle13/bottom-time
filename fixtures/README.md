@@ -6,11 +6,16 @@ diver and the serial number are not. Never put a real export in this folder (see
 | File | What it is |
 | --- | --- |
 | `logbook.ts` | The source: an invented diver's log, from "somewhere, 2009" to full watch data |
-| `suunto/*.json` | Some of those dives as the Suunto app would export them, and one run |
+| `suunto/bonaire-1-tank-and-route.json` | As large as a real export, with readings every second, a tank and a route |
+| `suunto/bonaire-2-hour-later.json` | The next dive that day. Like all below, with readings every 10 seconds, to keep it small |
+| `suunto/kona-night-tomorrow-in-utc.json` | A dive on another day in UTC than at the site |
+| `suunto/silfra-no-tank-no-route.json` | No position, no tank, and water near freezing |
+| `suunto/yongala-south-of-the-equator.json` | A route, but no tank, and negative latitudes |
+| `suunto/not-a-dive.json` | A run from the same watch |
 | `suunto-expected.json` | What an importer should read from each Suunto file |
 | `ssi/export.json` | Some of those dives as our SSI export script would save them |
 
-The Suunto and SSI files are written by `npm run fixtures`. Change `logbook.ts` or `build.ts`, not the
+The Suunto and SSI files are written by `npm run fixtures`. Change `logbook.ts`, `suunto.ts` or `build.ts`, not the
 files; a test checks that they match.
 
 Three dives are in both the Suunto and SSI files, for testing that they end up as one dive. In two of
@@ -29,9 +34,18 @@ one.
 
 ## How true to life they are
 
-The Suunto files follow real Ocean exports as described in `docs/research.md`, including their mistakes:
-swapped temperatures that also cover the time after the dive, mixed units, readings out of order, a tank that empties after
-the dive. They are smaller: a real one also has heart rate zones, battery and more, and the route every second.
+The Suunto files have every field and kind of reading that three real Ocean exports had, in the same order and as far
+apart in time, with the same mistakes: swapped temperatures that also cover the time after the dive, mixed units, readings out of
+order, a route that ends some metres from the satellite fixes. Every value is made up. No real file had a tank sensor, so the tank pressure,
+and how it falls when the regulator is purged after the dive, follow other people's notes in `docs/research.md`. What the
+watch works out by itself, such as the time left without a decompression stop, is only roughly right. **Never plan a dive with it.**
+
+With a real export in `private/`, this shows whether a made-up file still has the same fields, and that no value from the
+real one is in it:
+
+```bash
+npm run fixtures:compare -- suunto private/*.json
+```
 
 The SSI file has the fields an existing open-source tool reads. How SSI marks an empty field, and what its
 depth series look like, are guesses until there is a real export.

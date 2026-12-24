@@ -47,7 +47,7 @@ add more, all seen in real Ocean files:
   time.
 - The file holds no id for the dive.
 
-`fixtures/` has made-up files with all of these.
+`fixtures/` has made-up files with all of these, and with every field of the real exports described below.
 
 Getting files out: per dive, from the app's export menu. Suunto's cloud API is
 [not offered for personal use](https://apizone.suunto.com/faq). Unverified: whether the app's
