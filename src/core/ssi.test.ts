@@ -97,6 +97,107 @@ describe("reading an SSI export", () => {
     });
   });
 
+  /** One dive as SSI's app really sends it: with an id, a full site, and numbers for what is chosen from a list. */
+  const full = (site: Record<string, unknown> = {}, dive: Record<string, unknown> = {}) => {
+    const file = JSON.parse(content);
+    const log = file.responses.get_divelog;
+    const place = {
+      odin_dive_sites_name: "Blue Corner",
+      odin_dive_sites_lat: 7.13,
+      odin_dive_sites_lon: 134.22,
+      odin_countries_code_iso: "PW",
+      odin_countries: "PALAU",
+      odin_dive_sites_meta_country: "Palau",
+      odin_dive_sites_meta_region: "Koror",
+      odin_dive_sites_meta_area: "",
+      odin_dive_sites_regions_name: null,
+      odin_dive_sites_areas_name: "undefined",
+    };
+    log.logbook_sites = [{ odin_dive_sites_id: 9001, ...place, ...site }];
+    log.logbook_buddies = [
+      {
+        id: 71,
+        firstname: "Made",
+        lastname: "Up",
+        email: "made.up@example.com",
+        dob: "1990-01-01",
+      },
+      { id: 72, firstname: "Someone", lastname: null },
+    ];
+    const chosen = {
+      odin_user_log_id: 5001,
+      odin_user_log_var_watertype_id: 5,
+      odin_user_log_var_entry_id: 22,
+      odin_user_log_var_current_id: 7,
+      odin_user_log_airtemp_c: 31,
+      odin_user_log_vis_m: 18,
+      odin_user_log_rating: 5,
+      odin_user_log_buddy_ids: [71, 72, 73],
+      odin_user_log_gear_details: " Thick made-up suit, blue ",
+    };
+    log.logbook_details = [{ ...log.logbook_details[1], ...chosen, ...dive }];
+    const [found] = read(JSON.stringify(file));
+    if (!found) throw new Error("No dive");
+    return found;
+  };
+
+  it("reads the place, the conditions, the rating and who was there", () => {
+    const { source } = full();
+    expect(source.key).toBe("5001");
+    expect(source.fields).toMatchObject({
+      siteName: "Blue Corner",
+      place: "Koror",
+      country: "Palau",
+      latitude: 7.13,
+      longitude: 134.22,
+      waterType: "salt",
+      entryType: "boat",
+      current: "light",
+      airTempCelsius: 31,
+      visibilityMeters: 18,
+      rating: 5,
+      suit: "Thick made-up suit, blue",
+      buddies: ["Made Up", "Someone"],
+    });
+  });
+
+  it("keeps a buddy's name, and none of their contact details, in whatever form they come", () => {
+    const { original, others } = full();
+    expect(original).toContain("Someone");
+    expect(`${original}${others}`).not.toMatch(/made\.up@example\.com|1990-01-01/);
+
+    const file = JSON.parse(content);
+    file.responses.get_divelog.logbook_buddies = { 71: { email: "made.up@example.com" } };
+    expect(JSON.stringify(read(JSON.stringify(file)))).not.toContain("made.up@example.com");
+  });
+
+  it("takes the closest name for where a site is, and the country by its code", () => {
+    const { fields } = full({
+      odin_dive_sites_areas_name: "Peleliu",
+      odin_dive_sites_regions_name: "Palau",
+      odin_dive_sites_meta_country: "PALAU",
+    }).source;
+    expect([fields.place, fields.country]).toEqual(["Peleliu", "Palau"]);
+    const unknown = full({ odin_countries_code_iso: "ZZ", odin_dive_sites_meta_country: "Palau" });
+    expect(unknown.source.fields.country).toBe("Palau");
+  });
+
+  it("says nothing about a place, a choice or a rating that isn't given", () => {
+    const { fields } = full(
+      { odin_dive_sites_lat: 0, odin_dive_sites_lon: 0 },
+      {
+        odin_user_log_rating: 0,
+        odin_user_log_var_watertype_id: null,
+        odin_user_log_var_entry_id: 99,
+        odin_user_log_var_current_id: null,
+        odin_user_log_gear_details: "My own regulator",
+        odin_user_log_buddy_ids: [73],
+      },
+    ).source;
+    const absent = "latitude longitude rating waterType entryType current suit buddies";
+    for (const key of absent.split(" ")) expect(fields).not.toHaveProperty(key);
+  });
+
   it("knows a dive without a time again after SSI has renumbered it", () => {
     const keys = (dives: Record<string, unknown>[]) => {
       const file = JSON.parse(content);
@@ -194,14 +295,14 @@ describe("reading an SSI export", () => {
 
     it("includes other lists, answers and entries", () => {
       const kept = others((responses) => {
-        responses.get_divelog.logbook_buddies = [{ id: 4 }];
+        responses.get_divelog.logbook_stats = { id: 4 };
         responses.get_divelog.logbook_details.push("odd");
         responses.get_wildlife_vars.version = 3;
         responses.get_wildlife_vars.wildlife.plant = [{ id: 5 }];
         responses.get_gear = { id: 6 };
       });
       expect(kept).toEqual({
-        get_divelog: { logbook_buddies: [{ id: 4 }], logbook_details: ["odd"] },
+        get_divelog: { logbook_stats: { id: 4 }, logbook_details: ["odd"] },
         get_wildlife_vars: { version: 3, wildlife: { plant: [{ id: 5 }] } },
         get_gear: { id: 6 },
       });
@@ -220,14 +321,14 @@ describe("reading an SSI export", () => {
 
     it("is saved once, with the smallest of the dives that are added", () => {
       const file = JSON.parse(content);
-      file.responses.get_divelog.logbook_buddies = [{ id: 4 }];
+      file.responses.get_divelog.logbook_stats = { id: 4 };
       const [, second, third] = read(JSON.stringify(file));
       if (!second || !third) throw new Error("Too few dives");
       const large = { ...second, original: JSON.stringify({ notes: "x".repeat(10_000) }) };
       expect(carriersOf([large, third])).toEqual([third]);
       expect(JSON.parse(withOthers(third))).toEqual({
         ...JSON.parse(third.original),
-        others: { get_divelog: { logbook_buddies: [{ id: 4 }] } },
+        others: { get_divelog: { logbook_stats: { id: 4 } } },
       });
     });
   });

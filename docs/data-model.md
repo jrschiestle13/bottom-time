@@ -71,9 +71,9 @@ Reef". The `sites` table and `dives.site_id` were made for the other way, and ar
 
 A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
 id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
-moment the dive started. SSI isn't known to give one either, so there it is the date and time, or for
-want of a time the date, site, depth and dive time, and a count if that still isn't unique. Changing one of
-those in SSI makes it a new dive here. The dive number is no use: adding an older dive may move it along.
+moment the dive started. SSI's do. Should one lack it, its key is the date and time, or for
+want of a time the date, site, depth and dive time, and a count if that still isn't unique. The dive number is no use:
+adding an older dive may move it along.
 
 `source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
 An SSI export holds the whole logbook, so each dive gets its own part of it.

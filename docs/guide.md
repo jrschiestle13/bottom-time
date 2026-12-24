@@ -75,8 +75,8 @@ anything. Choosing the same file twice does no harm.
 - **Suunto:** in the Suunto app, export a dive as JSON. That file has the depth, temperature, tank pressure and route.
 - **SSI:** a script gets your logbook out of SSI. [How to run it](../tools/README.md) says what to know first.
 
-The Suunto import works with real files from a Suunto Ocean, though none with tank pressure yet. The SSI one hasn't been tried with a real
-logbook.
+Both have been tried with real files: from a Suunto Ocean, though none with tank pressure yet, and from one SSI logbook. From SSI
+come the site and where it is, the conditions, your rating, weight, suit, buddies and the animals you saw.
 
 ![Thirteen dives from SSI, ready to add](guide/import.webp)
 
@@ -107,7 +107,7 @@ You can look up which species it is at [iNaturalist](https://www.inaturalist.org
 or a buddy's. It holds the date, times, depth and temperature, and no names, position or notes.
 SSI needs a full date, a start time, a dive time and a depth, so a dive without those has no code.
 
-This hasn't been tried with today's SSI app yet.
+It works with the SSI app of December 2026.
 
 ![A QR code beside the date, depth and time of the dive that it holds](guide/code.webp)
 

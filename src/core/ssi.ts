@@ -1,9 +1,13 @@
 import type { DiveFields } from "./dive";
 import { isNumber, type Loose, object, plausible, plausibleTank } from "./loose";
+import { roundDegrees } from "./places";
 import type { Found, ReadResult } from "./source";
 
-/** SSI's numbers for what a tank is made of. The other conditions' numbers aren't known yet. */
+// SSI's numbers for what is chosen from a list. How they are known: docs/research.md.
 const MATERIALS: Record<string, string> = { 19: "steel", 20: "aluminium" };
+const WATER_TYPES: Record<string, string> = { 4: "fresh", 5: "salt" };
+const ENTRIES: Record<string, string> = { 21: "shore", 22: "boat" };
+const CURRENTS: Record<string, string> = { 6: "none", 7: "light", 8: "strong" };
 
 const DAMAGED = "This SSI export is damaged. Run the export script again.";
 
@@ -24,6 +28,7 @@ export function readSsi(file: unknown): ReadResult {
   const sites = byId(log.logbook_sites, "odin_dive_sites_id");
   const vars = object(object(responses?.get_wildlife_vars)?.wildlife);
   const animals = byId(vars?.animal, "id");
+  const buddies = byId(log.logbook_buddies, "id");
 
   const others = notUnderstood(responses, log);
 
@@ -33,7 +38,7 @@ export function readSsi(file: unknown): ReadResult {
   for (const entry of log.logbook_details) {
     const dive = object(entry);
     if (!dive) continue;
-    const { source, ...rest } = readDive(dive, sites, animals);
+    const { source, ...rest } = readDive(dive, { sites, animals, buddies });
     characters += rest.original.length;
     if (characters > MAX_CHARACTERS) return { problem: TOO_LARGE };
     // Old dives may have too little to tell them apart. They still are different entries in SSI.
@@ -51,6 +56,8 @@ function notUnderstood(responses: Loose = {}, log: Loose): string | undefined {
     get_divelog: without(log, {
       logbook_details: oddOnes(log.logbook_details),
       logbook_sites: oddOnes(log.logbook_sites),
+      // Never kept whole: it is an address book.
+      logbook_buddies: undefined,
     }),
     get_wildlife_vars: inside(responses.get_wildlife_vars, (vars) =>
       without(vars, {
@@ -82,14 +89,13 @@ function oddOnes(list: unknown): unknown {
   return odd.length > 0 ? odd : undefined;
 }
 
-function readDive(dive: Loose, sites: Map<string, Loose>, animals: Map<string, Loose>): Found {
+type Lists = Record<"sites" | "animals" | "buddies", Map<string, Loose>>;
+
+function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {
   const get = (name: string) => dive[`odin_user_log_${name}`];
   const site = sites.get(idOf(get("dive_sites_id")));
-  const animalIds = get("animal_ids");
-  const seen = (Array.isArray(animalIds) ? animalIds : [])
-    .map(idOf)
-    .filter(Boolean)
-    .map((id) => ({ id, animal: animals.get(id) }));
+  const seen = idsIn(get("animal_ids")).map((id) => ({ id, animal: animals.get(id) }));
+  const divedWith = idsIn(get("buddy_ids")).flatMap((id) => whoIs(buddies.get(id)));
 
   const date = text(get("date"))?.slice(0, 10);
   const time = text(get("entry_time"))?.slice(0, 5);
@@ -106,6 +112,12 @@ function readDive(dive: Loose, sites: Map<string, Loose>, animals: Map<string, L
     endBar: told(get("pressure_end_bar")),
   });
 
+  const gear = text(get("gear_details"));
+  const names = divedWith.flatMap(({ firstname, lastname }) => {
+    const name = [text(firstname), text(lastname)].filter(Boolean).join(" ");
+    return name || [];
+  });
+
   const about = ["dive_sites_id", "depth_m", "divetime"]
     .map((name) => idOf(get(name)) || "?")
     .join(" ");
@@ -115,27 +127,35 @@ function readDive(dive: Loose, sites: Map<string, Loose>, animals: Map<string, L
     entryTime,
     diveNumber: told(get("nr")),
     siteName: text(site?.odin_dive_sites_name),
+    ...(site && readPlace(site)),
     durationSeconds: minutes && minutes * 60,
     maxDepthMeters: told(get("depth_m")),
     avgDepthMeters: told(get("avg_depth_m")),
     minWaterTempCelsius: told(get("watertemp_c")),
     maxWaterTempCelsius: told(get("watertemp_max_c")),
+    airTempCelsius: told(get("airtemp_c")),
+    visibilityMeters: told(get("vis_m")),
+    current: CURRENTS[idOf(get("var_current_id"))],
+    waterType: WATER_TYPES[idOf(get("var_watertype_id"))],
+    entryType: ENTRIES[idOf(get("var_entry_id"))],
     weightKilograms: told(get("weight_kg")),
+    suit: SUIT.test(gear ?? "") ? gear : undefined,
     tanks,
+    buddies: names.length > 0 ? names : undefined,
     diveCenter: text(get("divecenter_confirmed_name")),
     wildlife:
       seen.length > 0
         ? seen.map(({ id, animal }) => ({ name: animalName(animal) ?? `SSI animal ${id}` }))
         : undefined,
+    rating: told(get("rating")),
     notes: text(get("comment")),
   };
 
   return {
     source: {
       kind: "ssi",
-      // SSI isn't known to give an id. Never the dive's number, which can move to another dive when an
-      // older one is added.
-      key: `${date ?? "?"} ${entryTime ?? about}`,
+      // Without an id, never the dive's number, which can move to another dive when an older one is added.
+      key: idOf(get("id")) || `${date ?? "?"} ${entryTime ?? about}`,
       fields: plausible(fields),
     },
     series: {},
@@ -144,9 +164,41 @@ function readDive(dive: Loose, sites: Map<string, Loose>, animals: Map<string, L
       dive,
       site,
       animals: seen.flatMap(({ animal }) => animal ?? []),
+      buddies: divedWith,
     }),
   };
 }
+
+/** What the diver wrote about their gear is mostly the suit. Anything else has no field. */
+const SUIT = /suit|short(y|ie)|\dmm/i;
+
+/** SSI has the rest of a buddy's address book entry too. Their contact details have no place in a dive log. */
+const whoIs = (buddy: Loose | undefined): Loose[] =>
+  buddy ? [{ id: buddy.id, firstname: buddy.firstname, lastname: buddy.lastname }] : [];
+
+/** Where a site is. The one who added it filled in either SSI's own regions, or what a map said. */
+function readPlace(site: Loose) {
+  const get = (name: string) => {
+    const words = text(site[`odin_dive_sites_${name}`]);
+    return words === "undefined" ? undefined : words;
+  };
+  const [latitude, longitude] = [told(site.odin_dive_sites_lat), told(site.odin_dive_sites_lon)];
+  const isPlaced = latitude !== undefined && longitude !== undefined;
+  return {
+    place: get("areas_name") ?? get("regions_name") ?? get("meta_area") ?? get("meta_region"),
+    country: countryOf(site.odin_countries_code_iso) ?? get("meta_country"),
+    ...(isPlaced && { latitude: roundDegrees(latitude), longitude: roundDegrees(longitude) }),
+  };
+}
+
+/** SSI writes some names in capitals, and some in its own way. */
+function countryOf(code: unknown) {
+  // ZZ stands for an unknown one.
+  if (typeof code !== "string" || !/^[A-Z]{2}$/.test(code) || code === "ZZ") return undefined;
+  return new Intl.DisplayNames("en", { type: "region", fallback: "none" }).of(code);
+}
+
+const idsIn = (list: unknown) => (Array.isArray(list) ? list : []).map(idOf).filter(Boolean);
 
 const idOf = (value: unknown) =>
   typeof value === "string" || typeof value === "number" ? String(value) : "";
@@ -154,8 +206,8 @@ const idOf = (value: unknown) =>
 const text = (value: unknown) => (typeof value === "string" && value.trim()) || undefined;
 
 /**
- * A number SSI was given. How it writes one that it wasn't is not known. Zero could well be how, so zero
- * counts as not given: losing a true 0 °C or 0 kg is better than making them up for every dive.
+ * A number SSI was given. It writes some that it wasn't as nothing and others as zero, so zero counts as
+ * not given: losing a true 0 °C or 0 kg is better than making them up for every dive.
  */
 function told(value: unknown): number | undefined {
   const number = typeof value === "string" ? Number(value) : value;
