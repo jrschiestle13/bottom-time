@@ -7,6 +7,8 @@ const CLOSE_ENOUGH = 9;
 
 interface Props {
   start: Unplaced["start"];
+  /** Where to go when it changes. */
+  target: Position | undefined;
   /** Hears where the pin is, or undefined while that says nothing. */
   onMove: (spot: Spot | undefined) => void;
 }
@@ -18,11 +20,12 @@ export interface Spot {
 }
 
 /** A map that moves under a pin, which works the same with a finger, a mouse and the arrow keys. */
-export default function Picker({ start, onMove }: Props) {
+export default function Picker({ start, target, onMove }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const move = useRef(onMove);
   move.current = onMove;
   const first = useRef(start);
+  const shown = useRef<ReturnType<typeof createMap>>(undefined);
 
   useEffect(() => {
     if (!box.current) return;
@@ -32,6 +35,7 @@ export default function Picker({ start, onMove }: Props) {
       position ?? [-40, 15],
       position && (from === "area" ? 9.5 : 14),
     );
+    shown.current = map;
     const middle = (): Position => {
       const { lng, lat } = map.getCenter().wrap();
       // About a metre.
@@ -55,6 +59,10 @@ export default function Picker({ start, onMove }: Props) {
     tell(true);
     return () => map.remove();
   }, []);
+
+  useEffect(() => {
+    if (target) shown.current?.jumpTo({ center: target, zoom: 14 });
+  }, [target]);
 
   return (
     <>

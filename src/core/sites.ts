@@ -1,6 +1,6 @@
 import type { DiveFields } from "./dive";
 import { plain } from "./logbook";
-import { distanceKm, type Position, positionOf, type SiteFields } from "./places";
+import { distanceKm, type Position, positionOf, type SiteFields, type Unplaced } from "./places";
 
 /** A site from the database of dive sites that comes with the app. */
 export type KnownSite = SiteFields & {
@@ -15,6 +15,7 @@ export type KnownSite = SiteFields & {
 const MOST = 4;
 /** Watches are off by this much at times, and a site can be large. */
 const NEAR_KM = 1;
+const FAR_KM = 300;
 
 /** Reads `data/dive-sites/sites.tsv`. */
 export function readSites(table: string): KnownSite[] {
@@ -93,6 +94,28 @@ export function sitesNear<Site extends SiteFields>(sites: Site[], at: Position):
     .slice(0, MOST);
 }
 
+export const nameInFull = ({ siteName, place, country }: SiteFields): string =>
+  [siteName, place, country].filter(Boolean).join(", ");
+
+/** Where the database has the site of these dives, by its name. In another part of the world it is another one. */
+export function whereabouts(sites: KnownSite[], { name, start, dives }: Unplaced): KnownSite[] {
+  const [dive] = dives;
+  if (!name || !dive || (start && start.from !== "area")) return [];
+  const [longitude, latitude] = start?.position ?? [];
+  const found = searchSites(sites, name, {
+    ...dive,
+    ...(latitude !== undefined && longitude !== undefined && { latitude, longitude }),
+  });
+  // Under another name for the country, nothing can be told from it.
+  const country = plain(dive.country ?? "");
+  const isKnown = sites.some((site) => plain(site.country ?? "") === country);
+  return found.filter((site) =>
+    start
+      ? distanceKm(start.position, positionIn(site)) < FAR_KM
+      : !country || !isKnown || plain(site.country ?? "") === country,
+  );
+}
+
 /** Whether one of the sites dived before is this one, and says where it is. */
 export const isAmong = (site: KnownSite, own: SiteFields[]): boolean =>
   own.some((other) => {
@@ -104,7 +127,7 @@ export const isAmong = (site: KnownSite, own: SiteFields[]): boolean =>
     );
   });
 
-const positionIn = ({ longitude, latitude }: KnownSite): Position => [longitude, latitude];
+export const positionIn = ({ longitude, latitude }: KnownSite): Position => [longitude, latitude];
 
 /** Several entries, buoys or wrecks can have one name. In a list they would all read the same. */
 function isFirstOfItsName(site: SiteFields, index: number, sites: SiteFields[]): boolean {

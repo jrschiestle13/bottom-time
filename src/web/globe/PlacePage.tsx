@@ -4,8 +4,11 @@ import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
+import { nameInFull, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
+import { Suggestions } from "../Suggestions";
+import { SiteCredits, useSites } from "../sites";
 import { NoMap } from "./NoMap";
 import type { Spot } from "./Picker";
 import "./PlacePage.css";
@@ -24,6 +27,8 @@ export function PlacePage() {
   const [saving, setSaving] = useState<Unplaced>();
   const busy = saving !== undefined;
   const [spot, setSpot] = useState<Spot>();
+  const [target, setTarget] = useState<Position>();
+  const database = useSites(true);
   const shown = useRef(true);
   useEffect(() => {
     shown.current = true;
@@ -42,6 +47,10 @@ export function PlacePage() {
   const left = groups.filter((other) => other && !skipped.includes(other.dives[0]?.id ?? ""));
   const group = saving ?? left[0];
   const first = group?.dives[0];
+  const known = useMemo(
+    () => (group && !mapless ? whereabouts(database ?? [], group) : []),
+    [database, group, mapless],
+  );
 
   // Say what comes next, once it is on the page.
   const [turns, setTurns] = useState(0);
@@ -55,6 +64,7 @@ export function PlacePage() {
     setStatus(text);
     setFailure(undefined);
     setSpot(undefined);
+    setTarget(undefined);
     setTurns(turns + 1);
   };
 
@@ -121,8 +131,8 @@ export function PlacePage() {
               </h2>
               <p>{aboutOf(group)}</p>
               {!mapless && (
-                <p className="place-spot" data-longest={longestSpot(group)}>
-                  <span>{spotOf(group, spot)}</span>
+                <p className="place-spot" data-longest={longestSpot(group, known.length > 0)}>
+                  <span>{spotOf(group, spot, target)}</span>
                 </p>
               )}
             </div>
@@ -159,6 +169,21 @@ export function PlacePage() {
               )}
             </div>
           </div>
+          {known.length > 0 && (
+            <div className="place-known">
+              <Suggestions
+                title="Known sites:"
+                labels={known.map(nameInFull)}
+                onPick={(index) => {
+                  const site = known[index];
+                  // A new one each time, to go back there after moving away.
+                  if (site) setTarget([...positionIn(site)]);
+                }}
+              >
+                <SiteCredits />
+              </Suggestions>
+            </div>
+          )}
           {failure && (
             <p role="alert" className="notice">
               {failure}
@@ -167,7 +192,10 @@ export function PlacePage() {
           <div className="place-map">
             <NoMap onFail={() => setMapless(true)}>
               <Suspense>
-                <Picker key={first.id} start={group.start} onMove={setSpot} />
+                {/* Not before the known sites above it, which would push it down. */}
+                {database && (
+                  <Picker key={first.id} start={group.start} target={target} onMove={setSpot} />
+                )}
               </Suspense>
             </NoMap>
           </div>
@@ -188,19 +216,17 @@ function aboutOf({ place, dives }: Unplaced): string {
 }
 
 /** The longest of what the pin can say while this is placed. */
-function longestSpot(group: Unplaced): string {
-  const spots: (Position | undefined)[] = [
-    undefined,
-    group.start?.position,
-    [-100.00001, -10.00001],
-  ];
-  return spots
-    .map((position) => spotOf(group, position && { position, isStill: true }))
-    .reduce((longest, text) => (text.length > longest.length ? text : longest));
+function longestSpot(group: Unplaced, isKnown: boolean): string {
+  const somewhere: Position = [-100.00001, -10.00001];
+  const spots = [undefined, group.start?.position, somewhere].map((position) =>
+    spotOf(group, position && { position, isStill: true }, undefined),
+  );
+  if (isKnown) spots.push(spotOf(group, { position: somewhere, isStill: true }, somewhere));
+  return spots.reduce((longest, text) => (text.length > longest.length ? text : longest));
 }
 
 /** What the pin says, or what to do before it says anything. */
-function spotOf({ start }: Unplaced, spot: Spot | undefined): string {
+function spotOf({ start }: Unplaced, spot: Spot | undefined, known: Position | undefined): string {
   if (!spot) {
     const how = start ? "Move the map or tap" : "Zoom in or tap";
     return `${how} until the pin is where you dived.`;
@@ -210,6 +236,9 @@ function spotOf({ start }: Unplaced, spot: Spot | undefined): string {
     return start.from === "dive"
       ? "The pin is where it was before. Move the map to correct it."
       : "The pin is where another dive at this site was. Move the map to correct it.";
+  }
+  if (known && distanceKm(known, spot.position) < 0.002) {
+    return "The pin is where the known site is. Move the map to where you dived.";
   }
   return `The pin is at ${latitude}, ${longitude}.`;
 }

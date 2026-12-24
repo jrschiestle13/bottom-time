@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { tableOf } from "../../tools/dive-sites-table";
-import { isAmong, readSites, searchSites, sitesNear } from "./sites";
+import type { Dive } from "./dive";
+import type { Unplaced } from "./places";
+import { isAmong, readSites, searchSites, sitesNear, whereabouts } from "./sites";
 
 const record = (
   name: string,
@@ -65,6 +67,30 @@ describe("searching for a site", () => {
     expect(found("blue hole", { latitude: 17.3, longitude: -87.5 })[0]).toBe(
       "The Blue Hole Wall, Belize",
     );
+  });
+});
+
+describe("where the site of a dive is", () => {
+  const dive = (fields: object) =>
+    ({ id: "a", version: 1, stored: {}, ...fields }) as unknown as Dive;
+  const known = (siteName: string, start?: Unplaced["start"], country?: string) => {
+    const dives = [dive({ siteName, ...(country && { country }) })];
+    const found = whereabouts(SITES, { name: siteName, place: undefined, dives, start });
+    return found.map((site) => site.country);
+  };
+
+  it("is looked up by its name, not far from where the area is", () => {
+    expect(known("Blue Hole")).toHaveLength(3);
+    expect(known("Blue Hole", { position: [14.3, 35.9], from: "area" })).toEqual(["Malta"]);
+  });
+
+  it("is in the country that the dive names, if the database calls it the same", () => {
+    expect(known("Blue Hole", undefined, "egypt")).toEqual(["Egypt"]);
+    expect(known("Blue Hole", undefined, "Ägypten")).toHaveLength(3);
+  });
+
+  it("isn't looked up when a dive says where it is", () => {
+    expect(known("Blue Hole", { position: [14.3, 35.9], from: "site" })).toEqual([]);
   });
 });
 

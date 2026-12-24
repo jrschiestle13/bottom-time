@@ -1,36 +1,8 @@
-import { useEffect, useState } from "react";
-import sitesAddress from "../../data/dive-sites/sites.tsv?url";
 import type { Dive, DiveFields } from "../core/dive";
 import { knownSites, labelOf, positionOf, type SiteFields } from "../core/places";
-import { isAmong, type KnownSite, readSites, searchSites, sitesNear } from "../core/sites";
+import { isAmong, nameInFull, searchSites, sitesNear } from "../core/sites";
 import { Suggestions } from "./Suggestions";
-
-const CREDITS = "https://github.com/jrschiestle13/bottom-time/blob/main/data/dive-sites/README.md";
-
-/** Kept for the next time, unless it failed. */
-let database: Promise<KnownSite[]> | undefined;
-const loadSites = () => {
-  database ??= fetch(sitesAddress)
-    .then((response) => {
-      if (!response.ok) throw new Error("The dive sites didn't load.");
-      return response.text();
-    })
-    .then(readSites)
-    .catch((error) => {
-      database = undefined;
-      throw error;
-    });
-  return database;
-};
-
-/** The database of dive sites, once `wanted`. Without it the form is of use all the same. */
-function useSites(wanted: boolean): KnownSite[] {
-  const [sites, setSites] = useState<KnownSite[]>([]);
-  useEffect(() => {
-    if (wanted) loadSites().then(setSites, () => {});
-  }, [wanted]);
-  return sites;
-}
+import { SiteCredits, useSites } from "./sites";
 
 /** Sites to choose from: by the name that is being typed or, without one, by where the dive was. */
 export function SiteSuggestions({
@@ -46,7 +18,7 @@ export function SiteSuggestions({
 }) {
   const typed = fields.siteName ?? "";
   const at = typed ? undefined : positionOf(fields);
-  const database = useSites(typing || at !== undefined);
+  const database = useSites(typing || at !== undefined) ?? [];
 
   const own = at
     ? sitesNear(
@@ -73,14 +45,10 @@ export function SiteSuggestions({
       {others.length > 0 && (
         <Suggestions
           title={at ? "Sites near here:" : "Known sites:"}
-          labels={others.map((site) =>
-            [site.siteName, site.place, site.country].filter(Boolean).join(", "),
-          )}
+          labels={others.map(nameInFull)}
           onPick={(index) => pick(others[index], true)}
         >
-          <a href={CREDITS} target="_blank" rel="noreferrer">
-            © OpenDiving Commons, OpenStreetMap contributors
-          </a>
+          <SiteCredits />
         </Suggestions>
       )}
     </>
