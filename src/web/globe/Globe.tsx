@@ -1,4 +1,10 @@
-import { Map as MapLibre, Marker, NavigationControl, setWorkerUrl } from "maplibre-gl";
+import {
+  type GeoJSONSource,
+  Map as MapLibre,
+  Marker,
+  NavigationControl,
+  setWorkerUrl,
+} from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +19,8 @@ interface Props {
   /** The key of the chosen place, and of the chosen site in it. */
   chosen: string | undefined;
   chosenSite: string | undefined;
+  /** Routes swum at the chosen site. */
+  tracks: Position[][];
   onChoose: (place: Place, site?: Site) => void;
 }
 
@@ -26,8 +34,8 @@ function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number
   return Math.log2((circumference * Math.cos((latitude * Math.PI) / 180)) / 512);
 }
 
-/** Goes to one site, or to where all of them are in view. */
-function goTo(map: MapLibre, positions: Position[]) {
+/** Goes to one site, or to where all positions are in view, as close as `maxZoom`. */
+function goTo(map: MapLibre, positions: Position[], maxZoom = 12) {
   const [first] = positions;
   if (!first) return;
   // The dives that open beside the larger map have just made it smaller.
@@ -45,12 +53,12 @@ function goTo(map: MapLibre, positions: Position[]) {
       [Math.min(...longitudes), Math.min(...latitudes)],
       [Math.max(...longitudes), Math.max(...latitudes)],
     ],
-    { padding: 70, maxZoom: 12, animate },
+    { padding: 70, maxZoom, animate },
   );
 }
 
 /** The globe, which becomes a flat map as you zoom in. Loaded apart from the rest, because it is large. */
-export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
+export default function Globe({ places, chosen, chosenSite, tracks, onChoose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre>();
   const [near, setNear] = useState(false);
@@ -159,5 +167,20 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
     map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
   }, [map, seen]);
 
-  return <div ref={box} className="globe-map" />;
+  useEffect(() => {
+    if (!map) return;
+    const draw = () =>
+      map
+        .getSource<GeoJSONSource>("routes")
+        ?.setData({ type: "MultiLineString", coordinates: tracks });
+    draw();
+    // Not there yet at first, and emptied when the theme changes.
+    map.on("styledata", draw);
+    if (tracks.length > 0) goTo(map, tracks.flat(), 16);
+    return () => {
+      map.off("styledata", draw);
+    };
+  }, [map, tracks]);
+
+  return <div ref={box} className="globe-map" data-routes={tracks.length > 0} />;
 }

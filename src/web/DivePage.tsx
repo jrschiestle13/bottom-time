@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
+import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import "./DivePage.css";
 import { known, type Rows, sectionsOf } from "./facts";
@@ -8,10 +9,12 @@ import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { Origins } from "./Origins";
+import { Dial } from "./profile/Dial";
 import { Instruments, useSeries } from "./profile/Instruments";
 import { Section } from "./Section";
 import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
+import { animalLink } from "./wildlife/WildlifePage";
 
 export function DivePage({ id }: { id: string }) {
   const { dives, problem } = useLog();
@@ -105,6 +108,9 @@ function Details({ dive }: { dive: Dive }) {
             />
           </div>
         )}
+        {loading.series !== null && !loading.problem && (
+          <Dial {...loading} series={loading.series} />
+        )}
         <div className="dive-facts">
           {stats.length > 0 && <Table rows={stats} className="stats" />}
           {notes && <p className="dive-notes">{notes}</p>}
@@ -114,10 +120,12 @@ function Details({ dive }: { dive: Dive }) {
       <div className="dive-sections">
         {wildlife.length > 0 && (
           <Section title="Seen">
-            <ul className="plain-list">
+            <ul className="plain-list animal-links">
               {wildlife.map(({ name: animal }, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat, and nothing moves
-                <li key={index}>{animal}</li>
+                <li key={index}>
+                  <Link href={animalLink(animal)}>{animal}</Link>
+                </li>
               ))}
             </ul>
           </Section>
@@ -127,6 +135,13 @@ function Details({ dive }: { dive: Dive }) {
             <Table rows={rows} className="facts" />
           </Section>
         ))}
+        {positionOf(dive) && (
+          <Section title="On the map">
+            <Link href={`/?dive=${dive.id}`} className="button">
+              {loading.series?.route ? "See the route on the map" : "See it on the map"}
+            </Link>
+          </Section>
+        )}
         <Origins dive={dive} />
       </div>
     </>

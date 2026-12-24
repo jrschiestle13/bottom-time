@@ -90,6 +90,14 @@ describe("a dive and its imports", () => {
 });
 
 describe("seriesSchema", () => {
+  it("still shows the depth when only the route is impossible", () => {
+    const depthMeters = { seconds: [0, 1], values: [0, 1] };
+    const route = { seconds: [0], east: [30_000], north: [0] };
+    const read = seriesSchema.parse({ depthMeters, route });
+    expect(read.depthMeters).toEqual(depthMeters);
+    expect(read.route).toBeUndefined();
+  });
+
   const accepts = (depthMeters: object) => seriesSchema.safeParse({ depthMeters }).success;
 
   it("takes readings, and refuses what couldn't be drawn", () => {

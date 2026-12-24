@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { animalsIn, finishLast, knownAnimals } from "../core/animals";
 import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
@@ -148,6 +149,11 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
+  const { dives = [] } = useLog();
+  const known = useMemo(() => animalsIn(dives), [dives]);
+  const animals = knownAnimals(known, draft.texts.wildlife);
+  const animalsId = useId();
+  const wildlifeBox = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const shown = useRef(true);
@@ -341,7 +347,29 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
         </Group>
         <Group title="People and wildlife">
           {text("buddies", "Buddies", { rows: 3, hint: "One on each line" })}
-          {text("wildlife", "Seen", { rows: 3, hint: "One on each line" })}
+          {text("wildlife", "Seen", { box: wildlifeBox, rows: 3, hint: "One on each line" })}
+          {animals.length > 0 && (
+            <div className="field-wide form-suggestions">
+              <span id={animalsId}>Seen before:</span>
+              <ul aria-labelledby={animalsId}>
+                {animals.map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => {
+                        const list = finishLast(draft.texts.wildlife, name);
+                        change(setText(draft, "wildlife", list), "wildlife");
+                        wildlifeBox.current?.focus();
+                      }}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {text("guide", "Guide")}
           {text("diveCenter", "Dive centre")}
         </Group>
@@ -459,6 +487,8 @@ interface TextProps extends FieldProps {
   inputMode?: "text" | "numeric" | "decimal";
   /** More than one line. */
   rows?: number;
+  /** The text area itself, if it has several rows. */
+  box?: Ref<HTMLTextAreaElement>;
   /** One line of text that wraps instead of being cut off. */
   grows?: boolean;
 }
@@ -470,6 +500,7 @@ function TextField({
   inputMode,
   rows,
   grows,
+  box,
   ...field
 }: TextProps) {
   return (
@@ -491,6 +522,7 @@ function TextField({
         ) : rows ? (
           <textarea
             {...props}
+            ref={box}
             rows={rows}
             value={value}
             onChange={(event) => onChange(event.target.value)}

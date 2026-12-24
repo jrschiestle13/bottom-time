@@ -33,7 +33,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
-| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here" |
+| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
@@ -87,7 +87,8 @@ Spacing between letters comes from `--track-tight` (-0.06em), `--track-name` (-0
 `--track-quote` (-0.03em) and `--track-lead` (-0.02em).
 
 One giant thing per screen; everything around it is small. The jump in size is the style, so use no
-other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off.
+other sizes. Long names step down, then wrap, with a line height of 1. They are never cut off,
+except in suggestions while typing, which mustn't push the form away.
 
 ## Shape and layout
 
