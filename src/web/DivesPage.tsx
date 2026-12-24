@@ -1,14 +1,41 @@
-import { Link } from "wouter";
+import { useEffect, useRef } from "react";
+import { Link, useSearchParams } from "wouter";
+import { formatDate } from "../core/dates";
+import type { Dive } from "../core/dive";
+import { oldestFirst, placeOf, placesOf, search, totalsOf } from "../core/logbook";
+import { format, formatDuration, formatValue } from "../core/units";
+import "./DivesPage.css";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
+import { UnitsSwitch, useUnits } from "./units";
+import { WaterColumn } from "./WaterColumn";
 
-/** A plain list for now. Issue #6 builds the real one. */
 export function DivesPage() {
   const { dives } = useLog();
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const place = params.get("place") ?? undefined;
+
+  const all = oldestFirst(dives ?? []);
+  const shown = search(all, query).filter((dive) => !place || placeOf(dive) === place);
+  const places = placesOf(all);
+  const filtered = query !== "" || place !== undefined;
+
+  const set = (name: string, value: string | undefined) =>
+    setParams(
+      (old) => {
+        if (value) old.set(name, value);
+        else old.delete(name);
+        return old;
+      },
+      { replace: true },
+    );
+
   return (
     <>
-      <h1 className="heading">
-        {dives ? `${dives.length} ${dives.length === 1 ? "dive" : "dives"}` : "Dives"}
+      <title>Dives · Bottom Time</title>
+      <h1 className="heading" aria-live="polite">
+        {dives ? countOf(shown.length) : "Dives"}
       </h1>
       <LoadProblem />
       {dives?.length === 0 && (
@@ -16,16 +43,172 @@ export function DivesPage() {
           Add your first dive. Nothing is required, so start with an old one.
         </p>
       )}
-      <ul className="rows">
-        {dives?.toReversed().map((dive) => (
-          <li key={dive.id}>
-            <Link href={`/dives/${dive.id}/edit`} className="row">
-              <span className="row-name">{dive.siteName ?? "Site not recorded"}</span>
-              <span className="row-detail">{dive.date ?? "No date"}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+
+      {all.length > 0 && (
+        <div className="dives-tools">
+          <label className="dives-search">
+            <span className="visually-hidden">Search your dives</span>
+            <input
+              type="search"
+              placeholder="Search"
+              value={query}
+              onChange={(event) => set("q", event.target.value)}
+            />
+          </label>
+          {places.length > 1 && (
+            <fieldset className="choices dives-places">
+              <legend className="visually-hidden">Place</legend>
+              {[undefined, ...places].map((name) => (
+                <button
+                  key={name ?? ""}
+                  type="button"
+                  className="choice"
+                  aria-pressed={place === name}
+                  onClick={() => set("place", name)}
+                >
+                  {name ?? "All"}
+                </button>
+              ))}
+            </fieldset>
+          )}
+          <UnitsSwitch />
+        </div>
+      )}
+
+      {all.length > 0 && shown.length === 0 && filtered && (
+        <div className="notice">
+          <p>No dives match.</p>
+          <button type="button" className="button" onClick={() => setParams({}, { replace: true })}>
+            Show all dives
+          </button>
+        </div>
+      )}
+      {shown.length > 0 && (
+        <>
+          <Columns dives={shown} />
+          <TotalsLine dives={shown} />
+          <ul className="rows">
+            {shown.toReversed().map((dive) => (
+              <Row key={dive.id} dive={dive} />
+            ))}
+          </ul>
+        </>
+      )}
     </>
+  );
+}
+
+const countOf = (count: number) => `${count} ${count === 1 ? "dive" : "dives"}`;
+
+/** Height of the deepest column. */
+const TALLEST = 230;
+/** The least the scale runs to, so that a few shallow dives still look shallow. */
+const SCALE_METERS = 30;
+
+/** Every dive hanging from the surface. The list below says the same, so this is hidden from readers. */
+function Columns({ dives }: { dives: Dive[] }) {
+  const [units] = useUnits();
+  const box = useRef<HTMLDivElement>(null);
+  const deepest = Math.max(SCALE_METERS, ...dives.map((dive) => dive.maxDepthMeters ?? 0));
+
+  // Start at the newest, like the list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the dives decide how wide it is
+  useEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
+  }, [dives.length]);
+
+  return (
+    <div className="columns" ref={box} aria-hidden="true">
+      {dives.map((dive) => (
+        <Link key={dive.id} href={`/dives/${dive.id}`} className="column" tabIndex={-1}>
+          {dive.maxDepthMeters === undefined ? (
+            <>
+              <div className="column-unknown" />
+              <span className="column-none">No depth</span>
+            </>
+          ) : (
+            <>
+              <WaterColumn depth={dive.maxDepthMeters} pixelsPerMeter={TALLEST / deepest} />
+              <span className="column-depth">
+                {formatValue(dive.maxDepthMeters, "depth", units)}
+              </span>
+            </>
+          )}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function TotalsLine({ dives }: { dives: Dive[] }) {
+  const [units] = useUnits();
+  const { durationSeconds, timed, maxDepthMeters, countries } = totalsOf(dives);
+  const some = timed < dives.length ? `, over ${timed} of ${countOf(dives.length)}` : "";
+  return (
+    <dl className="totals">
+      {durationSeconds !== undefined && (
+        <div>
+          <dt>Underwater</dt>
+          <dd>
+            {formatDuration(durationSeconds)}
+            <span className="totals-note">{some}</span>
+          </dd>
+        </div>
+      )}
+      {maxDepthMeters !== undefined && (
+        <div>
+          <dt>Deepest</dt>
+          <dd>{format(maxDepthMeters, "depth", units)}</dd>
+        </div>
+      )}
+      {countries > 0 && (
+        <div>
+          <dt>Countries</dt>
+          <dd>{countries}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+function Row({ dive }: { dive: Dive }) {
+  const { diveNumber, siteName, date, maxDepthMeters, durationSeconds, minWaterTempCelsius } = dive;
+  return (
+    <li>
+      <Link href={`/dives/${dive.id}`} className="row">
+        <span className="row-number">{diveNumber}</span>
+        <span className="row-name">{siteName ?? "Site not recorded"}</span>
+        <span className="row-place">{placeOf(dive)}</span>
+        <span className="row-date">{date ? formatDate(date) : "No date"}</span>
+        <Value name="Deepest" value={maxDepthMeters} measure="depth" />
+        <Value name="Dive time" value={durationSeconds} measure="duration" />
+        <Value name="Coldest water" value={minWaterTempCelsius} measure="temperature" />
+      </Link>
+    </li>
+  );
+}
+
+function Value({
+  name,
+  value,
+  measure,
+}: {
+  name: string;
+  value: number | undefined;
+  measure: "depth" | "duration" | "temperature";
+}) {
+  const [units] = useUnits();
+  return (
+    <span className={`row-value row-${measure}`}>
+      <span className="visually-hidden">{name} </span>
+      {value === undefined ? (
+        <>
+          <span aria-hidden="true">–</span>
+          <span className="visually-hidden">not recorded</span>
+        </>
+      ) : (
+        format(value, measure, units)
+      )}
+    </span>
   );
 }

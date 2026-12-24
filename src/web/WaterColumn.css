@@ -1,0 +1,12 @@
+.water-column {
+  height: calc(var(--depth) * var(--meter));
+  /* Hard edges, not a blend: one solid band under another. */
+  background: linear-gradient(
+    var(--depth-0) calc(5 * var(--meter)),
+    var(--depth-1) 0 calc(10 * var(--meter)),
+    var(--depth-2) 0 calc(16 * var(--meter)),
+    var(--depth-3) 0 calc(22 * var(--meter)),
+    var(--depth-4) 0 calc(28 * var(--meter)),
+    var(--depth-5) 0
+  );
+}

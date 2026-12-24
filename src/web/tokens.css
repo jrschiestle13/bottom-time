@@ -81,6 +81,7 @@
   --line: #eefaf85c;
   --signal: #ffe45c;
   --on-signal: #061a2b;
+  --land: #7fd3d2;
   background: var(--bg);
   color: var(--ink);
 }

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "wouter";
+import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
   type Draft,
@@ -40,6 +41,7 @@ export function AddDivePage({ setUnsaved }: PageProps) {
 
   return (
     <>
+      <title>Add a dive · Bottom Time</title>
       <h1 className="heading">Add a dive</h1>
       <DiveForm
         key={start.key}
@@ -48,9 +50,9 @@ export function AddDivePage({ setUnsaved }: PageProps) {
         status={start.saved}
         trip={start.saved || !last ? undefined : sameTrip(fieldsOf(last))}
         onSave={async (fields, another) => {
-          await add(fields);
+          const { id } = await add(fields);
           return () => {
-            if (!another) return navigate("/dives");
+            if (!another) return navigate(`/dives/${id}`);
             setStart(({ key }) => ({
               key: key + 1,
               fields: sameTrip(fields),
@@ -77,6 +79,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
 
   return (
     <>
+      <title>Edit dive · Bottom Time</title>
       <h1 className="heading">Edit dive</h1>
       <LoadProblem />
       {dive ? (
@@ -85,7 +88,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
             await update(dive, fields);
-            return () => navigate("/dives");
+            return () => navigate(`/dives/${id}`);
           }}
           onDelete={async () => {
             await remove(dive);
@@ -116,9 +119,9 @@ interface FormProps extends PageProps {
   onDelete?: () => Promise<() => void>;
 }
 
-const MONTHS = Array.from({ length: 12 }, (_, month): [string, string] => [
+const MONTH_OPTIONS = MONTHS.map((name, month): [string, string] => [
   String(month + 1).padStart(2, "0"),
-  new Date(2000, month, 1).toLocaleString("en", { month: "long" }),
+  name,
 ]);
 
 const COMMON: FieldKey[] = [
@@ -287,7 +290,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
         <fieldset className="field-date">
           <legend className="visually-hidden">Date</legend>
           {text("year", "Year", { inputMode: "numeric" })}
-          {choice("month", "Month", MONTHS)}
+          {choice("month", "Month", MONTH_OPTIONS)}
           {text("day", "Day", { inputMode: "numeric" })}
         </fieldset>
         {text("entryTime", "Time in, at the dive site", { type: "time" })}
@@ -365,7 +368,8 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
             className="button"
             aria-disabled={busy}
             onClick={() => {
-              if (window.confirm("Delete this dive for good?")) attempt(onDelete);
+              // Asking during a save would be for nothing.
+              if (!busy && window.confirm("Delete this dive for good?")) attempt(onDelete);
             }}
           >
             Delete dive

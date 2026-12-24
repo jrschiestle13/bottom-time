@@ -69,7 +69,7 @@ numbers. Numbers line up in columns.
 | --- | --- | --- | --- |
 | `--text-giant` | 150 to 350 px | -0.06em | The dive count on the globe page |
 | `--text-title` | 80 to 224 px | -0.06em | A dive's name on its own page |
-| `--text-title-long` | 40 to 96 px | -0.06em | The same, over 12 characters |
+| `--text-title-long` | 40 to 96 px | -0.06em | The same, over 12 characters, or on a phone with a word over 9 |
 | `--text-heading` | 92 to 150 px | -0.06em | Titles of other pages, such as "14 dives" |
 | `--text-reading` | 72 to 136 px | -0.06em | The live depth on the profile |
 | `--text-stat` | 40 to 52 px | -0.05em | Headline measurements |
