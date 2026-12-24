@@ -230,7 +230,10 @@ describe("the database of dive sites", () => {
     const island = await screen.findByRole("button", { name: "The island" });
     instead = undefined;
     expect(calls.filter((call) => call.includes("q=Bonaire"))).toHaveLength(1);
+    // It wants to know which app asks, but not from which page.
+    expect(answer.mock.lastCall?.[1]).toMatchObject({ referrerPolicy: "strict-origin" });
     await user.click(island);
+    await screen.findByText(/^Move the map, and zoom in or tap/);
     expect(place.getAttribute("aria-disabled")).toBe("true");
     await user.click(screen.getByRole("button", { name: "The jetty" }));
     await waitFor(() => expect(place.getAttribute("aria-disabled")).toBe("false"));
@@ -238,6 +241,31 @@ describe("the database of dive sites", () => {
     await waitFor(() => {
       expect(log[0]?.fields).toMatchObject({ latitude: 12.2, longitude: -68.3 });
     });
+  });
+
+  it("asks no more than one question a second, also from the next dive", async () => {
+    log = [dive("reef", { siteName: "Here" }), dive("wall", { siteName: "There" })];
+    const asked: number[] = [];
+    const user = open("/dives/place");
+    const search = async (text: string) => {
+      const field = await screen.findByRole("searchbox", { name: "Go to a place" });
+      await user.clear(field);
+      await user.type(field, `${text}{Enter}`);
+    };
+    await screen.findByText(/^Search for a place below the map/);
+    instead = () => {
+      asked.push(Date.now());
+      return Response.json([]);
+    };
+    await search("Bonaire");
+    await waitFor(() => expect(asked).toHaveLength(1), { timeout: 3000 });
+    await search("Gozo");
+    await user.click(screen.getByRole("button", { name: "Skip" }));
+    await search("Dahab");
+    await waitFor(() => expect(asked).toHaveLength(2), { timeout: 3000 });
+    expect((asked[1] ?? 0) - (asked[0] ?? 0)).toBeGreaterThanOrEqual(990);
+    // The question that was still waiting when its dive was skipped is never sent.
+    expect(calls.filter((call) => call.includes("q=Gozo"))).toEqual([]);
   });
 
   it("takes a known site for an answer where the map already was", async () => {

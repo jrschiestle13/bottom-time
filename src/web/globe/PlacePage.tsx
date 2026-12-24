@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
-import { CLOSE_ENOUGH, CLOSEST, type Found, readFound } from "../../core/gazetteer";
+import { CLOSEST, type Found, readFound } from "../../core/gazetteer";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
 import { labelsFor, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
@@ -288,14 +288,10 @@ function spotsOf(group: Unplaced): string[] {
       spotOf(group, undefined, true),
       spotOf(group, group.start && at(group.start.position), false),
       spotOf(group, at(somewhere), false),
-      ...(["database", "search"] as const).map((by) =>
-        spotOf(group, at(somewhere), true, {
-          position: somewhere,
-          zoom: CLOSEST,
-          isSpot: true,
-          by,
-        }),
-      ),
+      ...(["database", "search"] as const).flatMap((by) => {
+        const chosen = { position: somewhere, zoom: CLOSEST, isSpot: true, by };
+        return [undefined, at(somewhere)].map((spot) => spotOf(group, spot, true, chosen));
+      }),
     ]),
   ];
 }
@@ -312,12 +308,11 @@ function spotOf(
       const how = start ? "move the map" : "zoom in";
       return `Choose a known site below the map, or ${how} until the pin is where you dived.`;
     }
-    // A whole country still needs a closer look first.
-    const isClose = chosen ? chosen.zoom >= CLOSE_ENOUGH : start;
-    if (!start && !chosen) {
-      return "Search for a place below the map, or zoom in until the pin is where you dived.";
-    }
-    return `${isClose ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
+    // From a whole country it takes both, and from a town only the first.
+    if (chosen) return "Move the map, and zoom in or tap, until the pin is where you dived.";
+    return start
+      ? "Move the map or tap until the pin is where you dived."
+      : "Search for a place below the map, or zoom in until the pin is where you dived.";
   }
   const [longitude, latitude] = spot.position;
   if (chosen && distanceKm(chosen.position, spot.position) < 0.002) {

@@ -58,7 +58,7 @@ describe("reading places by name", () => {
 
   it("does with a position alone", () => {
     expect(readFound([result("Reef", "1", "2", ["a"])])).toEqual([
-      { name: "Reef", position: [2, 1], zoom: 9, isSpot: false },
+      { name: "Reef", position: [2, 1], zoom: 9.5, isSpot: false },
     ]);
   });
 });

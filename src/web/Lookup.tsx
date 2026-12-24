@@ -1,5 +1,13 @@
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import "./Lookup.css";
+
+/** When each service was last asked, by any form. Nominatim wants no more than one question a second. */
+const askedAt = new Map<string, number>();
+
+async function waitForTurn(service: string) {
+  const left = () => (askedAt.get(service) ?? 0) + 1000 - Date.now();
+  while (left() > 0) await new Promise((resolve) => setTimeout(resolve, left()));
+}
 
 /** Asks another service for something by name, and only when told to. */
 export function Lookup<Answer>({
@@ -33,16 +41,22 @@ export function Lookup<Answer>({
   const [status, setStatus] = useState<string>();
   // Only the last search counts, whichever answer comes last.
   const latest = useRef(0);
-  const askedAt = useRef(0);
+  useEffect(
+    () => () => {
+      latest.current++;
+    },
+    [],
+  );
 
   const look = async (event: FormEvent) => {
     event.preventDefault();
-    // Nominatim wants no more than one question a second.
-    if (!query.trim() || Date.now() - askedAt.current < 1000) return;
-    askedAt.current = Date.now();
+    if (!query.trim()) return;
     const turn = ++latest.current;
     onLook?.();
     setStatus("Looking…");
+    await waitForTurn(service);
+    if (turn !== latest.current) return;
+    askedAt.set(service, Date.now());
     let answer: Answer[] | undefined;
     let said = `${service} can't be reached. Try again in a moment.`;
     try {

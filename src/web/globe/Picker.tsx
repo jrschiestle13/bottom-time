@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
-import { CLOSE_ENOUGH, CLOSEST, type Found } from "../../core/gazetteer";
+import { CLOSEST, type Found } from "../../core/gazetteer";
 import type { Position, Unplaced } from "../../core/places";
 import { createMap, STILL } from "./map";
+
+/** Closer in than this, the middle of the map is somewhere in particular. */
+const CLOSE_ENOUGH = 9;
 
 /** To about a metre. */
 const rounded = (degrees: number) => Number(degrees.toFixed(5));

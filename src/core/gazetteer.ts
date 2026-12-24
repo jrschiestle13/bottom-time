@@ -11,9 +11,6 @@ export interface Found {
   isSpot: boolean;
 }
 
-/** Closer in than this, the middle of the map is somewhere in particular. */
-export const CLOSE_ENOUGH = 9;
-
 /** No closer than this at once, to see what is around. */
 export const CLOSEST = 14;
 
@@ -35,7 +32,7 @@ export function readFound(answer: unknown): Found[] {
     found.set(name, {
       name,
       position: [longitude, latitude],
-      zoom: size === undefined ? 9 : zoomFor(size),
+      zoom: size === undefined ? 9.5 : zoomFor(size),
       isSpot: size !== undefined && size <= SPOT,
     });
   }
