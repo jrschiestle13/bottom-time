@@ -113,14 +113,21 @@ export interface Found {
   others?: string;
 }
 
-/** The originals to save, with what no dive owns kept once: with the first dive that is really added. */
-export function originalsOf(adding: Found[]): string[] {
-  const kept = new Set<string>();
-  return adding.map(({ original, others }) => {
-    if (others === undefined || kept.has(others)) return original;
-    kept.add(others);
-    return JSON.stringify({ ...JSON.parse(original), others: JSON.parse(others) });
-  });
+/** The original to save, with what no dive owns. */
+export const withOthers = ({ original, others }: Found): string =>
+  others === undefined
+    ? original
+    : JSON.stringify({ ...JSON.parse(original), others: JSON.parse(others) });
+
+/** Which dives to save that with, so that it is kept once: the smallest, since it has the most room. */
+export function carriersOf<T extends Found>(adding: T[]): T[] {
+  const carriers = new Map<string, T>();
+  for (const found of adding) {
+    if (found.others === undefined) continue;
+    const other = carriers.get(found.others);
+    if (!other || found.original.length < other.original.length) carriers.set(found.others, found);
+  }
+  return [...carriers.values()];
 }
 
 /** The dives in a file, or in words why it can't be used. */
