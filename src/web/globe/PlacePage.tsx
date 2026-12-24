@@ -38,6 +38,7 @@ export function PlacePage() {
   }, []);
   const title = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
   const map = useRef<HTMLDivElement>(null);
+  const says = useRef<HTMLParagraphElement>(null);
   const [mapless, setMapless] = useState(false);
 
   const only = params.get("dive");
@@ -132,7 +133,7 @@ export function PlacePage() {
               </h2>
               <p>{aboutOf(group)}</p>
               {!mapless && (
-                <p className="place-spot">
+                <p className="place-spot" ref={says}>
                   <span>{spotOf(group, spot, known.length > 0, target)}</span>
                   {spotsOf(group).map((text) => (
                     <span key={text} className="place-room" data-text={text} aria-hidden />
@@ -196,6 +197,8 @@ export function PlacePage() {
                   // A new one each time, to go back there after moving away.
                   if (site) setTarget([...positionIn(site)]);
                   map.current?.scrollIntoView({ block: "nearest" });
+                  // And what goes with it. Swiping back up to the button would move the map instead.
+                  says.current?.scrollIntoView({ block: "nearest" });
                 }}
               >
                 <SiteCredits />

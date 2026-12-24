@@ -58,6 +58,7 @@
 .place-spot {
   display: grid;
   font-variant-numeric: tabular-nums;
+  scroll-margin-top: var(--space-2);
 }
 
 .place-spot > * {

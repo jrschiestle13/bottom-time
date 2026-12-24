@@ -11,6 +11,7 @@
 
 .suggestions .button {
   max-width: calc(100vw - 2 * var(--gutter));
+  padding-block: var(--space-1);
   overflow-wrap: anywhere;
 }
 
