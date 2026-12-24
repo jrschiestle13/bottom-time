@@ -8,9 +8,9 @@ else's copy, including the maintainer's, has anything to do with them.
 It fits in Cloudflare's free plans. Cloudflare does ask for payment details when you set up the login (step 2),
 even for the free plan, and says that it won't charge them. It takes about half an hour, mostly making accounts.
 
-> **Not tried from start to finish yet.** Steps 2 and 3 have been done once, in Cloudflare's dashboard. The rest
-> follows Cloudflare's documentation of December 2026. Everything up to the upload is tested, but nobody has put it
-> online this way so far. If something is off, [an issue](https://github.com/jrschiestle13/bottom-time/issues) helps.
+> **What has been tried:** steps 2 and 3 and [deploying automatically](#deploying-automatically), once, in December 2026.
+> Deploying from your own computer follows Cloudflare's documentation and is tested up to the upload, but nobody has put the app
+> online that way yet. If something is off, [an issue](https://github.com/jrschiestle13/bottom-time/issues) helps.
 
 Only want a look? `npm run dev` runs everything on your own computer without any account: see the
 [README](../README.md#development).
@@ -125,8 +125,9 @@ for yours, **fork the repository** and give your fork credentials for your accou
    database → Create Database**, with the name `bottom-time`. Its page shows the ID.
 2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, for only your account.
    Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. Nothing else: the app doesn't use R2, for
-   example, which can cost money. Where you only see the older names, the first is **Workers Scripts: Edit**.
-   Only Admin can make a Worker that isn't there yet. After the first deploy, **Editor** should be enough.
+   example, which can cost money.
+   According to Cloudflare, only Admin can make a Worker that isn't there yet. Once the app is online, change it to
+   **Editor** for the Worker `bottom-time` alone, which should be enough from then on.
 3. In your fork, under **Settings → Environments**, make an environment `production`, or open it if it is there already.
    Under **Deployment branches**, limit it to `main`, before you add anything to it. Otherwise any branch could read the
    secrets.
@@ -142,7 +143,7 @@ never deployed, and without the secrets nothing is.
 If a run fails before its **Deploy** step, the version that was online still is. If it fails there, the log of that step says how
 things stand. To try again, choose **Run workflow** on `main`. Running an old run again would put its old version online.
 
-The token can change everything the app has at Cloudflare. Never put it in a file in the repository, an issue
+The token can change every Worker and database in your Cloudflare account, your dives included. Never put it in a file in the repository, an issue
 or a chat.
 
 ## If something goes wrong
