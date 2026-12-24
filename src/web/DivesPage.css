@@ -33,7 +33,7 @@
 }
 
 /* A line of its own. The words line up with the margin, and their buttons reach past it. */
-.dives-places {
+.dives-filter {
   flex: 1 1 100%;
   flex-wrap: wrap;
   gap: 0;
@@ -41,7 +41,7 @@
   margin: 0 calc(-1 * var(--space-2));
 }
 
-.dives-places .choice {
+.dives-filter .choice {
   flex: none;
   min-width: var(--touch);
   padding: 0 var(--space-2);
@@ -137,11 +137,14 @@
 }
 
 .row-training {
-  display: block;
+  /* Unlike a block, this isn't underlined with the name. */
+  display: inline-block;
+  width: 100%;
   margin-top: var(--space-1);
   font-size: var(--text-small);
-  font-weight: 400;
+  font-weight: 500;
   letter-spacing: normal;
+  line-height: 1.4;
 }
 
 .row-value {
@@ -169,7 +172,7 @@
     margin-left: 0;
   }
 
-  .dives-places {
+  .dives-filter {
     flex: none;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -180,7 +183,7 @@
   }
 
   /* Inside the button, because the scrolling box would cut it off. */
-  .dives-places .choice {
+  .dives-filter .choice {
     outline-offset: -2px;
   }
 }

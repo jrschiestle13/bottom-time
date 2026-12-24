@@ -233,6 +233,14 @@ describe("the dive form", () => {
     expect(keeps(undefined, palau, typed)).toBe(true);
   });
 
+  it("saves a course only with training", () => {
+    const training = { purpose: "training", course: "Rescue Diver" } as const;
+    const draft = toDraft(training, "metric");
+    expect(fieldsOf(fromDraft(setText(draft, "purpose", "fun"), training))).toEqual({
+      purpose: "fun",
+    });
+  });
+
   it("puts back what was there before a site was picked", () => {
     const before = toDraft(
       { siteName: "Blue", place: "Bonaire", latitude: 12, longitude: -68 },

@@ -34,7 +34,12 @@ describe("the dive list", () => {
       dive("a", { siteName: "Ñandú Reef", country: "México", date: "2014-06" }),
       dive("b", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }], buddies: ["Someone"] }),
       dive("c"),
+      dive("d", { purpose: "training", course: "Rescue Diver" }),
+      dive("e", { purpose: "fun" }),
     ];
+    expect(ids(search(dives, "training"))).toBe("d");
+    expect(ids(search(dives, "rescue"))).toBe("d");
+    expect(ids(search(dives, "fun"))).toBe("");
     expect(ids(search(dives, "nandu MEXICO"))).toBe("a");
     expect(ids(search(dives, "2014"))).toBe("a");
     expect(ids(search(dives, "Jun 2014"))).toBe("a");
@@ -42,7 +47,7 @@ describe("the dive list", () => {
     expect(ids(search(dives, "seahorse reef"))).toBe("");
     expect(ids(search(dives, "undefined"))).toBe("");
     expect(ids(search(dives, "false"))).toBe("");
-    expect(ids(search(dives, "  "))).toBe("a b c");
+    expect(ids(search(dives, "  "))).toBe("a b c d e");
   });
 
   it("lists places once, most recent first", () => {

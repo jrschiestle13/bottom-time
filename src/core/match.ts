@@ -8,6 +8,7 @@ import {
   isEmptyTank,
   isOneOf,
   POSITION,
+  PURPOSE,
   type Source,
   type StoredDive,
   same,
@@ -212,6 +213,7 @@ function fillGaps(into: Half, part: Half): { fields: Typed; filled: DiveKey[] } 
   const own = shownFields(into.fields, into.sources);
   const groupOf = (key: DiveKey): readonly DiveKey[] => {
     if (isOneOf(POSITION, key)) return POSITION;
+    if (isOneOf(PURPOSE, key)) return PURPOSE;
     // A time goes with either dive while they have the same date.
     if (isOneOf(TIME, key) && own.date !== theirs.date) return TIME;
     return [key];

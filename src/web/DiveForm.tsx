@@ -369,7 +369,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           ["training", "Training"],
           ["fun", "Fun"],
         ])}
-        {(draft.texts.purpose === "training" || draft.texts.course) &&
+        {draft.texts.purpose === "training" &&
           text("course", "Course", { hint: "Such as Rescue Diver" })}
         {text("notes", "Notes", { rows: 4, className: "field-wide" })}
       </div>

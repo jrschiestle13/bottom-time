@@ -16,7 +16,7 @@ const showIn = (units: UnitSystem) => (value: number | undefined, measure: Measu
 
 /** Such as "Training: Rescue Diver". Says nothing for a dive that nobody said it of. */
 export const purposeOf = ({ purpose, course }: DiveFields) =>
-  [capital(purpose), course].filter(Boolean).join(": ");
+  purpose === "training" && course ? `Training: ${course}` : capital(purpose);
 
 /** What a dive has beyond its headline numbers, sorted under headings. */
 export function sectionsOf(

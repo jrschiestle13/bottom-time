@@ -78,7 +78,7 @@ export function DivesPage() {
           </label>
           <UnitsSwitch />
           {(purpose || all.some((dive) => dive.purpose === "training")) && (
-            <fieldset className="choices dives-places">
+            <fieldset className="choices dives-filter">
               <legend className="visually-hidden">Training or fun</legend>
               {PURPOSES.map(([value, label]) => (
                 <button
@@ -94,7 +94,7 @@ export function DivesPage() {
             </fieldset>
           )}
           {places.length > 1 && (
-            <fieldset className="choices dives-places" ref={showChosen}>
+            <fieldset className="choices dives-filter" ref={showChosen}>
               <legend className="visually-hidden">Place</legend>
               {[undefined, ...places].map((name) => (
                 <button

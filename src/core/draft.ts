@@ -161,6 +161,8 @@ export function fromDraft(
     } else put(isTankNumber(key) ? tank : fields, key, value);
   }
   for (const key of PLAIN_TEXTS) put(fields, key, texts[key].trim());
+  // Only training has one, and only then the form shows it.
+  if (texts.purpose !== "training") put(fields, "course", undefined);
   put(tank, "material", texts.material);
   put(fields, "rating", texts.rating ? Number(texts.rating) : undefined);
 
