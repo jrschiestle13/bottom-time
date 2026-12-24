@@ -53,19 +53,23 @@
   transform: translate(-50%, -50%);
 }
 
-/* As high as the longest thing it can say, which is there but not seen. */
+/* Everything it can say is there but not seen, one on top of the other. So it is always as high as the
+   highest of them, and the map under it stays where it is. */
 .place-spot {
   display: grid;
+  font-variant-numeric: tabular-nums;
 }
 
-.place-spot::after {
-  content: attr(data-longest);
+.place-spot > * {
+  grid-area: 1 / 1;
+}
+
+.place-room {
   visibility: hidden;
 }
 
-.place-spot::after,
-.place-spot span {
-  grid-area: 1 / 1;
+.place-room::before {
+  content: attr(data-text);
 }
 
 @media (max-width: 700px) {
