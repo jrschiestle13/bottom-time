@@ -1,46 +1,91 @@
 import type { Dive } from "./dive";
+import { distanceKm, positionOf, SAME_SITE_KM } from "./places";
 import { valueAt } from "./profile";
 import type { Series } from "./source";
 
 /**
- * The log in UDDF, which many other dive programs read. It has no place for much of what is kept here,
+ * Writes the log in UDDF, which many other dive programs read. Much of what is kept here isn't in it,
  * so it is no backup.
  *
- * UDDF insists on the day, time, greatest depth and duration. A dive without one of those is left out,
- * because anything put there would be made up. Returns no content if that leaves none.
+ * Dives are added one at a time, so that nobody has to hold all their readings at once.
  */
-export function writeUddf(
-  log: { dive: Dive; series?: Series }[],
-  now: Date,
-): { content?: string; dives: number } {
-  const sites = new Shared("site");
-  const mixes = new Shared("mix");
-  const dives = log.flatMap(({ dive, series }) => writeDive(dive, series, sites, mixes) ?? []);
-  if (dives.length === 0) return { dives: 0 };
-  const uddf = branch(
-    "uddf",
-    [
-      branch("generator", [
-        leaf("name", "Bottom Time"),
-        leaf("type", "logbook"),
-        leaf("datetime", now.toISOString()),
+export class UddfWriter {
+  private readonly sites = new Shared("site");
+  /** The first dive at each site. */
+  private readonly firsts: Dive[] = [];
+  private readonly mixes = new Shared("mix");
+  private readonly dives: string[] = [];
+
+  /**
+   * UDDF insists on the day, time, greatest depth and duration. A dive without one of those is left out,
+   * because anything put there would be made up. Says whether it was added.
+   */
+  add(dive: Dive, series?: Series): boolean {
+    if (!isComplete(dive)) return false;
+    let first = this.firsts.find((other) => isSameSite(dive, other));
+    if (!first) {
+      first = dive;
+      this.firsts.push(dive);
+    }
+    const site = siteOf(first);
+    const link = site && this.sites.link(site);
+    this.dives.push(children([writeDive(dive, series, link, this.mixes)]));
+    return true;
+  }
+
+  /** The file, in parts: as one text it could be longer than a browser can hold. */
+  finish(now: Date): string[] {
+    const { sites, mixes, dives } = this;
+    return [
+      '<?xml version="1.0" encoding="UTF-8"?>\n',
+      '<uddf xmlns="http://www.streit.cc/uddf/3.2/" version="3.2.3">',
+      children([
+        branch("generator", [
+          leaf("name", "Bottom Time"),
+          leaf("type", "logbook"),
+          leaf("datetime", now.toISOString()),
+        ]),
+        branch("divesite", sites.all),
+        branch("gasdefinitions", mixes.all),
       ]),
-      branch("divesite", sites.all),
-      branch("gasdefinitions", mixes.all),
-      branch("profiledata", dives),
-    ],
-    { xmlns: "http://www.streit.cc/uddf/3.2/", version: "3.2.3" },
+      // It can't be empty.
+      ...(dives.length > 0 ? ["<profiledata>", ...dives, "</profiledata>"] : []),
+      "</uddf>\n",
+    ];
+  }
+}
+
+type Complete = Dive &
+  Required<Pick<Dive, "date" | "entryTime" | "maxDepthMeters" | "durationSeconds">>;
+
+const isComplete = (dive: Dive): dive is Complete =>
+  dive.date?.length === 10 &&
+  // UDDF has no year 0, and one such date would make the whole file invalid.
+  !dive.date.startsWith("0000") &&
+  dive.entryTime !== undefined &&
+  dive.maxDepthMeters !== undefined &&
+  dive.durationSeconds !== undefined;
+
+/** A site has one position there, but a watch gives each dive its own. */
+function isSameSite(dive: Dive, other: Dive): boolean {
+  const [here, there] = [positionOf(dive), positionOf(other)];
+  return (
+    dive.siteName === other.siteName &&
+    dive.place === other.place &&
+    dive.country === other.country &&
+    (here && there ? distanceKm(here, there) < SAME_SITE_KM : here === there)
   );
-  return { content: `<?xml version="1.0" encoding="UTF-8"?>\n${uddf}\n`, dives: dives.length };
 }
 
 /** The elements are in the order the schema asks for. */
-function writeDive(dive: Dive, series: Series | undefined, sites: Shared, mixes: Shared) {
+function writeDive(
+  dive: Complete,
+  series: Series | undefined,
+  site: string | undefined,
+  mixes: Shared,
+) {
   const { date, entryTime, maxDepthMeters, durationSeconds } = dive;
-  if (date?.length !== 10 || !entryTime) return undefined;
-  if (maxDepthMeters === undefined || durationSeconds === undefined) return undefined;
   const { tanks = [], notes, weightKilograms, minWaterTempCelsius: coldest } = dive;
-  const site = siteOf(dive);
   return branch(
     "repetitiongroup",
     [
@@ -48,7 +93,7 @@ function writeDive(dive: Dive, series: Series | undefined, sites: Shared, mixes:
         "dive",
         [
           branch("informationbeforedive", [
-            site && sites.link(site),
+            site,
             leaf("divenumber", dive.diveNumber),
             // Local to the site, and without the offset, which some programs would convert with.
             leaf("datetime", `${date}T${entryTime}:00`),
@@ -71,7 +116,10 @@ function writeDive(dive: Dive, series: Series | undefined, sites: Shared, mixes:
             leaf("lowesttemperature", kelvin(coldest)),
             leaf("greatestdepth", maxDepthMeters),
             leaf("visibility", dive.visibilityMeters),
-            branch("notes", notes ? [leaf("para", notes)] : []),
+            leaf("current", dive.current && CURRENTS[dive.current]),
+            branch("notes", [leaf("para", notes)]),
+            // Out of 10 there, and out of 5 here.
+            branch("rating", [leaf("ratingvalue", dive.rating && dive.rating * 2)]),
             leaf("diveduration", durationSeconds),
             leaf("averagedepth", dive.avgDepthMeters),
           ]),
@@ -84,19 +132,27 @@ function writeDive(dive: Dive, series: Series | undefined, sites: Shared, mixes:
   );
 }
 
-function siteOf({ siteName, place, country, latitude, longitude }: Dive): string | undefined {
-  const hasPosition = latitude !== undefined && longitude !== undefined;
-  const name =
-    siteName ?? place ?? country ?? (hasPosition ? `${latitude}, ${longitude}` : undefined);
+const CURRENTS = {
+  none: "no-current",
+  light: "mild-current",
+  moderate: "moderate-current",
+  strong: "hard-current",
+};
+
+function siteOf(dive: Dive): string | undefined {
+  const { siteName, place, country } = dive;
+  const position = positionOf(dive);
+  const [longitude, latitude] = position ?? [];
+  const name = siteName ?? place ?? country ?? (position ? `${latitude}, ${longitude}` : undefined);
   if (name === undefined) return undefined;
   return children([
     leaf("name", name),
     branch("geography", [
       // This is required, so the name stands in when there is only a position beside it.
-      (place ?? country ?? hasPosition) && leaf("location", place ?? country ?? name),
+      (place ?? country ?? position) && leaf("location", place ?? country ?? name),
       branch("address", [leaf("country", country)]),
-      hasPosition && leaf("latitude", latitude),
-      hasPosition && leaf("longitude", longitude),
+      leaf("latitude", latitude),
+      leaf("longitude", longitude),
     ]),
   ]);
 }
@@ -107,6 +163,7 @@ function mixOf(oxygenPercent: number): string {
 }
 
 function waypointsOf({ depthMeters, temperatureCelsius, tankBar = [] }: Series = {}) {
+  // They are read at other moments than the depth, so the ones around it are used, as on the dive's page.
   // UDDF tells tanks apart in a way that needs far more to be written.
   const pressure = tankBar.length === 1 ? tankBar[0] : undefined;
   return (depthMeters?.seconds ?? []).map((second, index) =>
@@ -155,9 +212,9 @@ function branch(name: string, list: Child[], attributes: Record<string, string> 
   return `<${name}${given.join("")}>${content}</${name}>`;
 }
 
-/** An element around a value. Left out if there is none. */
+/** An element around a value. Left out if there is none, or if it is too large to be real. */
 function leaf(name: string, value: string | number | undefined) {
-  if (value === undefined) return undefined;
+  if (value === undefined || value === Number.POSITIVE_INFINITY) return undefined;
   // Characters that XML has no way to write are dropped, or no program could open the file.
   const text = String(value)
     .replace(/[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu, "")

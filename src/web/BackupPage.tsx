@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
-import { countDives, type Dive } from "../core/dive";
-import { type Series, toDive } from "../core/source";
-import { writeUddf } from "../core/uddf";
+import { countDives } from "../core/dive";
+import { toDive } from "../core/source";
+import { UddfWriter } from "../core/uddf";
 import { addDives, DamagedReadings, fetchEverything, fetchSeries, listDives } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
@@ -36,7 +36,7 @@ export function BackupPage() {
     const dives = await fetchEverything();
     const now = new Date();
     const content = writeBackup(dives, now);
-    download(content, "json", now);
+    download([content], "json", now);
     // Better to hear it now than on the day it is needed.
     if ("problem" in readBackup(content)) {
       return "Saved, but something in it can't be read back, so it couldn't be restored as it is. Your dives here are fine.";
@@ -45,26 +45,30 @@ export function BackupPage() {
   };
 
   const exportUddf = async () => {
-    const log: { dive: Dive; series?: Series }[] = [];
-    let unread = 0;
+    const file = new UddfWriter();
+    let [added, left, unread] = [0, 0, 0];
     // One after another, because all readings at once can take much memory.
     for (const stored of await listDives()) {
+      let damaged = false;
       const series = await fetchSeries(stored).catch((error) => {
         // Damaged readings would otherwise keep every other dive from being exported.
         if (!(error instanceof DamagedReadings)) throw error;
-        unread++;
+        damaged = true;
         return undefined;
       });
-      log.push({ dive: toDive(stored), series });
+      if (file.add(toDive(stored), series)) {
+        added++;
+        if (damaged) unread++;
+      } else left++;
     }
+    const why =
+      "UDDF needs the day, time, greatest depth and duration of each. Fill those in to include them.";
+    if (added + left === 0) return "There are no dives to save yet.";
+    if (added === 0) return `Nothing to save. ${why}`;
     const now = new Date();
-    const { content, dives } = writeUddf(log, now);
-    const left = log.length - dives;
-    const why = "UDDF needs the day, time, greatest depth and duration of each.";
-    if (!content) return `Nothing to save. ${why}`;
-    download(content, "uddf", now);
+    download(file.finish(now), "uddf", now);
     return [
-      `Saved ${countDives(dives)} to your downloads.`,
+      `Saved ${countDives(added)} to your downloads.`,
       left > 0 && `Left out ${left}: ${why}`,
       unread > 0 &&
         `The readings of ${countDives(unread)} couldn't be read, so the profile is missing there.`,
@@ -137,8 +141,8 @@ export function BackupPage() {
         <section>
           <h2>Take it to another dive program</h2>
           <p>
-            Most of them read UDDF files. Those have no place for everything here, such as wildlife
-            and buddies, so this is no backup.
+            Most of them read UDDF files. Some things are left out, such as wildlife, buddies and
+            tanks without a starting pressure, so this is no backup.
           </p>
           <button
             type="button"
@@ -156,11 +160,11 @@ export function BackupPage() {
 }
 
 /** Saves a file named after today. */
-function download(content: string, ending: "json" | "uddf", now: Date) {
+function download(content: string[], ending: "json" | "uddf", now: Date) {
   const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
   const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
   const type = ending === "json" ? "application/json" : "application/xml";
-  const url = URL.createObjectURL(new Blob([content], { type }));
+  const url = URL.createObjectURL(new Blob(content, { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = `bottom-time-${day}.${ending}`;

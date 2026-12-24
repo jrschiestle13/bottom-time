@@ -82,8 +82,15 @@ old backups: one dive that fails makes the whole file unreadable.
 ### UDDF
 
 The backup page also makes a file in UDDF 3.2.3, the exchange format other dive programs read
-(`src/core/uddf.ts`). It is an extra, not a backup: wildlife, buddies, ratings, conditions, routes, and
-readings of more than one tank aren't in it. A tank without a starting pressure can't be either.
+(`src/core/uddf.ts`). It is an extra, not a backup. These aren't in it:
+
+- **Buddies and guide:** UDDF wants first and last names apart. **Wildlife:** it wants each under a group of
+  animals. We keep neither.
+- **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
+  apart takes a list of the diver's own equipment, with the diver's name.
+- **Left out so far because nobody has asked:** highest water temperature, water type, boat or shore, tank
+  material, suit and dive centre. **No place for it:** the route.
+
 UDDF insists on the day, time, greatest depth and duration, so a dive without one of them is left out, and
 the page says how many were. Times are local to the site and without an offset.
 
