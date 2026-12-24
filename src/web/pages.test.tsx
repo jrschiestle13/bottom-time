@@ -446,7 +446,9 @@ describe("editing a dive", () => {
     const year = screen.getByLabelText("Year");
     await user.type(year, "99999{Enter}");
     await screen.findByText(/Fix the marked fields/);
-    expect(scrolled.slice(1)).toEqual([year]);
+    const field = year.closest(".field");
+    expect(field?.querySelector(".field-error")).toBeTruthy();
+    expect(scrolled.slice(1)).toEqual([field]);
   });
 
   const warnsOnClosing = () => {

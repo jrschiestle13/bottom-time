@@ -238,7 +238,8 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     const mistake = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     mistake?.focus();
     // It may have the focus already, which scrolls nothing.
-    mistake?.scrollIntoView({ block: "nearest" });
+    // With its label, and what is wrong with it below.
+    (mistake?.closest(".field") ?? mistake)?.scrollIntoView({ block: "nearest" });
   }, [refusals]);
 
   // After "Save and add the next", carry on typing.
@@ -284,6 +285,8 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
       }
       return;
     }
+    // Another field may have put it right.
+    setErrors({});
     attempt("saved", () => onSave(result.fields, another));
   };
 
