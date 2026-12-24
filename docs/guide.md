@@ -94,8 +94,8 @@ the notes from SSI in one dive, and nothing is lost: you can always take them ap
 In any browser, your address and your login are all you need. On Android you can also install it, which adds what is below:
 
 1. Open your address in **Chrome** and log in, as on a computer. Another browser may only make a bookmark.
-2. In Chrome's **⋮** menu, choose **Install app**, or **Add to Home screen** and then **Install**. Not **Create shortcut**: that
-   is a bookmark too.
+2. In Chrome's **⋮** menu, choose **Install and create shortcut**, then **Install**. **Create shortcut** alone would be a bookmark too. In
+   other versions of Chrome the menu says **Install app** or **Add to Home screen**.
 3. Open **Bottom Time** from your home screen once, with a connection, and wait until your dives show. That puts the app and your log
    on the phone. It can ask you to log in again.
 
@@ -109,14 +109,14 @@ Now you can:
 
 This hasn't been tried with the real Suunto app yet. If Bottom Time isn't offered there, save the file and choose it under **Import**.
 
-Anyone who can unlock the phone can open the app and read the log on it. To take it off, uninstall it, and when Android offers to
-clear its data from Chrome too, accept.
+Anyone who can unlock the phone can open the app and read the log on it. To take it off, uninstall it, and
+delete the site's data in Chrome's settings.
 
 ### Get the latest version
 
-Bottom Time gets new versions by itself: opening or reloading it brings the latest. Only a page that stays open keeps the version it was
-opened with. It notices when you come back to it, and offers to **Reload**. If something from this guide is missing, reload the page,
-or on a phone close the app from the list of recent apps and open it with a connection.
+New versions come by themselves, but a page that stays open, or that the browser brings back, can still be an old one. It notices, and offers to
+**Reload** at the foot of the screen. If something from this guide is missing, reload the page, or on a phone close the app
+from the list of recent apps and open it with a connection.
 
 ## Put old dives on the map
 

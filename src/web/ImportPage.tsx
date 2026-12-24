@@ -93,6 +93,15 @@ export function ImportPage() {
   );
   const waiting = shown.filter(({ state }) => state === "new");
 
+  // Reloading would drop what was chosen here.
+  const wouldLose = busy || waiting.some(({ shared }) => !shared);
+  useEffect(() => {
+    if (!wouldLose) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [wouldLose]);
+
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
     setFailure(undefined);

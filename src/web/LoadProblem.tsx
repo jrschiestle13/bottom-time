@@ -10,10 +10,12 @@ export function LoadProblem() {
   return problem && <TryAgain problem={problem} retry={reload} next="h1" />;
 }
 
+const NEW_VERSION = "There is a new version of Bottom Time.";
+
 /** At the foot of the screen on every page, so that it moves nothing while someone reads or types. */
 export function LogNotice() {
   const { copyFrom, isLoggedOut, reload } = useLog();
-  const isOutdated = useNewVersion();
+  const { isOutdated, update } = useNewVersion();
   const when = copyFrom?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   if (isLoggedOut) {
     return (
@@ -31,20 +33,29 @@ export function LogNotice() {
       </Bar>
     );
   }
-  if (!when && isOutdated) {
+  if (!when) {
+    // There from the start, since a screen reader only speaks of what changes in it.
+    const heard = (
+      <p role="status" className="visually-hidden">
+        {isOutdated && NEW_VERSION}
+      </p>
+    );
+    if (!isOutdated) return heard;
     return (
-      <Bar>
-        <div role="status" className="notice">
-          <p>There is a new version of Bottom Time.</p>
-          {/* A form with unsaved changes asks first. */}
-          <button type="button" className="button" onClick={() => window.location.reload()}>
-            Reload
-          </button>
-        </div>
-      </Bar>
+      <>
+        {heard}
+        <Bar>
+          <div className="notice">
+            <p>{NEW_VERSION}</p>
+            {/* The dive form and the import page ask first if something would be lost. */}
+            <button type="button" className="button" onClick={update}>
+              Reload
+            </button>
+          </div>
+        </Bar>
+      </>
     );
   }
-  if (!when) return null;
   return (
     <Bar>
       <TryAgain
