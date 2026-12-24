@@ -14,6 +14,7 @@ import { Instruments, useSeries } from "./profile/Instruments";
 import { Section } from "./Section";
 import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
+import { animalLink } from "./wildlife/WildlifePage";
 
 export function DivePage({ id }: { id: string }) {
   const { dives, problem } = useLog();
@@ -119,10 +120,12 @@ function Details({ dive }: { dive: Dive }) {
       <div className="dive-sections">
         {wildlife.length > 0 && (
           <Section title="Seen">
-            <ul className="plain-list">
+            <ul className="plain-list animal-links">
               {wildlife.map(({ name: animal }, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: names can repeat, and nothing moves
-                <li key={index}>{animal}</li>
+                <li key={index}>
+                  <Link href={animalLink(animal)}>{animal}</Link>
+                </li>
               ))}
             </ul>
           </Section>
