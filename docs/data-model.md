@@ -23,9 +23,9 @@ the fields that were emptied on purpose. In a combined dive, what was typed stay
 says the same, because that import may leave again. `src/core/source.ts` does this, in the app rather than the server.
 
 Choosing a file again whose dive is in the log already offers to update that import, if the file now gives other
-values: because it was exported anew, or because the app has learned to read more of it. The new import takes the
-place of the old one, file and all. SSI dives had other keys before the app knew SSI's ids, so `formerKey` finds
-those too. What was typed stays, as always.
+values or readings: because it was exported anew, or because the app has learned to read more of it. The new import
+takes the place of the old one, file and all, under a new id. SSI dives had other keys before the app knew SSI's ids,
+so `formerKey` finds those too, if depth and dive time agree. What was typed stays, as always.
 
 Some things are taken together: a date with its time and offset, a latitude with its longitude, and training with its course. Tanks
 are matched by their order, and each detail of a tank is taken separately, because the watch knows the

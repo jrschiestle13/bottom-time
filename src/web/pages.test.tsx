@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
-import type { Found, Series, StoredDive } from "../core/source";
+import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
 import { App } from "./App";
 import { fakeCaches } from "./fake-caches";
 import * as packing from "./pack";
@@ -20,6 +20,12 @@ configure({ asyncUtilTimeout: 3000 });
 
 const suuntoFile = readFileSync("fixtures/suunto/kona-night-tomorrow-in-utc.json", "utf8");
 
+/** The log has the readings of that file too. */
+const keepsReadings = () => {
+  const { found } = readFile(suuntoFile) as { found: [Found] };
+  vi.spyOn(packing, "unpack").mockResolvedValue(JSON.stringify(found[0].series));
+  stored = { original: "H4sI", series: "H4sI" };
+};
 const suuntoSource = () => (readFile(suuntoFile) as { found: [Found] }).found[0].source;
 let log: StoredDive[];
 let calls: string[];
@@ -28,6 +34,8 @@ const siteTable = [
   "Salt Pier\tBonaire\tCaribbean Netherlands\t12.0836\t-68.2836\t",
   "SS Thistlegorm\tSouth Sinai\tEgypt\t27.81409\t33.92005\t",
 ].join("\n");
+/** The files of every import. */
+let stored: SourceFiles;
 /** What the log answers instead, for as long as it is set. */
 let instead: (() => Response | Promise<Response>) | undefined;
 /** Holds back answers until it is called. */
@@ -46,7 +54,7 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   await hold;
   if (instead) return instead();
   const sent = body ? JSON.parse(String(body)) : undefined;
-  if (address.includes("/sources/")) return Response.json({ original: "" });
+  if (address.includes("/sources/")) return Response.json(stored);
   if (method === "GET") return Response.json(log);
   if (method === "POST") {
     const added = sent.dives.filter((one: StoredDive) => !log.some(({ id }) => id === one.id));
@@ -81,6 +89,7 @@ beforeEach(() => {
   );
   log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
   calls = [];
+  stored = { original: "" };
   instead = undefined;
   hold = undefined;
   vi.stubGlobal("fetch", answer);
@@ -713,6 +722,7 @@ describe("without a connection", () => {
 
   it("keeps a shared dive while only an old copy says that it is in the log", async () => {
     const caches = install(true);
+    keepsReadings();
     log = [{ ...dive("known", {}), sources: [{ ...suuntoSource(), id: "import" }] }];
     open("/dives");
     await waitFor(async () => expect((await kept(caches))?.dives).toHaveLength(1));
@@ -813,6 +823,7 @@ describe("without a connection", () => {
     log = [{ ...dive("known", { notes: "Mantas" }), sources: [before] }];
     // This stand-in for a browser can't pack a file.
     vi.spyOn(packing, "pack").mockResolvedValue("H4sI");
+    vi.spyOn(packing, "unpack").mockResolvedValue("{}");
     const user = open("/import");
     const chooser = () => document.querySelector('input[type="file"]') as Element;
     await screen.findByRole("button", { name: "Choose files" });
@@ -834,6 +845,27 @@ describe("without a connection", () => {
     expect(sent("POST")).toEqual([]);
   });
 
+  it("offers to update a dive whose readings over time are all that differs", async () => {
+    log = [{ ...dive("known", {}), sources: [{ ...suuntoSource(), id: "import" }] }];
+    stored = { original: "H4sI", series: "H4sI" };
+    vi.spyOn(packing, "unpack").mockResolvedValue('{"routeMeters":1}');
+    const choose = () => {
+      const chooser = document.querySelector('input[type="file"]') as Element;
+      fireEvent.change(chooser, { target: { files: [new File([suuntoFile], "one.json")] } });
+    };
+    open("/import");
+    await screen.findByRole("button", { name: "Choose files" });
+    choose();
+    expect(await screen.findByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+    cleanup();
+    keepsReadings();
+    open("/import");
+    await screen.findByRole("button", { name: "Choose files" });
+    choose();
+    expect(await screen.findByText("Already in your log.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Update/ })).toBeNull();
+  });
+
   it("says why adding failed only while there is something to add", async () => {
     const caches = install(true);
     const shared = await caches.open("shared");
@@ -841,7 +873,7 @@ describe("without a connection", () => {
     const user = open("/import?shared");
     // Here it always does: this stand-in for a browser can't pack a file.
     const add = async () => user.click(await screen.findByRole("button", { name: "Add 1 dive" }));
-    const why = () => screen.queryByText(/isn't added yet is still listed/);
+    const why = () => screen.queryByText(/isn't done yet is still listed/);
     await add();
     await waitFor(() => expect(why()).toBeTruthy());
     await user.click(screen.getByRole("button", { name: /^Leave out/ }));
@@ -850,6 +882,7 @@ describe("without a connection", () => {
     expect(why()).toBeNull();
 
     // It was saved after all, and only the answer got lost.
+    keepsReadings();
     const { found } = readFile(suuntoFile) as { found: Found[] };
     log = found.map(({ source }) => ({
       ...dive("saved", {}),

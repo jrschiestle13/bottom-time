@@ -222,10 +222,19 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
 /** Puts what a file says now in place of what an import of it said before. */
 export async function replaceImport(
   id: string,
-  { key, fields, files }: SavedDive["sources"][number],
+  { kind: _, ...now }: SavedDive["sources"][number],
 ): Promise<void> {
-  await send<void>("PUT", `/sources/${id}`, { key, fields, files });
-  await keepReadings(id, files.series);
+  await send<void>("PUT", `/sources/${id}`, now);
+}
+
+/** Whether an import in the log has other readings than these, or none. */
+export async function hasOtherReadings(id: string, series: Series): Promise<boolean> {
+  const packed = await packedSeries(id);
+  if (!packed) return true;
+  const stored = await unpack(packed, MOST_CHARACTERS).catch(() => undefined);
+  const given = JSON.stringify(series);
+  if (!stored || stored === given) return !stored;
+  return !same(JSON.parse(stored), JSON.parse(given));
 }
 
 /**

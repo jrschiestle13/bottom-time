@@ -121,7 +121,7 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
 | `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
-| `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ key, fields, files }` |
+| `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ id, key, fields, files }`, with a new id, so that no device takes readings that it kept for the new ones, and an old copy of the log finds nothing to change |
 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused

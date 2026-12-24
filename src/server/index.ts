@@ -73,9 +73,7 @@ async function readBody<T>(
 
 const updateSchema = z.strictObject({ version: versionSchema, fields: typedSchema });
 const addSchema = z.strictObject({ dives: z.array(savedDiveSchema) });
-const sourceUpdateSchema = sourceSchema
-  .omit({ id: true, kind: true })
-  .extend({ files: sourceFilesSchema });
+const sourceUpdateSchema = sourceSchema.omit({ kind: true }).extend({ files: sourceFilesSchema });
 const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {

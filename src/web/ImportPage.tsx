@@ -4,9 +4,16 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import { carriersOf, type Found, outdatedImport, sourceName, withOthers } from "../core/source";
+import {
+  carriersOf,
+  type Found,
+  importOf,
+  type Series,
+  sourceName,
+  withOthers,
+} from "../core/source";
 import { format } from "../core/units";
-import { addDives, replaceImport } from "./api";
+import { addDives, hasOtherReadings, replaceImport } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -32,8 +39,9 @@ interface Item {
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
-const OUTDATED =
-  "Already in your log, but there is more or something else in this file now. What you typed stays.";
+const LOOKING = "Looking in your log…";
+const OUTDATED = "Already in your log. This file has changes. What you typed stays.";
+const LACKING = "Already in your log. This file has changes, and lacks some of what is there now.";
 
 const listed = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
 
@@ -90,13 +98,36 @@ export function ImportPage() {
   }, []);
 
   const logged = dives?.flatMap(({ stored }) => stored.sources) ?? [];
+  /** For imports that are the same otherwise, whether their readings over time are too. */
+  const [readings, setReadings] = useState<Record<string, "same" | "other">>({});
+  const toCompare: { id: string; series: Series }[] = [];
+  const taken = new Set<string>();
   // Checked while showing, because the log may arrive after the files.
   const shown = items.map((item): Item => {
-    const before = item.state === "new" && item.found && outdatedImport(item.found, logged);
+    const { found, state } = item;
+    if (!found || (state !== "new" && state !== "left out")) return item;
+    const free = logged.filter(({ id }) => !taken.has(id));
+    const before = importOf(found, free);
     if (!before) return item;
-    if (before === "current") return { ...item, state: "skipped", message: ALREADY };
-    return { ...item, replaces: before.id, message: OUTDATED };
+    taken.add(before.id);
+    if (before.isCurrent) {
+      const isKnown = Object.keys(found.series).length === 0 || readings[before.id];
+      if (!isKnown) toCompare.push({ id: before.id, series: found.series });
+      if (!isKnown || isKnown === true || isKnown === "same") {
+        return { ...item, state: "skipped", message: isKnown ? ALREADY : LOOKING };
+      }
+    }
+    return { ...item, replaces: before.id, message: before.lacksSome ? LACKING : OUTDATED };
   });
+  const [next] = toCompare;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one after another, each once
+  useEffect(() => {
+    if (!next) return;
+    const know = (isOther: boolean) =>
+      setReadings((all) => ({ ...all, [next.id]: isOther ? "other" : "same" }));
+    // Without an answer there is nothing to offer.
+    hasOtherReadings(next.id, next.series).then(know, () => know(false));
+  }, [next?.id]);
   const waiting = shown.filter(({ state }) => state === "new");
   const toUpdate = waiting.filter(({ replaces }) => replaces).length;
   const toAdd = waiting.length - toUpdate;
@@ -106,7 +137,9 @@ export function ImportPage() {
     setFailure(undefined);
     // Chosen by hand, as the message asks.
     if (files.some(({ path }) => !path)) setWasTooMuch(false);
-    const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
+    // One that is done with may have changed since.
+    const listed = shown.filter(({ state }) => state === "new" || state === "left out");
+    const seen = new Set(listed.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
     for (const { file, path } of files) {
       const show = async () => {
         const read = await readItems(file, path, seen);
@@ -144,7 +177,7 @@ export function ImportPage() {
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
     for (const { shared, state, message } of shown) {
       // An old copy can't tell what is in the log.
-      const isUnsure = copyFrom && message === ALREADY;
+      const isUnsure = (copyFrom && message === ALREADY) || message === LOOKING;
       if (shared && (state === "new" || isUnsure)) files.delete(shared);
     }
     for (const path of files) forgetShared(path);
@@ -224,7 +257,7 @@ export function ImportPage() {
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   let summary = "Nothing to add.";
   if (busy) summary = "Working…";
-  else if (waiting.length > 0 && !dives && !problem) summary = "Looking in your log…";
+  else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)
     summary = `${listed(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${countDives(toUpdate)} to update`)}${skipped}.`;
   else if (added + updated > 0)
@@ -254,7 +287,7 @@ export function ImportPage() {
       >
         <p>
           Choose or drop JSON files from the Suunto app, or the file that the SSI export script
-          saved. You see what is in them before anything is added.
+          saved. You see what is in them before anything changes.
         </p>
         <button
           type="button"
@@ -298,7 +331,7 @@ export function ImportPage() {
           </div>
           {isFailing && (
             <p role="alert" className="import-line">
-              {failure} What isn't added yet is still listed here.
+              {failure} What isn't done yet is still listed here.
             </p>
           )}
           {lost && !isFailing && (

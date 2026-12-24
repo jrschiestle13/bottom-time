@@ -132,9 +132,11 @@ describe("dive API", () => {
   });
 
   it("puts what a file says now in place of an earlier import of it, and leaves what was typed", async () => {
-    await add({ ...saved("dive", source("one", "old name")), fields: { notes: "Mantas" } });
+    const typed = { notes: 'Mantas, "one"', tanks: [{}], tanksFrom: ["one"] };
+    await add({ ...saved("dive", source("one", "old name")), fields: typed });
     await add(saved("other", source("two")));
     const now = {
+      id: "newer",
       key: "new name",
       fields: { maxDepthMeters: 30.1, latitude: 0, longitude: 0 },
       files: { original: "abcdefgh".repeat(400_000) },
@@ -145,18 +147,21 @@ describe("dive API", () => {
     expect(dive).toEqual({
       id: "dive",
       version: 2,
-      fields: { notes: "Mantas" },
-      sources: [{ id: "one", kind: "suunto", ...rest }],
+      fields: { ...typed, tanksFrom: ["newer"] },
+      sources: [{ kind: "suunto", ...rest }],
     });
     expect(other?.version).toBe(1);
-    expect(await (await call("GET", "/api/sources/one")).json()).toEqual(files);
+    expect(await (await call("GET", "/api/sources/newer")).json()).toEqual(files);
+    // From a copy of the log that is out of date.
+    expect((await call("PUT", "/api/sources/one", { ...now, id: "late" })).status).toBe(404);
     expect(await (await call("GET", "/api/sources/two")).json()).toEqual(source("two").files);
-    expect((await call("PUT", "/api/sources/gone", now)).status).toBe(404);
     const odd = { ...now, fields: { latitude: 100 } };
-    expect((await call("PUT", "/api/sources/one", odd)).status).toBe(400);
+    expect((await call("PUT", "/api/sources/newer", odd)).status).toBe(400);
     // Never the name of another import. Nothing is lost by trying.
-    expect((await call("PUT", "/api/sources/one", { ...now, key: "two" })).ok).toBe(false);
-    expect(await (await call("GET", "/api/sources/one")).json()).toEqual(files);
+    expect((await call("PUT", "/api/sources/newer", { ...now, id: "third", key: "two" })).ok).toBe(
+      false,
+    );
+    expect(await (await call("GET", "/api/sources/newer")).json()).toEqual(files);
   });
 
   it("puts a file together again that is too large for one row", async () => {

@@ -144,15 +144,34 @@ export interface Found {
   formerKey?: string;
 }
 
-/** What of a dive in the log a file says anew: the import that it takes the place of. */
-export function outdatedImport(found: Found, imports: Source[]): Source | "current" | undefined {
-  const { source, formerKey } = found;
-  const named = (key: string | undefined) =>
-    imports.find((other) => other.kind === source.kind && other.key === key);
-  const before = named(source.key) ?? named(formerKey);
-  if (!before) return undefined;
-  return before.key === source.key && same(before.fields, source.fields) ? "current" : before;
+/**
+ * The import in the log that is of the same dive, and whether its fields say the same. By a former key only if it
+ * is as deep and as long too, because several dives can have had the same one, told apart only by their order.
+ */
+export function importOf(
+  { source, formerKey }: Found,
+  imports: Source[],
+): { id: string; isCurrent: boolean; lacksSome: boolean } | undefined {
+  const { kind, key, fields } = source;
+  const ours = imports.filter((other) => other.kind === kind);
+  const agrees = (other: Source) =>
+    other.fields.maxDepthMeters === fields.maxDepthMeters &&
+    other.fields.durationSeconds === fields.durationSeconds;
+  const former = formerKey?.replace(REPEAT, "");
+  const before =
+    ours.find((other) => other.key === key) ??
+    ours.find((other) => other.key === formerKey && agrees(other)) ??
+    ours.find((other) => former && other.key.replace(REPEAT, "") === former && agrees(other));
+  return (
+    before && {
+      id: before.id,
+      isCurrent: before.key === key && same(before.fields, fields),
+      lacksSome: Object.keys(before.fields).some((name) => !(name in fields)),
+    }
+  );
 }
+/** What tells dives apart that have the same key otherwise. */
+const REPEAT = / again \d+$/;
 
 /** The original to save, with what no dive owns. */
 export const withOthers = ({ original, others }: Found): string =>

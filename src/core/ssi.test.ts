@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import { readFile } from "./read";
 import { readSites } from "./sites";
-import { carriersOf, withOthers } from "./source";
+import { carriersOf, type Found, importOf, withOthers } from "./source";
 import { countryOf } from "./ssi";
 
 const content = readFileSync("fixtures/ssi/export.json", "utf8");
@@ -279,6 +279,27 @@ describe("reading an SSI export", () => {
     // Two at the same time were told apart by their order.
     const former = ["2009-07-01 09:15", "2009-07-01 09:15 again 2"];
     expect(found.map(({ formerKey }) => formerKey)).toEqual(former);
+
+    // In the log from before, under those keys and in another order.
+    const depths = [{ maxDepthMeters: 12 }, { maxDepthMeters: 30 }];
+    const logged = former.map((key, index) => ({
+      id: String(index),
+      kind: "ssi" as const,
+      key,
+      fields: depths[1 - index] ?? {},
+    }));
+    const now = found.map((one, index) => ({
+      ...one,
+      source: { ...one.source, fields: { ...one.source.fields, ...depths[index] } },
+    }));
+    const matched = now.map((one) => importOf(one, logged));
+    expect(matched).toMatchObject([
+      { id: "1", isCurrent: false },
+      { id: "0", isCurrent: false },
+    ]);
+    // A new dive at that time is none of them.
+    const other = { ...now[0], source: { ...now[0]?.source, fields: { maxDepthMeters: 5 } } };
+    expect(importOf(other as Found, logged)).toBeUndefined();
   });
 
   it("keeps old dives apart that have nothing to tell them apart", () => {
