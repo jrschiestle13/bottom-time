@@ -112,6 +112,10 @@
   overflow-wrap: anywhere;
 }
 
+.globe-about {
+  padding-bottom: var(--space-3);
+}
+
 .globe-box {
   --map-edge: var(--space-2);
   position: sticky;
