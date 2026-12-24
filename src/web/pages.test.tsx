@@ -133,6 +133,10 @@ describe("editing a dive", () => {
     log = log.map((one) => ({ ...one, version: 2, fields: { siteName: "Changed elsewhere" } }));
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     expect((await screen.findByRole("alert")).textContent).toContain("changed somewhere else");
+    // The log has been loaded again by now, with the newer version.
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(sent("PUT")).toHaveLength(2));
+    await screen.findByRole("alert");
     expect(log[0]?.fields.siteName).toBe("Changed elsewhere");
     // What was typed is still there to copy.
     expect(screen.getByDisplayValue("Town Pier")).toBeTruthy();
@@ -156,20 +160,26 @@ describe("editing a dive", () => {
 });
 
 describe("when the log can't be loaded", () => {
-  it.each(["/dives", "/dives/compare", "/dives/reef/code", "/import"])(
-    "says so on %s, tries again, and hands over the keyboard focus",
-    async (path) => {
-      instead = () => Response.json({ error: "Not now." }, { status: 500 });
-      const user = open(path);
-      const button = await screen.findByRole("button", { name: "Try again" });
-      await user.click(button);
-      await screen.findByText("Not now.");
-      expect(document.activeElement).toBe(button);
+  it.each([
+    "/",
+    "/dives",
+    "/dives/compare",
+    "/dives/reef",
+    "/dives/reef/edit",
+    "/dives/reef/code",
+    "/import",
+    "/nowhere",
+  ])("says so on %s, tries again, and hands over the keyboard focus", async (path) => {
+    instead = () => Response.json({ error: "Not now." }, { status: 500 });
+    const user = open(path);
+    const button = await screen.findByRole("button", { name: "Try again" });
+    await user.click(button);
+    await screen.findByText("Not now.");
+    expect(document.activeElement).toBe(button);
 
-      instead = undefined;
-      await user.keyboard("{Enter}");
-      await waitFor(() => expect(screen.queryByText("Not now.")).toBeNull());
-      await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
-    },
-  );
+    instead = undefined;
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByText("Not now.")).toBeNull());
+    await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
+  });
 });

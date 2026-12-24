@@ -16,6 +16,9 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | Depth charts     | Plain SVG, `src/web/profile/`  | Water coloured by depth, drawn our own way; a chart library would be mostly unused             |
 | Quality          | Biome, Vitest, GitHub Actions  | One fast tool each                                                                             |
 
+The pages are tested in jsdom with Testing Library, not in a real browser: it takes seconds and needs nothing
+extra on GitHub. It can't judge how things look, so every visible change is also looked at.
+
 Libraries are added by the issue that first uses them, not before.
 
 ## Hosting: Cloudflare
