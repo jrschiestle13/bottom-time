@@ -4,7 +4,7 @@ import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
-import { nameAsTyped, positionIn, whereabouts } from "../../core/sites";
+import { labelsFor, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
 import { Suggestions } from "../Suggestions";
@@ -190,7 +190,7 @@ export function PlacePage() {
             <div className="place-known">
               <Suggestions
                 title="Known sites:"
-                labels={known.map((site) => nameAsTyped(site, group.name ?? ""))}
+                labels={labelsFor(known, group.name ?? "")}
                 onPick={(index) => {
                   const site = known[index];
                   // A new one each time, to go back there after moving away.
@@ -244,19 +244,20 @@ function spotOf(
   chosen?: Position,
 ): string {
   if (!spot) {
-    const how = start ? "Move the map or tap" : "Zoom in or tap";
-    return hasKnown
-      ? `Choose a known site below the map. Or ${how.toLowerCase()} until the pin is where you dived.`
-      : `${how} until the pin is where you dived.`;
+    if (hasKnown) {
+      const how = start ? "move the map" : "zoom in";
+      return `Choose a known site below the map, or ${how} until the pin is where you dived.`;
+    }
+    return `${start ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
   }
   const [longitude, latitude] = spot.position;
+  if (chosen && distanceKm(chosen, spot.position) < 0.002) {
+    return "The pin is where the known site is. Move the map to where you dived.";
+  }
   if (start && distanceKm(start.position, spot.position) < 0.002) {
     return start.from === "dive"
       ? "The pin is where it was before. Move the map to correct it."
       : "The pin is where another dive at this site was. Move the map to correct it.";
-  }
-  if (chosen && distanceKm(chosen, spot.position) < 0.002) {
-    return "The pin is where the known site is. Move the map to where you dived.";
   }
   return `The pin is at ${latitude}, ${longitude}.`;
 }

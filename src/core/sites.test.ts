@@ -3,7 +3,15 @@ import { describe, expect, it } from "vitest";
 import { tableOf } from "../../tools/dive-sites-table";
 import type { Dive } from "./dive";
 import type { Unplaced } from "./places";
-import { isAmong, nameAsTyped, readSites, searchSites, sitesNear, whereabouts } from "./sites";
+import {
+  isAmong,
+  isElsewhere,
+  labelsFor,
+  readSites,
+  searchSites,
+  sitesNear,
+  whereabouts,
+} from "./sites";
 
 const record = (
   name: string,
@@ -25,6 +33,10 @@ const SITES = readSites(
     record("Molasses Reef", "Florida, United States of America", [25.0101, -80.3765]),
     record("Somewhere", "Egypt", [27, 34]),
     record("Diving the Cape/A Pinnacle", "Western Cape, South Africa", [-34.2, 18.5]),
+    record("Sha‘ab Abū Nuhās", "Red Sea, Egypt", [27.58, 33.93]),
+    record("L'Escala", "Girona, Spain", [42.1, 3.1]),
+    record("Turtle Point", "Terengganu, Malaysia", [5.7, 103.0]),
+    record("Turtle Point", "Terengganu, Malaysia", [4.3, 103.4]),
     record("East Bay;West Bay", "Bern, Switzerland", [47, 7]),
   ]),
 );
@@ -65,9 +77,32 @@ describe("the table of sites", () => {
 describe("searching for a site", () => {
   it("says which other name it was found by", () => {
     const [gozo] = searchSites(SITES, "toqba", {});
-    const label = (typed: string) => gozo && nameAsTyped(gozo, typed);
+    const label = (typed: string) => gozo && labelsFor([gozo], typed)[0];
     expect(label("toqba")).toBe("Blue Hole (It-Toqba ta' Għawdex), Gozo, Malta");
     expect(label("blue hole malta")).toBe("Blue Hole, Gozo, Malta");
+  });
+
+  it("minds no apostrophes", () => {
+    for (const typed of ["shaab abu nuhas", "sha'ab abu", "sha ab", "SHA’AB"]) {
+      expect(found(typed)).toEqual(["Sha‘ab Abū Nuhās, Egypt"]);
+    }
+    for (const typed of ["escala", "lescala", "l'escala"]) {
+      expect(found(typed)).toEqual(["L'Escala, Spain"]);
+    }
+  });
+
+  it("offers two sites of one name in one place, told apart by their position", () => {
+    expect(labelsFor(searchSites(SITES, "turtle", {}), "turtle")).toEqual([
+      "Turtle Point, Terengganu, Malaysia, 4.30, 103.40",
+      "Turtle Point, Terengganu, Malaysia, 5.70, 103.00",
+    ]);
+  });
+
+  it("knows a place that is in another country", () => {
+    const site = { siteName: "SS Thistlegorm", country: "Egypt" };
+    expect(isElsewhere("Bonaire", site, SITES)).toBe(true);
+    expect(isElsewhere("South Sinai", site, SITES)).toBe(false);
+    expect(isElsewhere("Somewhere nobody mapped", site, SITES)).toBe(false);
   });
 
   it("finds it by any word of its name, and tells apart by the place", () => {

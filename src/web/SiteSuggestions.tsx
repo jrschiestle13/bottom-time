@@ -1,6 +1,6 @@
 import type { Dive, DiveFields } from "../core/dive";
 import { knownSites, labelOf, positionOf, type SiteFields } from "../core/places";
-import { isAmong, nameAsTyped, nameInFull, searchSites, sitesNear } from "../core/sites";
+import { isAmong, type KnownSite, labelsFor, searchSites, sitesNear } from "../core/sites";
 import { Suggestions } from "./Suggestions";
 import { SiteCredits, useSites } from "./sites";
 
@@ -14,7 +14,8 @@ export function SiteSuggestions({
   fields: DiveFields;
   typing: boolean;
   dives: Dive[];
-  onPick: (site: SiteFields, isFromDatabase: boolean) => void;
+  /** With all sites of the database, if it is one of those. */
+  onPick: (site: SiteFields, database?: KnownSite[]) => void;
 }) {
   const typed = fields.siteName ?? "";
   const at = typed ? undefined : positionOf(fields);
@@ -30,8 +31,8 @@ export function SiteSuggestions({
       : [];
   const found = at ? sitesNear(database, at) : typing ? searchSites(database, typed, fields) : [];
   const others = found.filter((site) => !isAmong(site, own));
-  const pick = (site: SiteFields | undefined, isFromDatabase: boolean) => {
-    if (site) onPick(site, isFromDatabase);
+  const pick = (site: SiteFields | undefined, from?: KnownSite[]) => {
+    if (site) onPick(site, from);
   };
   return (
     <>
@@ -40,15 +41,15 @@ export function SiteSuggestions({
           title={at ? "Dived near here:" : "Dived before:"}
           typing={!at}
           labels={own.map((site) => labelOf(site, own))}
-          onPick={(index) => pick(own[index], false)}
+          onPick={(index) => pick(own[index])}
         />
       )}
       {others.length > 0 && (
         <Suggestions
           title={at ? "Sites near here:" : "Known sites:"}
           typing={!at}
-          labels={others.map((site) => (at ? nameInFull(site) : nameAsTyped(site, typed)))}
-          onPick={(index) => pick(others[index], true)}
+          labels={labelsFor(others, typed)}
+          onPick={(index) => pick(others[index], database)}
         >
           <SiteCredits />
         </Suggestions>

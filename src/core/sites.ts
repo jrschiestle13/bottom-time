@@ -9,8 +9,9 @@ export type KnownSite = SiteFields & {
   longitude: number;
   /** What else it is called. */
   others: string[];
-  /** Its names, and names with where it is, for comparing. */
+  /** Its names for comparing, the words of all of them, and those with the words of where it is. */
   names: string[];
+  nameWords: string;
   words: string;
 };
 
@@ -18,6 +19,8 @@ const MOST = 4;
 /** Watches are off by this much at times, and a site can be large. */
 const NEAR_KM = 1;
 const FAR_KM = 300;
+/** Two of the same name further apart than this are two sites. */
+const SAME_KM = 2;
 
 const HEADER = ["name", "place", "country", "latitude", "longitude", "other names"].join("\t");
 
@@ -32,7 +35,8 @@ export function readSites(table: string): KnownSite[] {
     .map((line) => {
       const [siteName = "", place, country, latitude, longitude, called = ""] = line.split("\t");
       const others = called.split("|").filter(Boolean);
-      const names = [siteName, ...others].map(plain);
+      const all = [siteName, ...others];
+      const nameWords = all.map(anyWordsOf).join("");
       return {
         siteName,
         ...(place && { place }),
@@ -40,18 +44,33 @@ export function readSites(table: string): KnownSite[] {
         latitude: Number(latitude),
         longitude: Number(longitude),
         others,
-        names,
-        words: wordsOf([...names, plain(place ?? ""), plain(country ?? "")].join(" ")),
+        names: all.map(wordsOf),
+        nameWords,
+        words: nameWords + anyWordsOf(`${place ?? ""} ${country ?? ""}`),
       };
     });
 }
 
-/** Letters and digits only, each word after one space: "SS Thistlegorm (wreck)" is " ss thistlegorm wreck". */
-const wordsOf = (text: string) =>
+const APOSTROPHES = /['’‘`´ʻʼʾʿ]/g;
+
+const split = (text: string) =>
   ` ${plain(text)
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
     .join(" ")}`;
+
+/**
+ * Letters and digits only, each word after one space: "St John's (wreck)" is " st johns wreck". Few people type
+ * the apostrophes, least of all those of the Red Sea.
+ */
+const wordsOf = (text: string) => split(text.replace(APOSTROPHES, ""));
+
+/** Also with the parts apart, to find "L'Escala" by "escala". */
+const anyWordsOf = (text: string) => {
+  const apart = split(text.replace(APOSTROPHES, " "));
+  const together = wordsOf(text);
+  return apart === together ? together : together + apart;
+};
 
 /**
  * Sites with words that start like each one typed, at least one of them in the name: "blue palau" finds
@@ -60,62 +79,68 @@ const wordsOf = (text: string) =>
 export function searchSites(sites: KnownSite[], typed: string, dive: DiveFields): KnownSite[] {
   const words = wordsOf(typed).trim().split(" ");
   if (words.join("").length < 2) return [];
-  const query = words.join(" ");
+  const query = ` ${words.join(" ")}`;
   const at = positionOf(dive);
-  const where = [dive.place, dive.country].flatMap((name) => (name ? plain(name) : []));
+  const where = [dive.place, dive.country].flatMap((name) => (name ? wordsOf(name) : []));
   const rank = (site: KnownSite) => {
-    const names = site.names.map((name) => wordsOf(name).trim());
     const distance = at ? Math.min(distanceKm(at, positionIn(site)), 1000) / 1000 : 1;
-    const agrees = where.filter((name) => site.words.includes(` ${name}`)).length;
-    const likeness = names.includes(query)
+    const agrees = where.filter((name) => site.words.includes(name)).length;
+    const likeness = site.names.includes(query)
       ? 2
-      : names.some((name) => name.startsWith(query))
+      : site.names.some((name) => name.startsWith(query))
         ? 1
         : 0;
     // Being there says more than being called that.
     return agrees * 3 + (at ? (1 - distance) * 6 : 0) + likeness;
   };
-  return sites
+  const found = sites
     .filter(
       (site) =>
         words.every((word) => site.words.includes(` ${word}`)) &&
-        site.names.some((name) => words.some((word) => wordsOf(name).includes(` ${word}`))),
+        words.some((word) => site.nameWords.includes(` ${word}`)),
     )
     .map((site) => ({ site, rank: rank(site) }))
     .sort((a, b) => b.rank - a.rank)
-    .map(({ site }) => site)
-    .filter(isFirstOfItsName)
-    .slice(0, MOST);
+    .map(({ site }) => site);
+  return firstOfEach(found);
 }
 
 /** The sites around a position, the nearest first, for a dive that came without a name. */
 export function sitesNear<Site extends SiteFields>(sites: Site[], at: Position): Site[] {
-  return sites
+  const near = sites
     .flatMap((site) => {
       const position = positionOf(site);
       return position ? { site, km: distanceKm(at, position) } : [];
     })
     .filter(({ km }) => km < NEAR_KM)
     .sort((a, b) => a.km - b.km)
-    .map(({ site }) => site)
-    .filter(isFirstOfItsName)
-    .slice(0, MOST);
+    .map(({ site }) => site);
+  return firstOfEach(near);
 }
 
 export const nameInFull = ({ siteName, place, country }: SiteFields): string =>
   [siteName, place, country].filter(Boolean).join(", ");
 
-/** With the other name that was typed, if that is why it was found: "Hin Mu Sang (Shark Point), Phuket". */
-export function nameAsTyped(site: KnownSite, typed: string): string {
-  const shown = wordsOf(nameInFull(site));
-  const missing = wordsOf(typed)
-    .trim()
-    .split(" ")
-    .filter((word) => !shown.includes(` ${word}`));
-  const other =
-    missing.length > 0 &&
-    site.others.find((name) => missing.every((word) => wordsOf(name).includes(` ${word}`)));
-  return nameInFull(other ? { ...site, siteName: `${site.siteName} (${other})` } : site);
+/**
+ * What to call each in a list. With the other name that was typed, if that is why it was found: "Hin Mu Sang
+ * (Shark Point), Phuket". With the position, if there are two in one place.
+ */
+export function labelsFor(sites: KnownSite[], typed: string): string[] {
+  const full = sites.map(nameInFull);
+  return sites.map((site, index) => {
+    const shown = anyWordsOf(full[index] ?? "");
+    const missing = wordsOf(typed)
+      .split(" ")
+      .filter((word) => word && !shown.includes(` ${word}`));
+    const other =
+      missing.length > 0 &&
+      site.others.find((name) => missing.every((word) => anyWordsOf(name).includes(` ${word}`)));
+    const label = other
+      ? nameInFull({ ...site, siteName: `${site.siteName} (${other})` })
+      : (full[index] ?? "");
+    const isAlone = sites.filter((other) => plain(nameInFull(other)) === plain(label)).length < 2;
+    return isAlone ? label : `${label}, ${site.latitude.toFixed(2)}, ${site.longitude.toFixed(2)}`;
+  });
 }
 
 /** Where the database has the site of these dives, by its name. In another part of the world it is another one. */
@@ -143,16 +168,33 @@ export const isAmong = (site: KnownSite, own: SiteFields[]): boolean =>
     const at = positionOf(other);
     return (
       at !== undefined &&
-      site.names.includes(plain(other.siteName ?? "")) &&
+      site.names.includes(wordsOf(other.siteName ?? "")) &&
       distanceKm(at, positionIn(site)) < 5
     );
   });
 
 export const positionIn = ({ longitude, latitude }: KnownSite): Position => [longitude, latitude];
 
-/** Several entries, buoys or wrecks can have one name. In a list they would all read the same. */
-function isFirstOfItsName(site: SiteFields, index: number, sites: SiteFields[]): boolean {
-  const read = ({ siteName, place, country }: SiteFields) =>
-    [siteName, place, country].map((name) => plain(name ?? "")).join("/");
-  return sites.findIndex((other) => read(other) === read(site)) === index;
+/** Whether this place, by its name, is in another country than the site, and in none that it could be. */
+export function isElsewhere(place: string, { country }: SiteFields, sites: KnownSite[]): boolean {
+  const here = sites.filter(
+    (site) => site.place && site.country && plain(site.place) === plain(place),
+  );
+  return Boolean(country) && here.length > 0 && !here.some((site) => site.country === country);
+}
+
+/** The first few, and one only of the several entries, buoys or wrecks that can be at one site. */
+function firstOfEach<Site extends SiteFields>(sites: Site[]): Site[] {
+  const chosen: { site: Site; name: string }[] = [];
+  for (const site of sites) {
+    if (chosen.length === MOST) break;
+    const name = plain(nameInFull(site));
+    const at = positionOf(site);
+    const isThere = chosen.some((other) => {
+      const there = positionOf(other.site);
+      return other.name === name && (!at || !there || distanceKm(at, there) < SAME_KM);
+    });
+    if (!isThere) chosen.push({ site, name });
+  }
+  return chosen.map(({ site }) => site);
 }

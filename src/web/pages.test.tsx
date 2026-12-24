@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { StoredDive } from "../core/source";
 import { App } from "./App";
+import type Picker from "./globe/Picker";
 
 // The whole app in a stand-in for a browser, with a stand-in for the log behind it. The real API has
 // its own tests, in src/server.
@@ -135,7 +137,18 @@ describe("adding a dive", () => {
   });
 });
 
+// The map needs a graphics card. This one says that the pin is where it was sent.
+vi.mock("./globe/Picker", () => ({
+  default: ({ target, onMove }: Parameters<typeof Picker>[0]) => {
+    useEffect(() => onMove(target && { position: target, isStill: true }), [target, onMove]);
+    return null;
+  },
+}));
+
 describe("the database of dive sites", () => {
+  // Not in the stand-in for a browser.
+  Element.prototype.scrollIntoView = () => {};
+
   it("fills in a site by its name, and keeps the place that was typed", async () => {
     const user = open("/dives/new");
     await user.type(await screen.findByLabelText("Island, town or area"), "Red Sea");
@@ -150,6 +163,37 @@ describe("the database of dive sites", () => {
         latitude: 27.81409,
         longitude: 33.92005,
       });
+    });
+  });
+
+  it("doesn't put a site in a place that is in another country", async () => {
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Island, town or area"), "Bonaire");
+    await user.type(screen.getByLabelText("Dive site"), "thistle");
+    await user.click(await screen.findByRole("button", { name: /^SS Thistlegorm/ }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Island, town or area").value).toBe(
+      "South Sinai",
+    );
+  });
+
+  it("offers a site dived before only once, and credits the others", async () => {
+    log = [dive("reef", { siteName: "Salt Pier", latitude: 12.0836, longitude: -68.2836 })];
+    const user = open("/dives/new");
+    const site = await screen.findByLabelText("Dive site");
+    await user.type(site, "thistle");
+    await screen.findByRole("link", { name: /OpenDiving Commons/ });
+    await user.clear(site);
+    await user.type(site, "salt");
+    expect(await screen.findAllByRole("button", { name: /^Salt Pier/ })).toHaveLength(1);
+  });
+
+  it("puts a dive where the site is known to be", async () => {
+    log = [dive("wreck", { siteName: "Thistlegorm" })];
+    const user = open("/dives/place");
+    await user.click(await screen.findByRole("button", { name: /^SS Thistlegorm/ }));
+    await user.click(screen.getByRole("button", { name: "Place it" }));
+    await waitFor(() => {
+      expect(log[0]?.fields).toMatchObject({ latitude: 27.81409, longitude: 33.92005 });
     });
   });
 

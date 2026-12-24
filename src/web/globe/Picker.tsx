@@ -26,6 +26,7 @@ export default function Picker({ start, target, onMove }: Props) {
   move.current = onMove;
   const first = useRef(start);
   const shown = useRef<ReturnType<typeof createMap>>(undefined);
+  const guess = useRef<Position>(undefined);
 
   useEffect(() => {
     if (!box.current) return;
@@ -42,10 +43,10 @@ export default function Picker({ start, target, onMove }: Props) {
       return [Number(lng.toFixed(5)), Number(lat.toFixed(5))];
     };
     // The middle of an area is only where to start looking.
-    const guess = from === "area" ? middle() : undefined;
+    guess.current = from === "area" ? middle() : undefined;
     const tell = (isStill: boolean) => {
       const position = middle();
-      const isGuess = position[0] === guess?.[0] && position[1] === guess[1];
+      const isGuess = position.join() === guess.current?.join();
       const says = map.getZoom() >= CLOSE_ENOUGH && !isGuess;
       move.current(says ? { position, isStill } : undefined);
     };
@@ -61,7 +62,10 @@ export default function Picker({ start, target, onMove }: Props) {
   }, []);
 
   useEffect(() => {
-    if (target) shown.current?.jumpTo({ center: target, zoom: 14 });
+    if (!target) return;
+    // Chosen, so no guess any more, even if it is the same spot.
+    guess.current = undefined;
+    shown.current?.jumpTo({ center: target, zoom: 14 });
   }, [target]);
 
   return (

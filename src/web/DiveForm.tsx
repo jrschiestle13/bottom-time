@@ -25,6 +25,7 @@ import {
   withOwnPlace,
 } from "../core/draft";
 import type { SiteFields } from "../core/places";
+import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
@@ -195,9 +196,9 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     setErrors(({ [key]: _fixed, ...others }) => others);
   };
 
-  const pickOne = (site: SiteFields, isFromDatabase: boolean) => {
+  const pickOne = (site: SiteFields, database?: KnownSite[]) => {
     const before = picked ? undoPick(draft, picked) : draft;
-    const chosen = isFromDatabase ? withOwnPlace(site, before) : site;
+    const chosen = database ? withOwnPlace(site, before, database) : site;
     // Without a name, it was found by the position in the form.
     const keeps = !siteName || keepsPosition(before, chosen, dive);
     const next = pickSite(before, chosen, units, keeps);
