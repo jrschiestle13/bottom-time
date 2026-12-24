@@ -121,6 +121,8 @@
 
 .globe-box {
   --map-edge: var(--space-2);
+  /* The map's own buttons stay below what the page puts over it. */
+  isolation: isolate;
   position: sticky;
   top: 0;
   /* What the header leaves of the screen. */

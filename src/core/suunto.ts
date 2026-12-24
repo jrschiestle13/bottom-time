@@ -119,7 +119,9 @@ function readSamples(value: unknown, start: number): Sample[] {
     .flatMap((entry) => {
       const sample = object(entry);
       const time = readTime(sample?.TimeISO8601);
-      return sample && time ? [{ ...sample, seconds: (time.instant - start) / 1000 }] : [];
+      if (!sample || !time) return [];
+      // Added in place: copying an object made for the purpose can take hundreds of times its size.
+      return [Object.assign(sample, { seconds: (time.instant - start) / 1000 })];
     })
     .sort((a, b) => a.seconds - b.seconds);
 }

@@ -19,6 +19,7 @@ This is about the maintainer's own deployment. Everyone else makes [their own](d
 | What                                            | Blocks                  |
 | ----------------------------------------------- | ----------------------- |
 | A Suunto export of a dive with a tank pod       | Tank pressure           |
+| Install the app on Android and share a dive      | Confirming the phone    |
 | Scan a code with SSI's own dive site in it       | Sharing the site by QR  |
 
 ## Not planned

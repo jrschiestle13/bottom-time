@@ -19,7 +19,7 @@ const nameOf = ({ name, position }: Place) =>
   name ?? (position ? "Unnamed place" : "Place not recorded");
 
 export function GlobePage() {
-  const { dives, problem } = useLog();
+  const { dives, problem, isLoggedOut } = useLog();
   const [params, setParams] = useSearchParams();
   const [large, setLarge] = useState(false);
   const places = useMemo(() => groupByPlace(dives ?? []), [dives]);
@@ -78,13 +78,17 @@ export function GlobePage() {
     >
       <title>Bottom Time</title>
       <div className="globe-text">
-        <h1>
-          <span className="globe-count">{dives ? dives.length : "\u00a0"}</span>
-          <span className="globe-line">
-            {dives?.length === 1 ? "dive" : "dives"}
-            {known > 0 && ` in ${known} ${known === 1 ? "place" : "places"}`}
-          </span>
-        </h1>
+        {!dives && (problem || isLoggedOut) ? (
+          <h1 className="heading">Dives</h1>
+        ) : (
+          <h1>
+            <span className="globe-count">{dives ? dives.length : "\u00a0"}</span>
+            <span className="globe-line">
+              {dives?.length === 1 ? "dive" : "dives"}
+              {known > 0 && ` in ${known} ${known === 1 ? "place" : "places"}`}
+            </span>
+          </h1>
+        )}
         <LoadProblem />
         {dives?.length === 0 && (
           <p className="notice">
