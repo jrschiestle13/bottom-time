@@ -99,7 +99,8 @@ The dial of a dive: 24 spaced ticks, one of them yellow, that stop short of a B 
 the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks below 48 px.
 
 - Header: logo and name, or the logo alone on a phone. Browser tab: the small logo.
-- Home screen: `apple-touch-icon.png`, the large logo at 180 px. Render it again when that changes.
+- Home screen: `apple-touch-icon.png`, the large logo at 180 px. `icon-192.png` and
+  `icon-512.png` are the same, and `icon-maskable.png` has room around it for Android to cut. Render them again when it changes.
 - Page titles and running text: the name alone.
 - Always on its own dark square, in light and dark. Never redraw it in other colours.
 

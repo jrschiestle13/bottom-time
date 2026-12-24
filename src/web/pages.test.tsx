@@ -6,6 +6,7 @@ import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
 import type { StoredDive } from "../core/source";
 import { App } from "./App";
+import { fakeCaches } from "./fake-caches";
 
 // The whole app in a stand-in for a browser, with a stand-in for the log behind it. The real API has
 // its own tests, in src/server.
@@ -382,5 +383,85 @@ describe("when the log can't be loaded", () => {
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.queryByText("Not now.")).toBeNull());
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
+  });
+});
+
+describe("without a connection", () => {
+  const install = (isInstalled: boolean) => {
+    const caches = fakeCaches();
+    vi.stubGlobal("caches", caches);
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: isInstalled && query.includes("standalone"),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    return caches;
+  };
+  const goOffline = () => {
+    instead = () => Promise.reject(new TypeError("offline"));
+  };
+  const reopen = async (path: string) => {
+    cleanup();
+    return open(path);
+  };
+  const kept = async (caches: ReturnType<typeof fakeCaches>) =>
+    (await (await caches.open("dives")).match("/kept/log"))?.json();
+
+  it("an installed app shows the log as it was, and saves nothing until it is back", async () => {
+    const caches = install(true);
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    await waitFor(async () => expect((await kept(caches)).dives).toHaveLength(1));
+    goOffline();
+    const user = await reopen("/dives/new");
+    expect((await screen.findByRole("alert")).textContent).toContain("This is your log as of");
+    await user.type(await screen.findByLabelText("Dive site"), "Karpata");
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect(await screen.findByText(/can't be saved yet/)).toBeTruthy();
+    expect(log).toHaveLength(1);
+    // Back again, what was typed is still there.
+    instead = undefined;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(screen.queryByText(/This is your log as of/)).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(log[1]?.fields).toEqual({ siteName: "Karpata" }));
+    await waitFor(async () => expect((await kept(caches)).dives).toHaveLength(2));
+  });
+
+  it("a page in a browser keeps nothing", async () => {
+    const caches = install(false);
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    expect(await caches.keys()).toEqual([]);
+    goOffline();
+    await reopen("/dives");
+    expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the log");
+  });
+
+  it("asks for the login instead of showing the copy", async () => {
+    const caches = install(true);
+    open("/dives");
+    await waitFor(async () => expect(await kept(caches)).toBeTruthy());
+    instead = () => {
+      const elsewhere = new Response();
+      Object.defineProperty(elsewhere, "type", { value: "opaqueredirect" });
+      return elsewhere;
+    };
+    await reopen("/dives");
+    expect(await screen.findByRole("button", { name: "Log in again" })).toBeTruthy();
+    expect(screen.queryByText("Salt Pier")).toBeNull();
+  });
+
+  it("takes a shared file once, and says so when nothing came", async () => {
+    const caches = install(true);
+    const shared = await caches.open("shared");
+    const headers = { "X-Name": "dive%20one.json" };
+    await shared.put("/shared/1", new Response("not a dive", { headers }));
+    open("/import?shared");
+    expect(await screen.findByText("dive one.json")).toBeTruthy();
+    expect(await shared.keys()).toEqual([]);
+    expect(window.location.search).toBe("");
+    await reopen("/import?shared");
+    expect(await screen.findByText(/Nothing arrived/)).toBeTruthy();
   });
 });

@@ -83,9 +83,24 @@ updates on merge.
 
 ## Phone
 
-Start with an installable web app (PWA). On Android an installed PWA can appear in the system share
-sheet and accept files, so the intended flow is: Suunto app → share the dive's JSON → Bottom Time.
-That may be all the phone app that's needed. If not, the same code can be wrapped for Android.
+An installable web app (PWA). On Android an installed PWA appears in the system share sheet and accepts
+files, so the flow is: Suunto app → share the dive's JSON → Bottom Time. That may be all the phone app
+that's needed. If not, the same code can be wrapped for Android. Not yet tried on a phone.
+
+- **The service worker** (`src/web/worker.ts`) is our own and small. `tools/service-worker.ts` builds it with the
+  list of the app's files. Pages come from the network first, so that the login can ask, and from the
+  device after 5 seconds or without a connection. It never touches `/api` or the login's `/cdn-cgi`. A new version
+  takes over once no page uses the old one. `npm run dev` has none, since it would show old code.
+- **What a device keeps.** Every browser keeps the app itself. Only an installed app also keeps dives: the log as it
+  last was, and the readings of the newest 20 dives and of those opened (`src/web/offline.ts`). So a borrowed
+  computer keeps no dives. The copy isn't encrypted by us, and stays until the app's data is cleared.
+- **Offline is for reading.** The app says how old the copy is, and refuses to save. Edits aren't queued:
+  they could clash with changes made elsewhere, and a dive waiting on a phone is easily lost.
+- **A login that has run out** is told apart from no connection, because the login redirects and our server never does.
+  It asks to log in again, and doesn't show the copy.
+- **Shared files** arrive as a POST to `/share`, which only the service worker answers. It holds them on the device until
+  the import page takes them, also through a login, and they are then deleted. Nothing is added before the owner says so,
+  which matters because another website could send files there too.
 
 ## Shape of the code
 

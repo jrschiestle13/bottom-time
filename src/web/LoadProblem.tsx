@@ -3,8 +3,32 @@ import { useLog } from "./log";
 
 /** Goes under the heading of any page that shows saved dives. */
 export function LoadProblem() {
-  const { problem, reload } = useLog();
+  const { problem, isLoggedOut, reload } = useLog();
+  if (isLoggedOut) {
+    return (
+      <div role="alert" className="notice">
+        <p>{problem}</p>
+        <button type="button" className="button" onClick={() => window.location.reload()}>
+          Log in again
+        </button>
+      </div>
+    );
+  }
   return problem && <TryAgain problem={problem} retry={reload} next="h1" />;
+}
+
+/** Above every page while it shows the copy on this device. */
+export function OfflineNotice() {
+  const { copyFrom, reload } = useLog();
+  if (!copyFrom) return null;
+  const when = copyFrom.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <TryAgain
+      problem={`You're offline. This is your log as of ${when}. Nothing can be saved until you're back online.`}
+      retry={reload}
+      next="h1"
+    />
+  );
 }
 
 interface Props {

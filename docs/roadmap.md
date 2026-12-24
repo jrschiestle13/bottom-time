@@ -21,6 +21,7 @@ This is about the maintainer's own deployment. Everyone else makes [their own](d
 | A Suunto export of a dive with a tank pod       | Tank pressure           |
 | Run the SSI export script on their own computer | Confirming the import   |
 | Scan a test QR code with the current SSI app    | QR sharing              |
+| Install the app on Android and share a dive     | Confirming the phone    |
 
 ## Not planned
 

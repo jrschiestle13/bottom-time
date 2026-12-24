@@ -11,6 +11,7 @@ empty.
 - [One dive](#one-dive)
 - [Add a dive](#add-a-dive)
 - [Import from Suunto and SSI](#import-from-suunto-and-ssi)
+- [On your phone](#on-your-phone)
 - [Put old dives on the map](#put-old-dives-on-the-map)
 - [Wildlife](#wildlife)
 - [Send a dive to SSI](#send-a-dive-to-ssi)
@@ -85,6 +86,17 @@ the notes from SSI in one dive, and nothing is lost: you can always take them ap
 
 ![Two records of one dive, side by side](guide/compare.webp)
 
+## On your phone
+
+On Android, open your copy in Chrome and choose **Install app** or **Add to Home screen** in its menu. Then:
+
+- **Share a dive from the Suunto app:** export it as JSON, and choose Bottom Time where Android asks what to share it with. You see
+  what is in it before you add it.
+- **Read your log without a connection.** It says how old it is. The depth over time is there for your newest 20 dives and
+  those you opened before. The close-up map and the photos need a connection, and so does saving anything.
+
+This hasn't been tried with the real Suunto app yet. If Bottom Time isn't offered there, save the file and choose it under **Import**.
+
 ## Put old dives on the map
 
 Older dives often have a name but no position. **Place them**, next to the globe, goes through them one site at a time.
@@ -133,6 +145,10 @@ Your dives are in your own database, at Cloudflare. Some things come from elsewh
 EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
 The dive sites come with the app, so what you type as a dive's site goes nowhere.
+
+**The installed app keeps a copy of your log on that device**, for reading offline. Whoever can unlock the device can read it, even
+once your login has run out. To remove it, uninstall the app and clear the data of its site in Chrome. In an ordinary browser window, no
+dives are kept.
 
 ## Credits for the pictures
 

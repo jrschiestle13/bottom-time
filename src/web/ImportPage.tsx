@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearchParams } from "wouter";
 import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
@@ -11,6 +11,7 @@ import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
+import { takeShared } from "./offline";
 import { UnitsSwitch, useUnits } from "./units";
 
 interface Item {
@@ -92,6 +93,21 @@ export function ImportPage() {
     setItems([...items, ...read]);
     setBusy(false);
   };
+
+  // From another app's share menu, by way of the service worker.
+  const [params, setParams] = useSearchParams();
+  const wasShared = params.has("shared");
+  const [nothingCame, setNothingCame] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when something was shared
+  useEffect(() => {
+    if (!wasShared) return;
+    // So that reloading the page doesn't look for it again.
+    setParams({}, { replace: true });
+    takeShared().then((files) => {
+      setNothingCame(files.length === 0);
+      if (files.length > 0) choose(files);
+    });
+  }, [wasShared]);
 
   const mark = (id: string, change: Partial<Item>) =>
     setItems((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)));
@@ -190,6 +206,11 @@ export function ImportPage() {
           }}
         />
         {busy && shown.length === 0 && <p role="status">Reading…</p>}
+        {nothingCame && shown.length === 0 && (
+          <p role="alert">
+            Nothing arrived. Share the dive's JSON file, or save it first and choose it here.
+          </p>
+        )}
       </div>
 
       {shown.length > 0 && (

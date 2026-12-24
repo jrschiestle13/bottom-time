@@ -148,7 +148,8 @@ or a chat.
 
 ## If something goes wrong
 
-- **"Can't reach the log."** If your connection is fine, the login has run out: reload the page.
+- **"Can't reach the log."** There is no connection, or Cloudflare has a problem.
+- **"Your login has run out."** Choose **Log in again**, or reload the page.
 - **"Not logged in."** The login in front is switched off (step 3), or `LOGIN_TEAM` or `LOGIN_AUDIENCE` belongs to
   another login. The AUD tag changes when the login is made anew. Correct
   `.env.local` and run `npm run deploy` again, or correct the secrets and run the workflow again.
