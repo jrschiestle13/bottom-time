@@ -88,8 +88,26 @@ the database, it adds to this file in the same PR.** Once the app is in use, tha
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
 
-UDDF, the exchange format other dive programs read, was considered for this. It has no place for much of
-what is kept here, so it can only be an extra: see the issues.
+### UDDF
+
+The backup page also makes a file in UDDF 3.2.3, the exchange format other dive programs read
+(`src/core/uddf.ts`). It is an extra, not a backup. These aren't in it:
+
+- **Buddies and guide:** UDDF wants first and last names apart. **Wildlife:** it wants each under a group of
+  animals. We keep neither.
+- **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
+  apart takes a list of the diver's own equipment, with the diver's name.
+- **Left out so far because nobody has asked:** water type, boat or shore, tank
+  material, suit and dive centre. **No place for them:** highest water temperature and the route.
+- **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
+  as UDDF gives a site one position. The first dive's is used.
+
+UDDF insists on the day, time, greatest depth and duration, so a dive without one of them is left out, and
+the page says how many were. Times are local to the site and without an offset.
+
+There is no copy of the schema here, as it says nothing about a licence. After a change, check an export with
+`xmllint --noout --schema uddf_3.2.3.xsd FILE`; the schema is at
+<https://streit.cc/resources/UDDF/v3.2.3/schema/uddf_3.2.3.xsd>.
 
 ## Fields
 
