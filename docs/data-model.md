@@ -103,7 +103,7 @@ All optional except the id.
 | Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes, tags                                                                     |
-| Wildlife     | names today. Later a count, notes and a link to a reference record                      |
+| Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
 | Media        | photos and videos, or credited reference images                                         |
 | Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
 | Route        | points in metres east, north and down from an origin position                           |

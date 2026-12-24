@@ -82,6 +82,8 @@ export type Readings = z.infer<ReturnType<typeof readingsOf>>;
 
 /** Nobody has dived deeper than 332 m, and a sensor can read a little above the surface. */
 export const isDepth = (meters: number) => meters >= -10 && meters <= 500;
+/** How far a route goes from where it started. Farther than anyone swims, or a scooter pulls. */
+export const isRoute = (meters: number) => Math.abs(meters) <= 20_000;
 
 /**
  * Every reading an import had, in the app's own units. Checked when it is shown, because it is stored
@@ -97,9 +99,11 @@ export const seriesSchema = z.strictObject({
     .optional(),
   /** Metres from the dive's position, as estimated by the watch. */
   route: z
-    .strictObject({ seconds: secondsSchema, east: listOf(anyNumber), north: listOf(anyNumber) })
+    .strictObject({ seconds: secondsSchema, east: listOf(isRoute), north: listOf(isRoute) })
     .refine(({ seconds, east, north }) => sameLength(seconds, east, north))
-    .optional(),
+    .optional()
+    // The rest of the dive is still worth seeing.
+    .catch(undefined),
 });
 export type Series = z.infer<typeof seriesSchema>;
 

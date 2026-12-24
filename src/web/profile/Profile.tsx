@@ -1,18 +1,12 @@
 import { type PointerEvent, useId, useMemo } from "react";
-import { highest, lowest, middleOfWater, runsOf, valueAt } from "../../core/profile";
+import { BANDS, highest, lowest, middleOfWater, runsOf, valueAt } from "../../core/profile";
 import type { Readings } from "../../core/source";
 import { formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
 import { useUnits } from "../units";
+import type { Moment } from "./Instruments";
 
-/** Where each band of docs/style.md starts, in metres. */
-const BANDS = [0, 5, 10, 16, 22, 28];
-
-interface Props {
+interface Props extends Moment {
   readings: Readings;
-  /** The last second of the dive. */
-  end: number;
-  moment: number;
-  onMove: (moment: number) => void;
 }
 
 /** Moves to the moment under the pointer: by hovering with a mouse, by dragging with a finger. */
