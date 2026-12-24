@@ -23,6 +23,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Trying again doesn't help. */
+export class DamagedReadings extends ApiError {}
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -107,7 +110,7 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
     if (hasLine(data?.depthMeters)) return data;
     if (!data) damaged = true;
   }
-  if (damaged) throw new ApiError("The readings are damaged, or there are too many.");
+  if (damaged) throw new DamagedReadings("The readings are damaged, or there are too many.");
   return undefined;
 }
 
