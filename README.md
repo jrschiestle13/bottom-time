@@ -51,6 +51,14 @@ of your own, with your own login and your own database, and nobody else's copy h
 Needs Node 22.22.2 or later. Everything runs on your own computer, with no account.
 
 ```bash
+git clone https://github.com/jrschiestle13/bottom-time.git
+```
+
+```bash
+cd bottom-time
+```
+
+```bash
 npm ci
 ```
 

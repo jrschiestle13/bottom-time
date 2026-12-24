@@ -19,9 +19,9 @@ empty.
 
 ## The globe
 
-Every place with a position is a dot, and the list beside it says how often and how deep you dived there. The rest can
-be [put on the map](#put-old-dives-on-the-map). Choose one to fly there. Closer in, the
-globe turns into a map with satellite pictures.
+Every place with a position is a dot, and the list beside it says how often and how deep you dived there. Choose one to
+fly there. Closer in, the globe turns into a map with satellite pictures. Dives without a position can be
+[put on the map](#put-old-dives-on-the-map).
 
 ![The globe with dots where dives were](guide/globe.webp)
 
@@ -98,7 +98,7 @@ Map: Sentinel-2 cloudless by EOX, OpenFreeMap, © OpenMapTiles, © OpenStreetMap
 Write what you saw in a dive's **Seen** box. The **Wildlife** page collects it: every animal, and the dives you saw it on.
 You can look up which species it is at [iNaturalist](https://www.inaturalist.org), which adds a reference photo.
 
-![French angelfish, with a reference photo and the dives it was seen on](guide/wildlife-one.webp)
+![French angelfish, with a reference photo and the dive it was seen on](guide/wildlife-one.webp)
 
 ## Send a dive to SSI
 
@@ -113,7 +113,7 @@ This hasn't been tried with today's SSI app yet.
 ## Backup
 
 **Download everything** saves all dives and everything recorded about them in one file. **Choose a backup file** puts back what is
-missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a date, a time, a dive
+missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a full date, a time, a dive
 time or a depth altogether.
 
 ![Buttons to save a copy, to put one back, and to save a file for other dive programs](guide/backup.webp)
@@ -123,9 +123,11 @@ time or a depth altogether.
 Your dives are in your own database, at Cloudflare. Some things come from elsewhere, and who sends them can tell what was asked for:
 
 - **The map**, once you are close in: EOX and OpenFreeMap can tell which area you look at, and so roughly where you dived.
-- **Looking up a species:** iNaturalist gets what you search for. The photos come from Amazon, which can tell which ones are
-  shown.
+- **Looking up a species:** iNaturalist gets what you search for.
+- **Reference photos** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
+
+EOX, OpenFreeMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
 The dive sites come with the app, so what you type there goes nowhere.
 
