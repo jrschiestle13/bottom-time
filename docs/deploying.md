@@ -123,9 +123,10 @@ for yours, **fork the repository** and give your fork credentials for your accou
 
 1. Do steps 2 to 4 above. Without a computer at hand, you can make the database in the dashboard too: **D1 SQL
    database → Create Database**, with the name `bottom-time`. Its page shows the ID.
-2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, with the **Edit
-   Cloudflare Workers** permissions, **D1: Edit**, and only your account. Remove **R2** and **KV** from it: the app uses
-   neither, and R2 can cost money.
+2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, for only your account.
+   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. Nothing else: the app doesn't use R2, for
+   example, which can cost money. Where you only see the older names, the first is **Workers Scripts: Edit**.
+   Only Admin can make a Worker that isn't there yet. After the first deploy, **Editor** should be enough.
 3. In your fork, under **Settings → Environments**, make an environment `production`, or open it if it is there already.
    Under **Deployment branches**, limit it to `main`, before you add anything to it. Otherwise any branch could read the
    secrets.
@@ -141,8 +142,6 @@ never deployed, and without the secrets nothing is.
 If a run fails before its **Deploy** step, the version that was online still is. If it fails there, the log of that step says how
 things stand. To try again, choose **Run workflow** on `main`. Running an old run again would put its old version online.
 
-This part hasn't been tried with a real account yet ([#2](https://github.com/jrschiestle13/bottom-time/issues/2)).
-
 The token can change everything the app has at Cloudflare. Never put it in a file in the repository, an issue
 or a chat.
 
@@ -152,6 +151,8 @@ or a chat.
 - **"Not logged in."** The login in front is switched off (step 3), or `LOGIN_TEAM` or `LOGIN_AUDIENCE` belongs to
   another login. The AUD tag changes when the login is made anew. Correct
   `.env.local` and run `npm run deploy` again, or correct the secrets and run the workflow again.
+- **"No access to the specified resource"** while deploying: the API token lacks a permission. For the first deploy it needs
+  **Admin** for all Workers.
 - **The page can't be found.** The address may take a few minutes to work the first time.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
   database back to any time in the last 7 days: `npx cf d1 time-travel --help`.

@@ -24,7 +24,7 @@ underwater routes from a dive computer, and QR codes for sharing dives with budd
 The [user guide](docs/guide.md) shows everything it does. All the dives in the
 pictures are made up.
 
-**Status:** early, and not online anywhere yet. Importing and the QR codes work with made-up files, but haven't been
+**Status:** early. Importing and the QR codes work with made-up files, but haven't been
 tried with a real watch, a real SSI logbook or today's SSI app. What is still planned is in the [roadmap](docs/roadmap.md) and the
 [issues](https://github.com/jrschiestle13/bottom-time/issues).
 
@@ -33,8 +33,8 @@ tried with a real watch, a real SSI logbook or today's SSI app. What is still pl
 **One deployment is for one person.** There is no shared site to sign up for. You put a copy on a Cloudflare account
 of your own, with your own login and your own database, and nobody else's copy has anything to do with yours.
 
-- **[Your own Bottom Time](docs/deploying.md)** takes you through it, from making the account to updating later. Nobody has followed it
-  from start to finish yet.
+- **[Your own Bottom Time](docs/deploying.md)** takes you through it, from making the account to updating later. The maintainer's
+  own copy is online, deployed by GitHub. Deploying from your own computer hasn't been tried yet.
 - **Just looking?** Follow [Development](#development) below, which also fills it with made-up dives.
 - **Changes here never reach your copy by themselves.** You update it when you like. A fork
   can [deploy by itself](docs/deploying.md#deploying-automatically) whenever you bring it up to date.
