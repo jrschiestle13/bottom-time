@@ -121,8 +121,11 @@ export function PlacePage() {
               </h2>
               <p>{aboutOf(group)}</p>
               {!mapless && (
-                <p className="place-spot" data-longest={longestSpot(group)}>
+                <p className="place-spot">
                   <span>{spotOf(group, spot)}</span>
+                  {spotsOf(group).map((text) => (
+                    <span key={text} className="place-room" data-text={text} aria-hidden />
+                  ))}
                 </p>
               )}
             </div>
@@ -187,16 +190,15 @@ function aboutOf({ place, dives }: Unplaced): string {
   return `${[place, when].filter(Boolean).join(", ")}.`;
 }
 
-/** The longest of what the pin can say while this is placed. */
-function longestSpot(group: Unplaced): string {
+/** Everything the pin can say while this is placed, with the widest coordinates there are. */
+function spotsOf(group: Unplaced): string[] {
   const spots: (Position | undefined)[] = [
     undefined,
     group.start?.position,
     [-100.00001, -10.00001],
   ];
-  return spots
-    .map((position) => spotOf(group, position && { position, isStill: true }))
-    .reduce((longest, text) => (text.length > longest.length ? text : longest));
+  const texts = spots.map((position) => spotOf(group, position && { position, isStill: true }));
+  return [...new Set(texts)];
 }
 
 /** What the pin says, or what to do before it says anything. */
