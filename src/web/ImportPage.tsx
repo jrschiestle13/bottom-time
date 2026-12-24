@@ -276,7 +276,7 @@ export function ImportPage() {
             <p role="status">{summary}</p>
             <UnitsSwitch />
           </div>
-          {failure && (!problem || isLoggedOut) && (
+          {failure && waiting.length > 0 && (!problem || isLoggedOut) && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
             </p>

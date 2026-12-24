@@ -6,7 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
-import type { Series, StoredDive } from "../core/source";
+import { readFile } from "../core/read";
+import type { Found, Series, StoredDive } from "../core/source";
 import { App } from "./App";
 import { fakeCaches } from "./fake-caches";
 
@@ -736,6 +737,32 @@ describe("without a connection", () => {
     await waitFor(async () => expect(await shared.keys()).toEqual([]));
     await user.click(screen.getByRole("button", { name: /^Put back/ }));
     expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+  });
+
+  it("says why adding failed only while there is something to add", async () => {
+    const caches = install(true);
+    const shared = await caches.open("shared");
+    await shared.put("/shared/1", new Response(suuntoFile, { headers: { "X-Name": "one.json" } }));
+    const user = open("/import?shared");
+    // Here it always does: this stand-in for a browser can't pack a file.
+    const add = async () => user.click(await screen.findByRole("button", { name: "Add 1 dive" }));
+    const why = () => screen.queryByText(/isn't added yet is still listed/);
+    await add();
+    await waitFor(() => expect(why()).toBeTruthy());
+    await user.click(screen.getByRole("button", { name: /^Leave out/ }));
+    await user.click(await screen.findByRole("button", { name: /^Put back/ }));
+    await screen.findByRole("button", { name: "Add 1 dive" });
+    expect(why()).toBeNull();
+
+    // It was saved after all, and only the answer got lost.
+    const { found } = readFile(suuntoFile) as { found: Found[] };
+    log = found.map(({ source }) => ({
+      ...dive("saved", {}),
+      sources: [{ ...source, id: "saved-source" }],
+    }));
+    await add();
+    expect(await screen.findByText("Already in your log.")).toBeTruthy();
+    expect(why()).toBeNull();
   });
 });
 
