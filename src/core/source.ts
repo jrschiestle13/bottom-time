@@ -47,26 +47,43 @@ const packedSchema = z
 export const sourceFilesSchema = z.strictObject({
   /** The file as it was imported, or the dive's part of one that holds many. */
   original: packedSchema,
-  /** What `Series` describes, if there was any. */
+  /** What `seriesSchema` describes, if there was any. */
   series: packedSchema.optional(),
 });
 export type SourceFiles = z.infer<typeof sourceFilesSchema>;
 
-/** Readings over time. Both lists are equally long; seconds count from the start of the dive. */
-export interface Readings {
-  seconds: number[];
-  values: number[];
-}
+/** One a second for two days. More would be too much to draw. */
+const MOST_READINGS = 200_000;
 
-/** Every reading an import had, in the app's own units. */
-export interface Series {
-  depthMeters?: Readings;
-  temperatureCelsius?: Readings;
+const secondsSchema = z.array(z.number().nonnegative()).max(MOST_READINGS);
+
+/** Readings over time. Both lists are equally long; seconds count from the start of the dive. */
+const readingsOf = (value: z.ZodNumber) =>
+  z
+    .strictObject({ seconds: secondsSchema, values: z.array(value) })
+    .refine(({ seconds, values }) => seconds.length === values.length)
+    .refine(({ seconds }) => seconds.every((second, index) => second >= (seconds[index - 1] ?? 0)));
+export type Readings = z.infer<ReturnType<typeof readingsOf>>;
+
+/**
+ * Every reading an import had, in the app's own units. Checked when it is shown, because it is stored
+ * packed: a damaged backup or a broken sensor mustn't take the page down.
+ */
+export const seriesSchema = z.strictObject({
+  // Nobody has dived deeper than 332 m.
+  depthMeters: readingsOf(z.number().min(-10).max(500)).optional(),
+  temperatureCelsius: readingsOf(z.number()).optional(),
   /** One for each tank with a transmitter, in the same order as the dive's tanks. */
-  tankBar?: Readings[];
+  tankBar: z.array(readingsOf(z.number())).max(20).optional(),
   /** Metres from the dive's position, as estimated by the watch. */
-  route?: { seconds: number[]; east: number[]; north: number[] };
-}
+  route: z
+    .strictObject({ seconds: secondsSchema, east: z.array(z.number()), north: z.array(z.number()) })
+    .refine(
+      ({ seconds, east, north }) => new Set([seconds, east, north].map((l) => l.length)).size === 1,
+    )
+    .optional(),
+});
+export type Series = z.infer<typeof seriesSchema>;
 
 /** A dive read from a file, before it is in the log. */
 export interface Found {

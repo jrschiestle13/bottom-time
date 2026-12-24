@@ -1,5 +1,6 @@
 import { pressure } from "./dive";
 import { isNumber, type Loose, number, object, plausible } from "./loose";
+import { highest, lowest } from "./profile";
 import type { Readings, ReadResult, Series } from "./source";
 
 const SCUBA = 51;
@@ -66,13 +67,6 @@ export function readSuunto(file: unknown, original: string): ReadResult | undefi
 }
 
 const positive = (value: unknown) => (isNumber(value) && value > 0 ? value : undefined);
-
-// Not Math.min(...values): a long dive has more readings than a function can take arguments.
-const lowest = (values: number[] = []) =>
-  values.length > 0 ? values.reduce((a, b) => Math.min(a, b)) : undefined;
-const highest = (values: number[] = []) =>
-  values.length > 0 ? values.reduce((a, b) => Math.max(a, b)) : undefined;
-
 /** Converting leaves tails like 27.600000000000023. No sensor is finer than this. */
 const tidy = (value: number) => Number(value.toFixed(3));
 const celsius = (kelvin: unknown) => (isNumber(kelvin) ? tidy(kelvin - 273.15) : undefined);

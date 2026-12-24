@@ -91,11 +91,11 @@ function Details({ dive }: { dive: Dive }) {
       </div>
 
       <LoadProblem />
-      {nothing && (
+      {nothing && loading.series === null && (
         <p className="dive-nothing">Nothing else recorded. Edit it if more comes back to you.</p>
       )}
 
-      <Instruments {...loading} />
+      <Instruments dive={dive} {...loading} />
       <div className="dive-main">
         {loading.series === null && maxDepthMeters !== undefined && (
           <div className="dive-water" aria-hidden="true">

@@ -1,7 +1,13 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
-import { type Series, type SourceFiles, type StoredDive, typedFrom } from "../core/source";
+import {
+  type Series,
+  type SourceFiles,
+  type StoredDive,
+  seriesSchema,
+  typedFrom,
+} from "../core/source";
 import { unpack } from "./pack";
 
 /** A problem with a message meant for the person using the app. */
@@ -83,11 +89,19 @@ const withReadings = ({ sources }: StoredDive) => sources.filter(({ kind }) => k
 
 export const mayHaveSeries = (dive: StoredDive) => withReadings(dive).length > 0;
 
+/** Unpacked. Far more than a dive has: this is a stop for files made to fill the memory. */
+const MOST_CHARACTERS = 50_000_000;
+
 /** The readings of the first import that has any. */
 export async function fetchSeries(dive: StoredDive): Promise<Series | undefined> {
   for (const { id } of withReadings(dive)) {
     const { series } = await send<SourceFiles>("GET", `/sources/${id}`);
-    if (series) return JSON.parse(await unpack(series));
+    if (!series) continue;
+    const data = await unpack(series, MOST_CHARACTERS)
+      .then((text) => seriesSchema.parse(JSON.parse(text)))
+      .catch(() => undefined);
+    if (!data) throw new ApiError("The readings are damaged, or there are too many.");
+    return data;
   }
   return undefined;
 }

@@ -36,6 +36,12 @@ export function peakOf({ seconds, values }: Readings): number {
   return seconds[best] ?? 0;
 }
 
+// Not Math.min(...values): a long dive has more readings than a function can take arguments.
+export const lowest = (values: number[] = []) =>
+  values.length > 0 ? values.reduce((a, b) => Math.min(a, b)) : undefined;
+export const highest = (values: number[] = []) =>
+  values.length > 0 ? values.reduce((a, b) => Math.max(a, b)) : undefined;
+
 /** Runs of readings without a gap in them, for drawing. */
 export function runsOf({ seconds, values }: Readings): [second: number, value: number][][] {
   const runs: [number, number][][] = [];
@@ -47,6 +53,24 @@ export function runsOf({ seconds, values }: Readings): [second: number, value: n
     runs.at(-1)?.push([second, value]);
   });
   return runs;
+}
+
+/** The middle of the longest stretch below a depth without a gap in it, if it is wide enough to write in. */
+export function middleOfWater(readings: Readings, meters: number): number | undefined {
+  let [from, to] = [0, 0];
+  for (const run of runsOf(readings)) {
+    let start: number | undefined;
+    for (const [second, value] of run) {
+      if (value <= meters) {
+        start = undefined;
+        continue;
+      }
+      start ??= second;
+      if (second - start > to - from) [from, to] = [start, second];
+    }
+  }
+  const end = readings.seconds.at(-1) ?? 0;
+  return to - from > end * 0.15 ? (from + to) / 2 : undefined;
 }
 
 /** Minutes and seconds into the dive: "7:05", "112:30". */

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { importedFields, type Source, type StoredDive, shownFields, typedFrom } from "./source";
+import {
+  importedFields,
+  type Source,
+  type StoredDive,
+  seriesSchema,
+  shownFields,
+  typedFrom,
+} from "./source";
 
 const watch: Source = {
   id: "1",
@@ -79,5 +86,19 @@ describe("a dive and its imports", () => {
   it("keeps everything typed when there are no imports", () => {
     expect(typedFrom(ssi.fields, bare)).toEqual(ssi.fields);
     expect(typedFrom({}, bare)).toEqual({});
+  });
+});
+
+describe("seriesSchema", () => {
+  const accepts = (depthMeters: object) => seriesSchema.safeParse({ depthMeters }).success;
+
+  it("takes readings, and refuses what couldn't be drawn", () => {
+    expect(accepts({ seconds: [0, 10, 10], values: [0, 4.5, 5] })).toBe(true);
+    expect(accepts({ seconds: [0, 10], values: [0, 1e10] })).toBe(false);
+    expect(accepts({ seconds: [0, 10] })).toBe(false);
+    expect(accepts({ seconds: [0, 10], values: [0] })).toBe(false);
+    expect(accepts({ seconds: [10, 0], values: [0, 1] })).toBe(false);
+    const many = Array.from({ length: 200_001 }, () => 0);
+    expect(accepts({ seconds: many, values: many })).toBe(false);
   });
 });

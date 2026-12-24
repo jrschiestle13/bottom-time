@@ -1,5 +1,5 @@
 import { type PointerEvent, useId, useMemo } from "react";
-import { runsOf, valueAt } from "../../core/profile";
+import { highest, lowest, middleOfWater, runsOf, valueAt } from "../../core/profile";
 import type { Readings } from "../../core/source";
 import { formatValue, type Measure, unitFor } from "../../core/units";
 import { useUnits } from "../units";
@@ -20,7 +20,7 @@ const follow = (end: number, onMove: (moment: number) => void) => {
   const move = (event: PointerEvent<Element>) => {
     const { left, width } = event.currentTarget.getBoundingClientRect();
     const part = (event.clientX - left) / width;
-    onMove(Math.round(Math.min(1, Math.max(0, part)) * end));
+    onMove(part * end);
   };
   return { onPointerMove: move, onPointerDown: move };
 };
@@ -29,7 +29,7 @@ const follow = (end: number, onMove: (moment: number) => void) => {
 export function Profile({ readings, end, moment, onMove }: Props) {
   const [units] = useUnits();
   const clip = useId();
-  const deepest = Math.max(5, ...readings.values);
+  const deepest = Math.max(5, highest(readings.values) ?? 0);
   const water = useMemo(
     () =>
       runsOf(readings)
@@ -41,13 +41,12 @@ export function Profile({ readings, end, moment, onMove }: Props) {
     [readings],
   );
   const depth = valueAt(readings, moment);
-  // Every 10 m, or every 30 ft.
-  const step = units === "metric" ? 10 : 30 * 0.3048;
+  const { symbol, toMetric } = unitFor("depth", units);
+  const step = toMetric(units === "metric" ? 10 : 30);
   const marks = Array.from(
     { length: Math.floor(deepest / step) },
     (_, index) => (index + 1) * step,
   );
-  const { symbol } = unitFor("depth", units);
   const place = (second: number, meters: number) => ({
     left: `${(second / (end || 1)) * 100}%`,
     top: `${(meters / deepest) * 100}%`,
@@ -91,23 +90,6 @@ export function Profile({ readings, end, moment, onMove }: Props) {
   );
 }
 
-/** The middle of the longest stretch below a depth, if it is wide enough to write in. */
-function middleOfWater(readings: Readings, meters: number): number | undefined {
-  let best: [number, number] | undefined;
-  let start: number | undefined;
-  const { seconds, values } = readings;
-  const last = seconds.at(-1) ?? 0;
-  seconds.forEach((second, index) => {
-    const below = (values[index] ?? 0) > meters;
-    if (below) start ??= second;
-    if (start !== undefined && (!below || index === seconds.length - 1)) {
-      if (!best || second - start > best[1] - best[0]) best = [start, second];
-      start = undefined;
-    }
-  });
-  return best && best[1] - best[0] > last * 0.15 ? (best[0] + best[1]) / 2 : undefined;
-}
-
 /** Something else that was measured, as a line. */
 export function Strip({
   name,
@@ -119,7 +101,7 @@ export function Strip({
 }: Props & { name: string; measure: Measure }) {
   const [units] = useUnits();
   const { symbol } = unitFor(measure, units);
-  const [low, high] = [Math.min(...readings.values), Math.max(...readings.values)];
+  const [low, high] = [lowest(readings.values) ?? 0, highest(readings.values) ?? 0];
   const line = useMemo(
     () =>
       runsOf(readings)

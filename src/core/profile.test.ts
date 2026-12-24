@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMoment, peakOf, runsOf, valueAt } from "./profile";
+import { formatMoment, middleOfWater, peakOf, runsOf, valueAt } from "./profile";
 
 const readings = { seconds: [0, 10, 20, 500, 510], values: [0, 5, 3, 8, 6] };
 
@@ -27,6 +27,15 @@ describe("readings over time", () => {
   it("finds the deepest moment", () => {
     expect(peakOf(readings)).toBe(500);
     expect(peakOf({ seconds: [], values: [] })).toBe(0);
+  });
+
+  it("finds the widest water below a depth, but never in a gap", () => {
+    const seconds = [0, 60, 120, 1000, 1060, 1120, 1180, 1240];
+    const values = [0, 20, 20, 20, 20, 20, 20, 5];
+    expect(middleOfWater({ seconds, values }, 10)).toBeUndefined();
+    const steady = { seconds: [0, 100, 200, 300, 400], values: [0, 20, 20, 20, 5] };
+    expect(middleOfWater(steady, 10)).toBe(200);
+    expect(middleOfWater(steady, 20)).toBeUndefined();
   });
 
   it("writes moments like a dive computer", () => {

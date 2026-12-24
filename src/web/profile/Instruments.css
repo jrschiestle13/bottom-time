@@ -1,9 +1,7 @@
 .instruments {
+  --thumb: var(--space-3);
+  --track: 4px;
   padding-bottom: var(--space-4);
-}
-
-.instruments-loading {
-  height: calc(clamp(260px, 36vw, 460px) + var(--text-reading) + 2 * var(--touch));
 }
 
 .profile {
@@ -70,6 +68,8 @@
 }
 
 .moment {
+  /* The middle of the thumb, which stops half its width from either end. */
+  --here: calc(var(--thumb) / 2 + var(--done) * (100% - var(--thumb)));
   display: block;
   width: calc(100% - 2 * var(--gutter));
   height: var(--touch);
@@ -80,30 +80,30 @@
 }
 
 .moment::-webkit-slider-runnable-track {
-  height: 4px;
-  background: linear-gradient(to right, var(--signal) var(--done), var(--line) 0);
+  height: var(--track);
+  background: linear-gradient(to right, var(--signal) var(--here), var(--line) 0);
 }
 
 .moment::-moz-range-track {
-  height: 4px;
-  background: linear-gradient(to right, var(--signal) var(--done), var(--line) 0);
+  height: var(--track);
+  background: linear-gradient(to right, var(--signal) var(--here), var(--line) 0);
 }
 
 .moment::-webkit-slider-thumb {
-  width: 20px;
-  height: 20px;
-  margin-top: -8px;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((var(--track) - var(--thumb)) / 2);
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--signal);
   appearance: none;
 }
 
 .moment::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
+  width: var(--thumb);
+  height: var(--thumb);
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--signal);
 }
 
@@ -121,7 +121,8 @@
 .strip-line {
   position: relative;
   height: var(--touch);
-  margin-top: var(--space-1);
+  /* As wide as the middle of the slider's thumb can go, so that both show a moment at the same place. */
+  margin: var(--space-1) calc(var(--thumb) / 2) 0;
   cursor: crosshair;
   touch-action: pan-y;
 }
