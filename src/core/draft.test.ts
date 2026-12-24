@@ -44,6 +44,8 @@ const FULL: DiveFields = {
   current: "light",
   waterType: "salt",
   entryType: "shore",
+  purpose: "training",
+  course: "Rescue Diver",
   tanks: [
     { volumeLiters: 11.1, material: "aluminium", oxygenPercent: 32, startBar: 207.8, endBar: 62 },
     { oxygenPercent: 50 },
@@ -229,6 +231,14 @@ describe("the dive form", () => {
     const typed = setNumber(toDraft(belize, "metric"), "latitude", "17.4", "metric");
     expect(keeps(saved(belize), palau, typed)).toBe(true);
     expect(keeps(undefined, palau, typed)).toBe(true);
+  });
+
+  it("saves a course only with training", () => {
+    const training = { purpose: "training", course: "Rescue Diver" } as const;
+    const draft = toDraft(training, "metric");
+    expect(fieldsOf(fromDraft(setText(draft, "purpose", "fun"), training))).toEqual({
+      purpose: "fun",
+    });
   });
 
   it("puts back what was there before a site was picked", () => {

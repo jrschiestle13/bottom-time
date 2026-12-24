@@ -165,6 +165,7 @@ export type ReadResult = { found: Found[] } | { problem: string };
 /** Taken together from one source: half a time from each of two would be a time nobody recorded. */
 export const TIME = ["date", "entryTime", "utcOffsetMinutes"] as const;
 export const POSITION = ["latitude", "longitude"] as const;
+export const PURPOSE = ["purpose", "course"] as const;
 const MEASURED = [
   "durationSeconds",
   "maxDepthMeters",
@@ -173,7 +174,7 @@ const MEASURED = [
   "maxWaterTempCelsius",
 ] as const satisfies DiveKey[];
 export const isOneOf = (keys: readonly DiveKey[], key: DiveKey) => keys.includes(key);
-const TOGETHER: DiveKey[][] = [[...TIME], [...POSITION]];
+const TOGETHER: DiveKey[][] = [[...TIME], [...POSITION], [...PURPOSE]];
 const FROM_THE_WATCH = new Set<DiveKey>([...TIME, ...POSITION, ...MEASURED]);
 
 /** What the imports say about a dive: measurements from the watch first, the rest from SSI first. */

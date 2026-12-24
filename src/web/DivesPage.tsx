@@ -6,25 +6,35 @@ import { oldestFirst, placeOf, placesOf, search, totalsOf } from "../core/logboo
 import { likelyPairs } from "../core/match";
 import { format, formatDuration, formatValue } from "../core/units";
 import "./DivesPage.css";
+import { purposeOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { UnitsSwitch, useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
+
+const PURPOSES = [
+  [undefined, "Any kind"],
+  ["training", "Training"],
+  ["fun", "Fun"],
+] as const;
 
 export function DivesPage() {
   const { dives, problem } = useLog();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const place = params.get("place") ?? undefined;
+  const purpose = params.get("for") ?? undefined;
 
   const all = oldestFirst(dives ?? []);
-  const shown = search(all, query).filter((dive) => !place || placeOf(dive) === place);
+  const shown = search(all, query).filter(
+    (dive) => (!place || placeOf(dive) === place) && (!purpose || dive.purpose === purpose),
+  );
   const places = placesOf(all);
   const pairs = useMemo(
     () => likelyPairs((dives ?? []).map(({ stored }) => stored)).length,
     [dives],
   );
-  const filtered = query !== "" || place !== undefined;
+  const filtered = query !== "" || place !== undefined || purpose !== undefined;
 
   const set = (name: string, value: string | undefined) =>
     setParams(
@@ -67,8 +77,24 @@ export function DivesPage() {
             />
           </label>
           <UnitsSwitch />
+          {(purpose || all.some((dive) => dive.purpose === "training")) && (
+            <fieldset className="choices dives-filter">
+              <legend className="visually-hidden">Training or fun</legend>
+              {PURPOSES.map(([value, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="choice"
+                  aria-pressed={purpose === value}
+                  onClick={() => set("for", value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </fieldset>
+          )}
           {places.length > 1 && (
-            <fieldset className="choices dives-places" ref={showChosen}>
+            <fieldset className="choices dives-filter" ref={showChosen}>
               <legend className="visually-hidden">Place</legend>
               {[undefined, ...places].map((name) => (
                 <button
@@ -204,7 +230,10 @@ function Row({ dive }: { dive: Dive }) {
     <li>
       <Link href={`/dives/${dive.id}`} className="row">
         <span className="row-number">{diveNumber}</span>
-        <span className="row-name">{siteName ?? "Site not recorded"}</span>
+        <span className="row-name">
+          <span className="row-site">{siteName ?? "Site not recorded"}</span>
+          {dive.purpose === "training" && <span className="row-training">{purposeOf(dive)}</span>}
+        </span>
         <span className="row-place">{placeOf(dive)}</span>
         <span className="row-date">{date ? formatDate(date) : "No date"}</span>
         <Value name="Deepest" value={maxDepthMeters} measure="depth" />

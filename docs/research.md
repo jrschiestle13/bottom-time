@@ -107,7 +107,8 @@ Checked against a real export in December 2026. What `src/core/ssi.ts` does with
 - **Not given** is mostly `null`, an empty text or an empty list, but 0 for the rating, nitrox and the percentage of
   oxygen. So zero counts as not given everywhere, and so does a time of 00:00.
 - **Numbers for what is chosen from a list.** The export also counts how often each was chosen, by name, in `logbook_stats`.
-  Known from that: water is 4 for fresh and 5 for salt, entry 21 for shore and 22 for boat, and current 6 for none.
+  Known from that: water is 4 for fresh and 5 for salt, entry 21 for shore and 22 for boat, current 6 for none, and dive type 24 for fun.
+  The numbers for training dives haven't been seen.
   Current 7 for light and 8 for strong follow SSI's own order: both were chosen equally often, so the counts don't tell.
   There is also a "ripping" current, whose number hasn't been seen. Tanks are 19 for steel and 20 for aluminium, as learned elsewhere.
 - **Not read, since the log has no place for it:** the surface (10 and 11, calm and moved), the body of water (13 ocean, 16 lake), and what was special

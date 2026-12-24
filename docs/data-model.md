@@ -22,7 +22,7 @@ never overwrites an edit. So `dives` holds only what differs from the imports, w
 the fields that were emptied on purpose. In a combined dive, what was typed stays typed even if an import
 says the same, because that import may leave again. `src/core/source.ts` does this, in the app rather than the server.
 
-Two things are taken together: a date with its time and offset, and a latitude with its longitude. Tanks
+Some things are taken together: a date with its time and offset, a latitude with its longitude, and training with its course. Tanks
 are matched by their order, and each detail of a tank is taken separately, because the watch knows the
 pressure and SSI the size.
 
@@ -90,7 +90,7 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `3`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, and `2` no safety stops, no-deco time and length of the route. Both can still be read |
+| `version` | `4`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, and `3` no training or fun. All can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 
@@ -110,7 +110,7 @@ The backup page also makes a file in UDDF 3.2.3, the exchange format other dive 
   animals. We keep neither.
 - **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
   apart takes a list of the diver's own equipment, with the diver's name.
-- **Left out so far because nobody has asked:** water type, boat or shore, tank
+- **Left out so far because nobody has asked:** water type, boat or shore, training or fun and the course, tank
   material, suit and dive centre. **No place for them:** highest water temperature and the route.
 - **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
   as UDDF gives a site one position. The first dive's is used.
@@ -129,6 +129,7 @@ All optional except the id.
 | Group        | Fields                                                                                  |
 | ------------ | --------------------------------------------------------------------------------------- |
 | When         | date (may be only a year, or year and month), local entry time, UTC offset, dive number |
+| Purpose      | training or fun, and the course. Open means that nobody said, which isn't fun           |
 | Where        | site, place and country as text, and a position                                         |
 | Measurements | duration, max and average depth, min and max water temperature, air temperature         |
 | Conditions   | visibility, current, waves, weather, water type, entry type                             |

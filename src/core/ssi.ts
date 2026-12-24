@@ -9,6 +9,9 @@ const WATER_TYPES: Record<string, string> = { 4: "fresh", 5: "salt" };
 const ENTRIES: Record<string, string> = { 21: "shore", 22: "boat" };
 const CURRENTS: Record<string, string> = { 6: "none", 7: "light", 8: "strong" };
 
+/** The only one seen so far. What SSI calls training is not known yet. */
+const PURPOSES: Record<string, string> = { 24: "fun" };
+
 const DAMAGED = "This SSI export is damaged. Run the export script again.";
 
 const TOO_LARGE = "This SSI export is too large to read.";
@@ -126,6 +129,7 @@ function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {
     date,
     entryTime,
     diveNumber: told(get("nr")),
+    purpose: PURPOSES[idOf(get("var_divetype_id"))],
     siteName: text(site?.odin_dive_sites_name),
     ...(site && readPlace(site)),
     durationSeconds: minutes && minutes * 60,

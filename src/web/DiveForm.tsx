@@ -156,6 +156,8 @@ const COMMON: FieldKey[] = [
   "durationSeconds",
   "minWaterTempCelsius",
   "rating",
+  "purpose",
+  "course",
   "notes",
 ];
 
@@ -376,6 +378,12 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           "Rating",
           ["1", "2", "3", "4", "5"].map((stars) => [stars, `${stars} of 5`]),
         )}
+        {choice("purpose", "Training or fun", [
+          ["training", "Training"],
+          ["fun", "Fun"],
+        ])}
+        {draft.texts.purpose === "training" &&
+          text("course", "Course", { hint: "Such as Rescue Diver" })}
         {text("notes", "Notes", { rows: 4, className: "field-wide" })}
       </div>
 

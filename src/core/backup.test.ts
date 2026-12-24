@@ -44,8 +44,8 @@ describe("backup", () => {
     expect(readBackup(writeBackup([], new Date(0)))).toEqual({ dives: [] });
   });
 
-  it.each([1, 2])("still reads version %i", (version) => {
-    const old = writeBackup(dives, new Date(0)).replace('"version": 3', `"version": ${version}`);
+  it.each([1, 2, 3])("still reads version %i", (version) => {
+    const old = writeBackup(dives, new Date(0)).replace('"version": 4', `"version": ${version}`);
     expect(JSON.parse(old).version).toBe(version);
     expect(readBackup(old)).toEqual({ dives });
   });
@@ -71,7 +71,7 @@ describe("backup", () => {
       writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], new Date(0)),
       "dive 1",
     ],
-    ["a later version", '{"format":"bottom-time-backup","version":4}', "newer"],
+    ["a later version", '{"format":"bottom-time-backup","version":5}', "newer"],
     [
       "a dive that can't be right",
       writeBackup(

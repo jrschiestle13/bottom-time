@@ -4,7 +4,7 @@ import type { Dive } from "../core/dive";
 import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import "./DivePage.css";
-import { known, type Rows, sectionsOf } from "./facts";
+import { known, purposeOf, type Rows, sectionsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { NotFound } from "./NotFound";
@@ -83,6 +83,7 @@ function Details({ dive }: { dive: Dive }) {
           {dive.entryTime && `, ${dive.entryTime}`}
           {dive.utcOffsetMinutes !== undefined && ` (${formatOffset(dive.utcOffsetMinutes)})`}
         </span>
+        {purposeOf(dive) && <span>{purposeOf(dive)}</span>}
         <span className="dive-buttons">
           <Link href={`/dives/${dive.id}/code`} className="button">
             Send to SSI

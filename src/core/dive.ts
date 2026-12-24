@@ -62,6 +62,11 @@ export const diveFieldsSchema = z.strictObject({
   /** The diver's own count. Data, not an id: it can be missing, repeated or changed. */
   diveNumber: z.number().int().positive().optional(),
 
+  /** Made for a certification or just for fun. Without it nobody said, which isn't the same as fun. */
+  purpose: z.enum(["training", "fun"]).optional(),
+  /** What the training was for, such as Rescue Diver. */
+  course: text.optional(),
+
   siteName: text.optional(),
   /** The island, town or area, such as Bonaire. */
   place: text.optional(),

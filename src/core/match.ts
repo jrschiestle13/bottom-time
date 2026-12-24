@@ -8,6 +8,7 @@ import {
   isEmptyTank,
   isOneOf,
   POSITION,
+  PURPOSE,
   type Source,
   type StoredDive,
   same,
@@ -212,6 +213,7 @@ function fillGaps(into: Half, part: Half): { fields: Typed; filled: DiveKey[] } 
   const own = shownFields(into.fields, into.sources);
   const groupOf = (key: DiveKey): readonly DiveKey[] => {
     if (isOneOf(POSITION, key)) return POSITION;
+    if (isOneOf(PURPOSE, key)) return PURPOSE;
     // A time goes with either dive while they have the same date.
     if (isOneOf(TIME, key) && own.date !== theirs.date) return TIME;
     return [key];
@@ -286,10 +288,10 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
   const left = dive.sources.filter((source) => !leaving.includes(source));
 
   const theirs = givenBy(part.fields, sourcesOf(part.sources));
-  // If half of a position was changed since, neither half leaves.
+  // If half of what belongs together was changed since, neither half leaves.
   const leaves = (key: DiveKey) =>
     part.filled.includes(key) &&
-    ([POSITION, TIME].find((group) => isOneOf(group, key)) ?? [key])
+    ([POSITION, TIME, PURPOSE].find((group) => isOneOf(group, key)) ?? [key])
       .filter((one) => part.filled.includes(one))
       .every((one) => same(typed[one], theirs[one])) &&
     (key !== "tanks" || same(typed.removedFromTanks, part.fields.removedFromTanks));
