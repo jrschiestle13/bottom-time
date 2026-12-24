@@ -1,5 +1,6 @@
 .title {
-  padding: var(--space-3) var(--gutter) var(--space-4);
+  /* The larger the letters, the further their tails hang down. */
+  padding: var(--space-3) var(--gutter) max(var(--space-4), 0.2em);
 }
 
 .title-long {
@@ -13,6 +14,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
+  min-height: var(--touch);
   margin: 0 var(--gutter);
   padding: var(--space-2) 0;
   border-top: 1px solid var(--line);
@@ -88,7 +90,7 @@
 .dive-sections {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5) var(--gutter);
+  gap: var(--space-5) calc(2 * var(--gutter));
   padding: var(--space-5) var(--gutter);
 }
 
@@ -103,7 +105,7 @@
 }
 
 @media (max-width: 700px) {
-  .title-long-word {
+  .title-long-on-phone {
     font-size: var(--text-title-long);
     line-height: 1;
   }

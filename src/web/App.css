@@ -26,7 +26,7 @@
   text-decoration: none;
 }
 
-.header-link[aria-current="page"] {
+.header-link:is([aria-current="page"], [aria-current="true"]) {
   color: var(--ink);
   font-weight: 600;
 }

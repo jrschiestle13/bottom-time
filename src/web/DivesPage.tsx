@@ -11,7 +11,7 @@ import { UnitsSwitch, useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 
 export function DivesPage() {
-  const { dives } = useLog();
+  const { dives, problem } = useLog();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const place = params.get("place") ?? undefined;
@@ -44,7 +44,7 @@ export function DivesPage() {
         </p>
       )}
 
-      {all.length > 0 && (
+      {(all.length > 0 || (!dives && !problem)) && (
         <div className="dives-tools">
           <label className="dives-search">
             <span className="visually-hidden">Search your dives</span>
@@ -56,7 +56,7 @@ export function DivesPage() {
             />
           </label>
           {places.length > 1 && (
-            <fieldset className="choices dives-places">
+            <fieldset className="choices dives-places" ref={showChosen}>
               <legend className="visually-hidden">Place</legend>
               {[undefined, ...places].map((name) => (
                 <button
@@ -98,6 +98,13 @@ export function DivesPage() {
   );
 }
 
+/** On a phone the places scroll sideways, and the chosen one may be out of sight. */
+function showChosen(box: HTMLFieldSetElement | null) {
+  const chosen = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+  if (box && chosen)
+    box.scrollLeft = chosen.offsetLeft - (box.clientWidth - chosen.offsetWidth) / 2;
+}
+
 const countOf = (count: number) => `${count} ${count === 1 ? "dive" : "dives"}`;
 
 /** Height of the deepest column. */
@@ -118,7 +125,7 @@ function Columns({ dives }: { dives: Dive[] }) {
   }, [dives.length]);
 
   return (
-    <div className="columns" ref={box} aria-hidden="true">
+    <div className="columns" ref={box} aria-hidden="true" tabIndex={-1}>
       {dives.map((dive) => (
         <Link key={dive.id} href={`/dives/${dive.id}`} className="column" tabIndex={-1}>
           {dive.maxDepthMeters === undefined ? (

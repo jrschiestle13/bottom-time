@@ -74,7 +74,11 @@ function Header() {
         Bottom Time
       </Link>
       <nav>
-        <Link href="/dives" className="header-link" aria-current={here === "/dives" && "page"}>
+        <Link
+          href="/dives"
+          className="header-link"
+          aria-current={here === "/dives" ? "page" : here.startsWith("/dives/")}
+        >
           Dives
         </Link>
       </nav>

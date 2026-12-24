@@ -1,3 +1,4 @@
+import { formatDate } from "./dates";
 import type { Dive } from "./dive";
 
 /**
@@ -41,6 +42,7 @@ export function search(dives: Dive[], query: string): Dive[] {
         place,
         country,
         date,
+        date && formatDate(date, "long"),
         notes,
         guide,
         diveCenter,

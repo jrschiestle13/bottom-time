@@ -2,29 +2,34 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
-import { format } from "../core/units";
+import { format, type Measure, type UnitSystem } from "../core/units";
 import "./DivePage.css";
+import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 
 export function DivePage({ id }: { id: string }) {
-  const { dives, problem } = useLog();
+  const { dives } = useLog();
   const dive = dives?.find((other) => other.id === id);
   if (dive) return <Details dive={dive} />;
   if (dives) return <NotFound />;
-  return problem ? null : <h1 className="heading">Dive</h1>;
+  return (
+    <>
+      <h1 className="title">Dive</h1>
+      <div className="dive-line" />
+      <LoadProblem />
+    </>
+  );
 }
 
-/** Words this long don't fit across a phone at full size. */
-const LONG_WORD = 9;
-const LONG_NAME = 12;
-
-const titleClass = (name: string) => {
-  if (name.length > LONG_NAME) return "title-long";
-  return name.split(/\s+/).some((word) => word.length > LONG_WORD) ? "title-long-word" : "";
-};
+/** Steps a long name down, so that it wraps between words and never inside one. */
+function titleClass(name: string) {
+  const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length));
+  if (name.length > 12 || longestWord > 9) return "title-long";
+  return longestWord > 7 ? "title-long-on-phone" : "";
+}
 
 /** Tallest the water is drawn, and how tall a metre is until then. */
 const TALLEST = 420;
@@ -32,8 +37,9 @@ const METER = 12;
 
 function Details({ dive }: { dive: Dive }) {
   const [units] = useUnits();
-  const { maxDepthMeters, durationSeconds, minWaterTempCelsius, notes, wildlife } = dive;
-  const { startBar, endBar } = dive.tanks?.[0] ?? {};
+  const { maxDepthMeters, durationSeconds, minWaterTempCelsius, notes, wildlife = [] } = dive;
+  const [tank, ...otherTanks] = dive.tanks ?? [];
+  const { startBar, endBar } = tank ?? {};
   const name = dive.siteName ?? "Site not recorded";
 
   const stats = known([
@@ -45,14 +51,16 @@ function Details({ dive }: { dive: Dive }) {
     ],
     [
       "Gas used",
-      startBar !== undefined &&
+      // Bar can't be added up over tanks of different sizes, so with more they are listed below.
+      otherTanks.length === 0 &&
+        startBar !== undefined &&
         endBar !== undefined &&
         startBar >= endBar &&
         format(startBar - endBar, "pressure", units),
     ],
   ]);
   const sections = sectionsOf(dive, units);
-  const nothing = stats.length === 0 && !notes && !wildlife && sections.length === 0;
+  const nothing = stats.length === 0 && !notes && wildlife.length === 0 && sections.length === 0;
 
   return (
     <>
@@ -92,7 +100,7 @@ function Details({ dive }: { dive: Dive }) {
       </div>
 
       <div className="dive-sections">
-        {wildlife && (
+        {wildlife.length > 0 && (
           <Section title="Seen">
             <ul className="plain-list">
               {wildlife.map(({ name: animal }, index) => (
@@ -120,9 +128,9 @@ const known = (rows: [string, string | false | undefined][]) =>
 
 const capital = (text: string | undefined) => text && text.charAt(0).toUpperCase() + text.slice(1);
 
-function sectionsOf(dive: Dive, units: "metric" | "imperial"): [title: string, rows: Rows][] {
+function sectionsOf(dive: Dive, units: UnitSystem): [title: string, rows: Rows][] {
   const { minWaterTempCelsius: cold, maxWaterTempCelsius: warm, tanks = [] } = dive;
-  const show = (value: number | undefined, measure: Parameters<typeof format>[1]) =>
+  const show = (value: number | undefined, measure: Measure) =>
     value !== undefined && format(value, measure, units);
 
   const all: [string, Rows][] = [
@@ -139,9 +147,8 @@ function sectionsOf(dive: Dive, units: "metric" | "imperial"): [title: string, r
         ["Average depth", show(dive.avgDepthMeters, "depth")],
         [
           "Position",
-          dive.latitude !== undefined &&
-            dive.longitude !== undefined &&
-            `${dive.latitude}, ${dive.longitude}`,
+          (dive.latitude !== undefined || dive.longitude !== undefined) &&
+            `${dive.latitude ?? "–"}, ${dive.longitude ?? "–"}`,
         ],
         ["Rating", dive.rating !== undefined && `${dive.rating} of 5`],
       ]),
@@ -176,11 +183,14 @@ function sectionsOf(dive: Dive, units: "metric" | "imperial"): [title: string, r
   return all.filter(([, rows]) => rows.length > 0);
 }
 
-const gasName = (oxygen: number) =>
-  Math.round(oxygen) === 21 ? "Air" : oxygen === 100 ? "Oxygen" : `EAN${oxygen}`;
+/** Only more oxygen than air has is called enriched. */
+function gasName(oxygen: number) {
+  if (Math.round(oxygen) === 21) return "Air";
+  return oxygen > 21 && oxygen < 100 ? `EAN${oxygen}` : `${oxygen}% oxygen`;
+}
 
 function pressures(
-  { startBar, endBar }: { startBar?: number | undefined; endBar?: number | undefined },
+  { startBar, endBar }: NonNullable<Dive["tanks"]>[number],
   show: (value: number | undefined, measure: "pressure") => string | false,
 ) {
   const [start, end] = [show(startBar, "pressure"), show(endBar, "pressure")];

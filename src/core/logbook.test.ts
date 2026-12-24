@@ -29,6 +29,7 @@ describe("the dive list", () => {
     ];
     expect(ids(search(dives, "nandu MEXICO"))).toBe("a");
     expect(ids(search(dives, "2014"))).toBe("a");
+    expect(ids(search(dives, "Jun 2014"))).toBe("a");
     expect(ids(search(dives, "seahorse some"))).toBe("b");
     expect(ids(search(dives, "seahorse reef"))).toBe("");
     expect(ids(search(dives, "undefined"))).toBe("");

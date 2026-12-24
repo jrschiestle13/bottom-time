@@ -49,7 +49,7 @@ export type Measure = keyof typeof UNITS;
 
 export const unitFor = (measure: Measure, system: UnitSystem): Unit => UNITS[measure][system];
 
-/** The number alone, rounded for reading, without needless zeros: "18.3", "27". */
+/** The number alone, for editing: as precise as anyone types it, without needless zeros: "18.3", "27". */
 export function formatNumber(value: number, measure: Measure, system: UnitSystem): string {
   const { fromMetric, digits } = unitFor(measure, system);
   // Adding 0 turns -0 into 0.
