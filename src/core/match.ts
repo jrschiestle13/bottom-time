@@ -40,20 +40,27 @@ export function likelyPairs(dives: StoredDive[]): [StoredDive, StoredDive][] {
     known.set(dive, found);
     return found;
   };
-  const pairs: [StoredDive, StoredDive][] = [];
+  const pairs: { pair: [StoredDive, StoredDive]; isSameTime: boolean }[] = [];
+  /** Dives with one at the same time. Another that only looks alike is probably a different dive. */
+  const met = new Set<StoredDive>();
   for (const [day, today] of days) {
     // The next day too, for a dive around midnight.
     const tomorrow = days.get(day + 1) ?? [];
     if (today.length + tomorrow.length > BUSIEST_DAY) continue;
     today.forEach((a, index) => {
       for (const b of [...today.slice(index + 1), ...tomorrow]) {
-        const alike = overlap(a.shown, b.shown) || similar(a.shown, b.shown);
-        if (!alike || shareKind(a.dive, b.dive)) continue;
-        if (!isTurnedDown(answers(a.dive), answers(b.dive))) pairs.push([a.dive, b.dive]);
+        const isSameTime = overlap(a.shown, b.shown);
+        if (!isSameTime && !similar(a.shown, b.shown)) continue;
+        if (shareKind(a.dive, b.dive) || isTurnedDown(answers(a.dive), answers(b.dive))) continue;
+        pairs.push({ pair: [a.dive, b.dive], isSameTime });
+        // One that was much deeper or longer could be another dive, by a clock that was wrong.
+        if (isSameTime && agreements(a.shown, b.shown).every(Boolean)) met.add(a.dive).add(b.dive);
       }
     });
   }
-  return pairs;
+  return pairs.flatMap(({ pair, isSameTime }) =>
+    isSameTime || !pair.some((dive) => met.has(dive)) ? [pair] : [],
+  );
 }
 
 /** Every other dive of that day that could be this one, likely or not. */
@@ -120,20 +127,25 @@ function overlap(a: Shown, b: Shown): boolean {
   );
 }
 
+/** Whether they are about as deep and as long, as far as both say. */
+function agreements(a: Shown, b: Shown): boolean[] {
+  const near = (x: number | undefined, y: number | undefined, least: number) =>
+    x === undefined || y === undefined
+      ? undefined
+      : Math.abs(x - y) <= Math.max(least, 0.1 * Math.max(x, y));
+  return [
+    near(a.maxDepthMeters, b.maxDepthMeters, 1.5),
+    near(a.durationSeconds, b.durationSeconds, 5 * 60),
+  ].filter((check) => check !== undefined);
+}
+
 /**
  * On the same day, about as deep and as long. This is for dives without a time, and for a clock that was
  * still set to home.
  */
 function similar(a: Shown, b: Shown): boolean {
   if (a.date !== b.date) return false;
-  const near = (x: number | undefined, y: number | undefined, least: number) =>
-    x === undefined || y === undefined
-      ? undefined
-      : Math.abs(x - y) <= Math.max(least, 0.1 * Math.max(x, y));
-  const checks = [
-    near(a.maxDepthMeters, b.maxDepthMeters, 1.5),
-    near(a.durationSeconds, b.durationSeconds, 5 * 60),
-  ].filter((check) => check !== undefined);
+  const checks = agreements(a, b);
   // With two different times, both have to agree.
   const enough = a.entryTime && b.entryTime ? 2 : 1;
   return checks.length >= enough && checks.every(Boolean);

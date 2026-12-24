@@ -51,6 +51,30 @@ describe("finding the same dive twice", () => {
     );
   });
 
+  it("doesn't offer the next dive of the day beside the one at the same time", () => {
+    const like = { date: DAY, durationSeconds: 2700, maxDepthMeters: 18 };
+    const watch = (id: string, entryTime: string) => dive(id, { ...like, entryTime }, "suunto");
+    const [first, second] = [watch("a", "13:07"), watch("b", "17:11")];
+    const ssi = (typed: Typed = {}) => dive("c", { ...like, entryTime: "13:00" }, "ssi", typed);
+    expect(pairs(second, first, ssi())).toEqual(["ac"]);
+    // Unless that one was said to be another dive.
+    expect(pairs(second, first, ssi({ differentFrom: ["a"] }))).toEqual(["bc"]);
+    // Alone, it could be a clock still set to home.
+    expect(pairs(second, ssi())).toEqual(["bc"]);
+  });
+
+  it("still offers the right dives when a wrong clock puts one at the time of another", () => {
+    const deep = { date: DAY, durationSeconds: 2700, maxDepthMeters: 30 };
+    const long = { date: DAY, durationSeconds: 3600, maxDepthMeters: 12 };
+    const found = pairs(
+      dive("a", { ...deep, entryTime: "13:00" }, "ssi"),
+      dive("b", { ...long, entryTime: "15:00" }, "ssi"),
+      dive("c", { ...deep, entryTime: "15:00" }, "suunto"),
+      dive("d", { ...long, entryTime: "17:00" }, "suunto"),
+    );
+    expect(found).toEqual(expect.arrayContaining(["ac", "bd"]));
+  });
+
   it("goes by overlapping times", () => {
     const watch = dive("a", { date: DAY, entryTime: "10:05", durationSeconds: 2700 }, "suunto");
     const ssi = (entryTime: string) => dive("b", { date: DAY, entryTime }, "ssi");

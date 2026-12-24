@@ -30,7 +30,8 @@ pressure and SSI the size.
 
 Two dives are offered as one, side by side, when their times overlap, or when they have the same date and
 what is known of depth (within 1.5 m or 10%) and dive time (within 5 minutes or 10%) agrees. If both have times
-that don't overlap, depth and dive time both have to agree, which catches a clock left on home time.
+that don't overlap, depth and dive time both have to agree, which catches a clock left on home time. A dive
+that overlaps with another is only offered with that one, unless their depth or dive time disagrees or the owner said that they are different.
 Times are compared as clocks at the dive site, since SSI has no offset. Two dives from the same kind of
 import are never offered, nor anything on a day that, with the next, has more than 50 dives. Nothing merges
 by itself.
