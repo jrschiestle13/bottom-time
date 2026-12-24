@@ -6,7 +6,7 @@ const DIVE = {
   entryTime: "14:35",
   durationSeconds: 2530,
   maxDepthMeters: 18.32,
-  minWaterTempCelsius: 26.4,
+  minWaterTempCelsius: 26.42,
   maxWaterTempCelsius: 28,
 };
 
