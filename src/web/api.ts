@@ -125,7 +125,7 @@ export const listDives = (signal?: AbortSignal) =>
 export async function createDive(
   id: string,
   fields: DiveFields,
-  sent: DiveFields[] = [],
+  sent: DiveFields[],
 ): Promise<StoredDive> {
   const dive = { id, version: 1, fields, sources: [] };
   const { added } = await send<{ added: string[] }>("POST", "/dives/add", { dives: [dive] });
@@ -134,7 +134,7 @@ export async function createDive(
   // Not what this form sent, so it was changed elsewhere since.
   if (!stored || ![...sent, fields].some((one) => same(one, stored.fields))) {
     throw new ApiError(
-      "This dive was saved before, and then changed somewhere else. Look for it in your dives.",
+      "An earlier try did arrive, and that dive was changed somewhere else since. What you see here isn't in your log.",
       409,
     );
   }

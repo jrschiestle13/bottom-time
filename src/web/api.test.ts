@@ -16,7 +16,7 @@ const never = (signal: AbortSignal) =>
 
 it("gives up on saving when no answer comes", async () => {
   serve(never);
-  const saved = createDive("new", {}).catch((error) => error);
+  const saved = createDive("new", {}, []).catch((error) => error);
   await vi.advanceTimersByTimeAsync(19_000);
   expect(await Promise.race([saved, "waiting"])).toBe("waiting");
   await vi.advanceTimersByTimeAsync(2000);
