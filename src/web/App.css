@@ -33,6 +33,19 @@
   font-weight: 600;
 }
 
+/* Everything stays on one line on the narrowest phones. */
+@media (max-width: 380px) {
+  .header,
+  .header nav {
+    gap: clamp(var(--space-1), 5vw - 8px, var(--space-2));
+    white-space: nowrap;
+  }
+
+  .header .button {
+    padding-inline: var(--space-2);
+  }
+}
+
 .heading {
   padding: var(--space-3) var(--gutter) var(--space-4);
   font-size: var(--text-heading);
