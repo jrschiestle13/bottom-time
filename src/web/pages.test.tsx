@@ -65,6 +65,13 @@ const open = (path: string) => {
 const sent = (method: string) => calls.filter((call) => call.startsWith(method));
 
 beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
   calls = [];
   instead = undefined;
@@ -421,7 +428,7 @@ describe("without a connection", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("This copy is from");
     await user.type(await screen.findByLabelText("Dive site"), "Karpata");
     await user.click(screen.getByRole("button", { name: "Save dive" }));
-    expect(await screen.findByText(/nothing can be changed\. Try/)).toBeTruthy();
+    expect(await screen.findByText(/it can't be changed/)).toBeTruthy();
     expect(log).toHaveLength(1);
     // Back again, what was typed is still there.
     instead = undefined;
@@ -495,6 +502,60 @@ describe("without a connection", () => {
     expect((await kept(caches)).dives).toHaveLength(2);
   }, 10_000);
 
+  it("waits for a slow load instead of starting over when saving", async () => {
+    const caches = install(true);
+    open("/dives");
+    await waitFor(async () => expect(await kept(caches)).toBeTruthy());
+    let arrive = () => {};
+    instead = () =>
+      new Promise((done) => {
+        arrive = () => done(Response.json(log));
+      });
+    const user = await reopen("/dives/new");
+    await screen.findByText(/This copy is from/, undefined, { timeout: 4500 });
+    const asked = calls.length;
+    await user.click(await screen.findByRole("button", { name: "Save dive" }));
+    expect(calls).toHaveLength(asked);
+    instead = undefined;
+    arrive();
+    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    expect(calls.slice(asked)).toEqual(["POST /api/dives"]);
+  }, 10_000);
+
+  it("keeps a dive that is saved while the log is still loading", async () => {
+    const early = Response.json(log);
+    let arrive = () => {};
+    instead = () =>
+      new Promise((done) => {
+        arrive = () => done(early);
+      });
+    const user = open("/dives/new");
+    await waitFor(() => expect(calls).toContain("GET /api/dives"));
+    instead = undefined;
+    await user.click(await screen.findByRole("button", { name: "Save dive" }));
+    await waitFor(() => expect(log).toHaveLength(2));
+    arrive();
+    await waitFor(() => expect(calls.filter((call) => call === "GET /api/dives")).toHaveLength(2));
+    await waitFor(() => expect(window.location.pathname).toBe("/dives/dive-2"));
+    expect(await screen.findByRole("link", { name: "Edit" })).toBeTruthy();
+  });
+
+  it("gives up on an answer that never comes", async () => {
+    const user = open("/dives/new");
+    await screen.findByLabelText("Dive site");
+    const limit = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(limit.signal);
+    instead = () =>
+      new Promise((_, refuse) => {
+        limit.signal.addEventListener("abort", () => refuse(limit.signal.reason));
+      });
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    expect(screen.getByRole("button", { name: "Save dive" }).ariaDisabled).toBe("true");
+    limit.abort();
+    expect(await screen.findByText(/may not be saved yet/)).toBeTruthy();
+    vi.restoreAllMocks();
+  });
+
   it("keeps the readings of the newest dives, also of those added later, and forgets old ones", async () => {
     const caches = install(true);
     const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -536,6 +597,16 @@ describe("without a connection", () => {
     expect(window.location.search).toBe("");
     await reopen("/import?shared");
     expect(await screen.findByText(/Nothing arrived/)).toBeTruthy();
+  });
+
+  it("isn't stopped by a shared file that can't be read", async () => {
+    const caches = install(true);
+    const shared = await caches.open("shared");
+    await shared.put("/shared/1", new Response("", { headers: { "X-Name": "%" } }));
+    await shared.put("/shared/2", new Response(suuntoFile, { headers: { "X-Name": "one.json" } }));
+    open("/import?shared");
+    expect(await screen.findByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+    expect(await shared.keys()).toHaveLength(1);
   });
 
   it("keeps a shared dive until it is added or left out", async () => {

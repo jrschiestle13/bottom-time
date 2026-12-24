@@ -88,7 +88,8 @@ the notes from SSI in one dive, and nothing is lost: you can always take them ap
 
 ## On your phone
 
-On Android, open your copy in Chrome and choose **Install app** or **Add to Home screen** in its menu. Then:
+On Android, open your copy in Chrome and choose **Install app** or **Add to Home screen** in its menu. Open it once
+from your home screen, with a connection. Then:
 
 - **Share a dive from the Suunto app:** export it as JSON, and choose Bottom Time where Android asks what to share it with. You see
   what is in it before you add it. Without a connection it waits there, for a day.

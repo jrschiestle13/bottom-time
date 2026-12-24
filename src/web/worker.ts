@@ -60,39 +60,47 @@ async function openPage(request: Request): Promise<Response> {
   return Promise.race([answer, tooLate]).catch(() => shell);
 }
 
-/** Drops shared files that waited too long, and the oldest ones if there are too many. */
+/**
+ * Drops shared files that waited too long, and the oldest ones if there are too many. Goes only by their paths,
+ * `/shared/TIME-BYTES-ID`, since a file made to be a nuisance may be one that can't be read back.
+ */
 async function tidyShared() {
   const cache = await caches.open(SHARED);
-  // Their paths begin with the time.
-  const newestFirst = (await cache.keys()).toSorted((a, b) => (a.url < b.url ? 1 : -1));
-  const oldest = `${location.origin}/shared/${Date.now() - LONGEST_WAIT}`;
-  let bytes = 0;
-  for (const [index, request] of newestFirst.entries()) {
-    bytes += Number((await cache.match(request))?.headers.get("X-Size"));
-    if (index >= MOST_FILES || bytes > MOST_BYTES || request.url < oldest) {
-      await cache.delete(request);
-    }
+  const waiting = (await cache.keys()).map((request) => {
+    const [time, bytes] = (new URL(request.url).pathname.split("/").at(-1) ?? "").split("-");
+    // One without these is dropped, as if it were ages old.
+    return { request, time: Number(time) || 0, bytes: Number(bytes) || 0 };
+  });
+  let total = 0;
+  for (const [index, file] of waiting.toSorted((a, b) => b.time - a.time).entries()) {
+    total += file.bytes;
+    const isRecent = Date.now() - file.time < LONGEST_WAIT;
+    if (index < MOST_FILES && total <= MOST_BYTES && isRecent) continue;
+    await cache.delete(file.request);
   }
 }
+
+/** Short enough to keep beside a file, and without half a character at the end. */
+const nameOf = (file: File) =>
+  encodeURIComponent(file.name.slice(0, 200).replace(/[\uD800-\uDBFF]$/, ""));
 
 /** Holds shared files until they are added on the import page, which can be after logging in. */
 async function takeShared(request: Request): Promise<Response> {
   try {
     const form = await request.formData();
     const cache = await caches.open(SHARED);
-    let bytes = 0;
+    let total = 0;
     for (const file of form.getAll("files").slice(0, MOST_FILES)) {
       if (typeof file === "string") continue;
-      bytes += file.size;
-      if (bytes > MOST_BYTES) break;
-      const headers = { "X-Name": encodeURIComponent(file.name), "X-Size": String(file.size) };
-      const path = `/shared/${Date.now()}-${crypto.randomUUID()}`;
-      await cache.put(path, new Response(file, { headers }));
+      total += file.size;
+      if (total > MOST_BYTES) break;
+      const path = `/shared/${Date.now()}-${file.size}-${crypto.randomUUID()}`;
+      await cache.put(path, new Response(file, { headers: { "X-Name": nameOf(file) } }));
     }
-    await tidyShared();
   } catch {
     // The page says that nothing arrived.
   }
+  await tidyShared().catch(() => {});
   return Response.redirect(new URL("/import?shared", request.url).href, 303);
 }
 

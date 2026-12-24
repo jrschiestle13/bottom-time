@@ -4,7 +4,7 @@
 instrument, not a beach shop.
 
 Values live in `src/web/tokens.css`. Components use those variables for every colour, size and space,
-never raw values. (`index.html` repeats the two page colours for the browser's own bar.)
+never raw values. (`index.html` repeats the two page colours for the browser's own bar, and `manifest.webmanifest` the dark one.)
 
 ## Reference screens
 
@@ -128,6 +128,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   with nothing in it isn't shown.
 - **Loading:** the page's rules and headings at once, with the values left blank. No spinner.
 - **Error:** said in words, next to what caused it, with what to do. There is no error red.
+- **The log can't be reached, or the login has run out:** a bar at the foot of the screen on every page, so
+  that it moves nothing while someone reads or types. The only thing that stays while scrolling.
 
 ## Forms
 

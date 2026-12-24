@@ -101,7 +101,8 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   that is already on the screen stays.
 - **Shared files** arrive as a POST to `/share`, which only the service worker answers. It holds them on the device until
   they are added or left out, also through a login. Another website could send files there too, so nothing is added
-  before the owner says so, any of them can be left out, and at most 50 files and 50 MB wait, for a day.
+  before the owner says so, any of them can be left out, and at most 50 files and 50 MB wait, the newest ones. After a day they are
+  dropped the next time the app opens.
 
 ## Shape of the code
 

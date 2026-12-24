@@ -122,7 +122,7 @@ describe("the service worker", () => {
     const worker = await start(["/"], "1", network, caches);
     const shared = await caches.open("shared");
     const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
-    await shared.put(`/shared/${twoDaysAgo}-a`, new Response("old"));
+    await shared.put(`/shared/${twoDaysAgo}-3-a`, new Response("old"));
     const share = (count: number, size: number) => {
       const body = new FormData();
       for (let i = 0; i < count; i++) body.append("files", new File(["x".repeat(size)], "a.json"));
@@ -136,10 +136,23 @@ describe("the service worker", () => {
     expect(await shared.keys()).toHaveLength(50);
     // Too large as a whole, so only what fits. What waited before makes room.
     await share(3, 20_000_000);
-    const sizes = (await shared.keys()).map(async (key) =>
-      Number((await shared.match(key))?.headers.get("X-Size")),
-    );
-    const total = (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
+    const total = (await shared.keys())
+      .map(({ url }) => Number(url.split("-")[1]))
+      .reduce((sum, size) => sum + size, 0);
     expect([total >= 40_000_000, total <= 50_000_000]).toEqual([true, true]);
+  });
+
+  it("judges waiting files without reading them, and shortens their names", async () => {
+    const worker = await start(["/"], "1", network, caches);
+    const shared = await caches.open("shared");
+    await shared.put("/shared/odd", new Response(""));
+    const body = new FormData();
+    // The cut falls in the middle of the last fish.
+    body.append("files", new File(["{}"], `${"%".repeat(199)}${"🐟".repeat(1000)}`));
+    await worker.ask("/share", { method: "POST", body });
+    const [only, ...others] = await shared.keys();
+    expect(others).toEqual([]);
+    const name = only && (await shared.match(only))?.headers.get("X-Name");
+    expect(decodeURIComponent(name ?? "")).toBe("%".repeat(199));
   });
 });

@@ -5,7 +5,7 @@ import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
 import { fetchSeries, mayHaveSeries, Unreachable, withReadings } from "../api";
 import { TryAgain } from "../LoadProblem";
-import { messageOf } from "../log";
+import { messageOf, useLog } from "../log";
 import { useUnits } from "../units";
 import "./Instruments.css";
 import { Profile, Strip } from "./Profile";
@@ -30,6 +30,7 @@ export function useSeries({ stored }: Dive): Loading {
   const [series, setSeries] = useState<Series | null>();
   const [problem, setProblem] = useState<string>();
   const [chosen, setChosen] = useState<number>();
+  const { copyFrom, isLoggedOut } = useLog();
   // Only the latest answer counts.
   const turn = useRef(0);
   const key = stored.sources.map(({ id }) => id).join();
@@ -45,19 +46,23 @@ export function useSeries({ stored }: Dive): Loading {
     } catch (error) {
       if (mine === turn.current)
         setProblem(
-          error instanceof Unreachable ? "Its readings aren't on this device." : messageOf(error),
+          error instanceof Unreachable && copyFrom
+            ? "Its readings aren't on this device."
+            : messageOf(error),
         );
     }
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only other imports change the readings
   useEffect(() => {
+    // Again once logged in.
+    if (isLoggedOut) return;
     setProblem(undefined);
     load();
     return () => {
       turn.current++;
     };
-  }, [key]);
+  }, [key, isLoggedOut]);
 
   const depth = series?.depthMeters;
   // The first and last reading are often a part of a second off a whole one.
@@ -77,6 +82,9 @@ export function useSeries({ stored }: Dive): Loading {
 
 /** The dive over time. Everything here shows the same moment, and moves together. */
 export function Instruments({ dive, series, problem, retry, ...shared }: Loading & { dive: Dive }) {
+  const { isLoggedOut } = useLog();
+  // The notice at the foot of the screen says what to do.
+  if (isLoggedOut && !series) return null;
   if (problem) {
     return (
       <TryAgain

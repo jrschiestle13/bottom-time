@@ -26,6 +26,8 @@ interface Log {
   copyFrom: Date | undefined;
   /** The problem stays until this has worked. */
   reload: () => Promise<void>;
+  /** Before a change. Fails if only a copy is here and the log itself doesn't come soon. */
+  ready: () => Promise<void>;
   add: (fields: DiveFields) => Promise<Dive>;
   update: (dive: Dive, fields: DiveFields) => Promise<Dive>;
   remove: (dive: Dive) => Promise<void>;
@@ -37,12 +39,11 @@ interface Log {
 
 /** How many of the newest dives can be opened without a connection, readings and all, before they were looked at. */
 const KEPT = 20;
-/** A connection can be there and still bring nothing. How long to wait before showing the copy, and in all. */
+/** A connection can be there and still bring nothing. How long to wait before showing the copy. */
 const PATIENCE = 3000;
-const MOST_PATIENCE = 30_000;
 
 /** Why nothing can be changed while a copy is shown. */
-const ONLY_COPY = "Can't reach the log yet, so nothing can be changed. Try again once it's back.";
+const ONLY_COPY = "Only a copy is here, and it can't be changed. Try again once the log is back.";
 
 const LogContext = createContext<Log | undefined>(undefined);
 
@@ -56,6 +57,10 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const have = useRef<"nothing" | "copy" | "log">("nothing");
   /** Only the latest load counts. */
   const loading = useRef<AbortController>(undefined);
+  /** Whether the login had run out when it was last needed. */
+  const loggedOut = useRef(false);
+  /** When the dives here came from the log. A copy kept after a change is still as old as that. */
+  const loadedAt = useRef(new Date());
   /** How many changes were made here. A load that began before one may not have it. */
   const changes = useRef(0);
 
@@ -75,7 +80,6 @@ export function LogProvider({ children }: { children: ReactNode }) {
       setProblem(undefined);
     };
     const waited = setTimeout(showCopy, PATIENCE);
-    const waitedLong = setTimeout(() => mine.abort(), MOST_PATIENCE);
     try {
       let all: StoredDive[];
       let before: number;
@@ -85,9 +89,11 @@ export function LogProvider({ children }: { children: ReactNode }) {
       } while (isLatest() && before !== changes.current);
       if (!isLatest()) return;
       have.current = "log";
+      loadedAt.current = new Date();
       setDives(all.map(toDive));
       setCopyFrom(undefined);
       setProblem(undefined);
+      loggedOut.current = false;
       setIsLoggedOut(false);
     } catch (error) {
       if (!isLatest()) return;
@@ -97,12 +103,15 @@ export function LogProvider({ children }: { children: ReactNode }) {
       if (isLatest() && have.current !== "copy") setProblem(messageOf(error));
     } finally {
       clearTimeout(waited);
-      clearTimeout(waitedLong);
+      if (isLatest()) loading.current = undefined;
     }
   }, []);
 
   useEffect(() => {
-    const listen = () => setIsLoggedOut(true);
+    const listen = () => {
+      loggedOut.current = true;
+      setIsLoggedOut(true);
+    };
     window.addEventListener(api.LOGGED_OUT, listen);
     return () => window.removeEventListener(api.LOGGED_OUT, listen);
   }, []);
@@ -132,7 +141,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     const keep = async () => {
       await keepLog(
         dives.map(({ stored }) => stored),
-        new Date(),
+        loadedAt.current,
       );
       // So that the browser doesn't clear it to make room.
       await navigator.storage?.persist?.();
@@ -148,15 +157,23 @@ export function LogProvider({ children }: { children: ReactNode }) {
     };
   }, [dives]);
 
-  /** If the dive has changed or gone, fetches the log again, so that opening it shows what's there. */
+  const ready = useCallback(async () => {
+    const isCopy = () => have.current === "copy";
+    if (!isCopy()) return;
+    // Starting over would lose what has already come.
+    if (!loading.current) reload();
+    const giveUp = Date.now() + PATIENCE;
+    while (isCopy() && loading.current && Date.now() < giveUp) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    // Refusing soon is better than a long wait. The loading itself goes on.
+    if (isCopy()) throw new api.ApiError(loggedOut.current ? api.LOGIN_RAN_OUT : ONLY_COPY);
+  }, [reload]);
+
+  /** Makes a change. If the dive has changed or gone, fetches the log again, to show what's there. */
   const change = useCallback(
     async <T,>(work: () => Promise<T>): Promise<T> => {
-      if (have.current === "copy") {
-        // It goes on looking after that.
-        await Promise.race([reload(), new Promise((done) => setTimeout(done, PATIENCE))]);
-        const isStillCopy = () => have.current === "copy";
-        if (isStillCopy()) throw new api.ApiError(ONLY_COPY);
-      }
+      await ready();
       try {
         const result = await work();
         changes.current++;
@@ -168,7 +185,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         throw error;
       }
     },
-    [reload],
+    [ready, reload],
   );
 
   const log = useMemo<Log>(
@@ -178,6 +195,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       isLoggedOut,
       copyFrom,
       reload,
+      ready,
       add: async (fields) => {
         const dive = toDive(await change(() => api.createDive(fields)));
         setDives((all) => all && [...all.filter(({ id }) => id !== dive.id), dive]);
@@ -214,7 +232,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
         setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
       },
     }),
-    [dives, problem, isLoggedOut, copyFrom, reload, change],
+    [dives, problem, isLoggedOut, copyFrom, reload, ready, change],
   );
 
   return <LogContext value={log}>{children}</LogContext>;

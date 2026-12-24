@@ -24,15 +24,9 @@ export class ApiError extends Error {
   }
 }
 
-/** The log is there, but wants to know again who is asking. Only opening a page brings up the login. */
-export class LoggedOut extends ApiError {
-  constructor() {
-    super("Your login has run out.");
-    // So that every page can offer it, whatever was asked for.
-    window.dispatchEvent(new Event(LOGGED_OUT));
-  }
-}
+/** Sent to the window when the login has run out, so that every page can offer it, whatever was asked for. */
 export const LOGGED_OUT = "logged-out";
+export const LOGIN_RAN_OUT = "Your login has run out.";
 
 /** Nobody answered. */
 export class Unreachable extends ApiError {
@@ -44,22 +38,31 @@ export class Unreachable extends ApiError {
 /** Trying again doesn't help. */
 export class DamagedReadings extends ApiError {}
 
+/**
+ * How long to wait for an answer, in milliseconds. A connection can be there and still bring nothing. Loading gets
+ * long, since trying again would only start over, and a change as long as a slow connection needs to send it.
+ */
+const patience = (body?: string) =>
+  body === undefined ? 60_000 : 20_000 + Math.ceil(body.length / 20);
+
 async function send<T>(
   method: string,
   path: string,
-  body?: unknown,
+  content?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
   let response: Response;
   let text: string;
+  const body = content === undefined ? undefined : JSON.stringify(content);
+  const limit = AbortSignal.timeout(patience(body));
   try {
     response = await fetch(`/api${path}`, {
       method,
       // Our own server never sends anyone elsewhere. The login in front does.
       redirect: "manual",
-      ...(signal && { signal }),
+      signal: signal ? AbortSignal.any([signal, limit]) : limit,
       ...(body !== undefined && {
-        body: JSON.stringify(body),
+        body,
         headers: { "Content-Type": "application/json" },
       }),
     });
@@ -67,11 +70,15 @@ async function send<T>(
   } catch {
     throw new Unreachable();
   }
-  if (response.type === "opaqueredirect" || [401, 403].includes(response.status)) {
-    throw new LoggedOut();
+  const answer = parse(text);
+  // A 403 that isn't from our own server says nothing about the login.
+  const wasOurs = response.status === 403 && answer?.error;
+  if (response.type === "opaqueredirect" || response.status === 401 || wasOurs) {
+    // Only opening a page brings up the login.
+    window.dispatchEvent(new Event(LOGGED_OUT));
+    throw new ApiError(LOGIN_RAN_OUT);
   }
   if (response.status === 204) return undefined as T;
-  const answer = parse(text);
   if (!response.ok || answer === undefined) {
     const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
     throw new ApiError(message, response.status);

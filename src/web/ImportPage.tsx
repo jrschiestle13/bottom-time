@@ -6,7 +6,7 @@ import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
 import { carriersOf, type Found, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
-import { addDives } from "./api";
+import { addDives, LOGIN_RAN_OUT } from "./api";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -19,8 +19,8 @@ interface Item {
   id: string;
   fileName: string;
   found?: Found;
-  /** Waiting to be added, added, or not going to be. */
-  state: "new" | "added" | "skipped";
+  /** Waiting to be added, added, not wanted, or not possible to add. */
+  state: "new" | "added" | "left out" | "skipped";
   /** Why it isn't going to be added. */
   message?: string;
   /** Where its file waits on this device, if it was shared from another app. */
@@ -29,14 +29,15 @@ interface Item {
 
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
+/** Any website can send files in the same way, and mustn't be able to bury the others. */
+const MOST_SHARED = 200;
 const ALREADY = "Already in your log.";
-const LEFT_OUT = "Left out.";
 
 /** Whether the server would take it. */
 const fits = (dive: SavedDive) => savedDiveSchema.safeParse(dive).success;
 
 export function ImportPage() {
-  const { dives, problem, isLoggedOut, reload } = useLog();
+  const { dives, problem, isLoggedOut, copyFrom, ready, reload } = useLog();
   const [items, setItems] = useState<Item[]>([]);
   const [failure, setFailure] = useState<string>();
   /** Whether something in the files that belongs to no dive was too large to keep. */
@@ -87,6 +88,12 @@ export function ImportPage() {
         read.push({ ...item(), state: "skipped", message: result.problem });
         continue;
       }
+      if (path && result.found.length > MOST_SHARED) {
+        const message =
+          "There are too many dives in this file to share it. Choose it here instead.";
+        read.push({ ...item(), state: "skipped", message });
+        continue;
+      }
       for (const found of result.found) {
         const name = sourceName(found.source);
         read.push(
@@ -120,23 +127,26 @@ export function ImportPage() {
     };
   }, []);
 
-  // A shared file goes once nothing in it is waiting to be added.
+  // A shared file goes once nothing in it is waiting to be added. An old copy can't tell what is in the log.
   useEffect(() => {
+    if (copyFrom) return;
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
     for (const { shared, state } of shown) if (shared && state === "new") files.delete(shared);
     for (const path of files) forgetShared(path);
   });
+
+  // No longer true after logging in again.
+  useEffect(() => {
+    if (!isLoggedOut) setFailure((now) => (now === LOGIN_RAN_OUT ? undefined : now));
+  }, [isLoggedOut]);
 
   const mark = (id: string, change: Partial<Item>) =>
     setItems((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)));
 
   /** Leaves a dive out, or takes it back in. */
   const toggle = (id: string) => {
-    const isOut = items.find((item) => item.id === id)?.message === LEFT_OUT;
-    mark(
-      id,
-      isOut ? { state: "new", message: undefined } : { state: "skipped", message: LEFT_OUT },
-    );
+    const isOut = items.find((item) => item.id === id)?.state === "left out";
+    mark(id, { state: isOut ? "new" : "left out" });
   };
 
   const add = async () => {
@@ -145,6 +155,7 @@ export function ImportPage() {
     setFailure(undefined);
     setLost(false);
     try {
+      await ready();
       const packed = new Map<string, SavedDive>();
       const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
       for (const found of adding) {
@@ -172,13 +183,17 @@ export function ImportPage() {
       );
     } catch (error) {
       setFailure(messageOf(error));
+      setBusy(false);
+      // What arrived may be more than what was heard back.
+      reload();
+      return;
     }
     await reload();
     setBusy(false);
   };
 
   const added = shown.filter(({ state }) => state === "added").length;
-  const left = shown.filter(({ state }) => state === "skipped").length;
+  const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length;
   const skipped = left > 0 ? `, ${left} skipped` : "";
   let summary = "Nothing to add.";
   if (busy) summary = "Working…";
@@ -310,8 +325,10 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
     found?.series.tankBar && "tank pressure",
     found?.series.route && "the route you swam",
   ].filter(Boolean);
+  const canLeaveOut = state === "new" || state === "left out";
+  const withWhat = extras.length > 0 && `With ${extras.join(" and ")}.`;
   return (
-    <li className={state === "skipped" ? "import-skipped" : ""}>
+    <li className={["left out", "skipped"].includes(state) ? "import-skipped" : ""}>
       <h2>{name}</h2>
       {found && (
         <p>
@@ -323,19 +340,23 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
           {cold !== undefined && <span>{format(cold, "temperature", units)}</span>}
         </p>
       )}
-      {extras.length > 0 && <p className="import-extras">With {extras.join(" and ")}.</p>}
-      {(message || state === "added") && <p className="import-outcome">{message ?? "Added."}</p>}
-      {(state === "new" || message === LEFT_OUT) && (
-        <button
-          type="button"
-          className="import-leave"
-          aria-disabled={!toggle}
-          onClick={() => toggle?.(id)}
-        >
-          {state === "new" ? "Leave out" : "Put back"}
-          <span className="visually-hidden"> {name}</span>
-        </button>
+      {(withWhat || canLeaveOut) && (
+        <div className="import-end">
+          <p>{state === "left out" ? "Left out." : withWhat}</p>
+          {canLeaveOut && (
+            <button
+              type="button"
+              className="import-leave"
+              aria-disabled={!toggle}
+              onClick={() => toggle?.(id)}
+            >
+              {state === "new" ? "Leave out" : "Put back"}
+              <span className="visually-hidden"> {name}</span>
+            </button>
+          )}
+        </div>
       )}
+      {(message || state === "added") && <p className="import-outcome">{message ?? "Added."}</p>}
     </li>
   );
 }

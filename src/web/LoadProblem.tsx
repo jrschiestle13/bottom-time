@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useLog } from "./log";
 
 /** Goes under the heading of any page that shows saved dives. */
@@ -13,22 +13,48 @@ export function LoadProblem() {
 export function LogNotice() {
   const { copyFrom, isLoggedOut, reload } = useLog();
   const when = copyFrom?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-  const copy = when && `This copy is from ${when}.`;
   if (isLoggedOut) {
     return (
-      <div role="alert" className="notice log-notice">
-        <p>Your login has run out. {copy} Log in again, then come back here.</p>
-        {/* In a window of its own, so that nothing is lost that isn't saved yet. */}
-        <a href="/" target="_blank" rel="noreferrer" className="button">
-          Log in again
-        </a>
-      </div>
+      <Bar>
+        <div role="alert" className="notice">
+          <p>Your login has run out. Log in again, then come back here.</p>
+          {/* In a window of its own, so that nothing is lost that isn't saved yet. */}
+          <a href="/" target="_blank" rel="noreferrer" className="button">
+            Log in again
+          </a>
+        </div>
+      </Bar>
     );
   }
-  if (!copy) return null;
+  if (!when) return null;
   return (
-    <div className="log-notice">
-      <TryAgain problem={`Can't reach the log. ${copy}`} retry={reload} next="h1" />
+    <Bar>
+      <TryAgain
+        problem={`Can't reach the log. This copy is from ${when}.`}
+        retry={reload}
+        next=".log-notice a"
+      />
+    </Bar>
+  );
+}
+
+/** Tells the browser how much it covers, so that whatever gets the focus is scrolled clear of it. */
+function Bar({ children }: { children: ReactNode }) {
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const page = document.documentElement.style;
+    const observer = new ResizeObserver(() => {
+      page.scrollPaddingBottom = `${(bar.current?.offsetHeight ?? 0) + 8}px`;
+    });
+    if (bar.current) observer.observe(bar.current);
+    return () => {
+      observer.disconnect();
+      page.scrollPaddingBottom = "";
+    };
+  }, []);
+  return (
+    <div ref={bar} className="log-notice">
+      {children}
     </div>
   );
 }
@@ -57,7 +83,8 @@ export function TryAgain({ problem, retry, next }: Props) {
         document.querySelector<HTMLElement>(next) ?? document.querySelector<HTMLElement>("h1");
       if (!target) return;
       if (target.tabIndex < 0) target.tabIndex = -1;
-      target.focus();
+      // The button may have been in the bar, far from the target. The page stays where it is.
+      target.focus({ preventScroll: true });
     },
     [next],
   );

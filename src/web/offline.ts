@@ -19,8 +19,13 @@ export interface LogCopy {
 }
 
 /** Keeping a copy is extra: a full disk or a private window mustn't get in the way of anything else. */
-const attempt = <T>(work: () => Promise<T>): Promise<T | undefined> =>
-  work().catch(() => undefined);
+async function attempt<T>(work: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await work();
+  } catch {
+    return undefined;
+  }
+}
 
 const read = <T>(path: string) =>
   attempt(async (): Promise<T | undefined> => {
@@ -40,10 +45,9 @@ export const readLog = () => read<LogCopy>(LOG);
 let writing: Promise<unknown> = Promise.resolve();
 
 /** Keeps the log as it is now, and forgets the readings of imports that are gone. */
-export function keepLog(dives: StoredDive[], now: Date): Promise<unknown> {
-  if (!isInstalled()) return Promise.resolve();
+export function keepLog(dives: StoredDive[], loadedAt: Date): Promise<unknown> {
   writing = writing.then(async () => {
-    await write(LOG, { at: now.toISOString(), dives } satisfies LogCopy);
+    await write(LOG, { at: loadedAt.toISOString(), dives } satisfies LogCopy);
     await attempt(async () => {
       const cache = await caches.open(DIVES);
       const wanted = new Set([
@@ -71,20 +75,20 @@ export interface SharedFile {
 
 /** Files shared from another app. They wait here until they are dealt with, so closing the app loses none. */
 export async function readShared(): Promise<SharedFile[]> {
-  const files = await attempt(async () => {
-    if (!("caches" in globalThis)) return [];
-    const cache = await caches.open(SHARED);
-    const found: SharedFile[] = [];
-    for (const request of await cache.keys()) {
-      const response = await cache.match(request);
-      if (!response) continue;
-      const name = decodeURIComponent(response.headers.get("X-Name") ?? "");
-      const file = new File([await response.text()], name);
-      found.push({ file, path: new URL(request.url).pathname });
-    }
-    return found;
-  });
-  return files ?? [];
+  const cache = await attempt(() => caches.open(SHARED));
+  const found: SharedFile[] = [];
+  for (const request of (await attempt(async () => cache?.keys())) ?? []) {
+    const path = new URL(request.url).pathname;
+    // One that can't be read mustn't hide the others.
+    const file = await attempt(async () => {
+      const response = await cache?.match(request);
+      const name = decodeURIComponent(response?.headers.get("X-Name") ?? "");
+      return response && new File([await response.text()], name);
+    });
+    if (file) found.push({ file, path });
+    else await forgetShared(path);
+  }
+  return found;
 }
 
 export const forgetShared = (path: string) =>
