@@ -32,6 +32,7 @@
   gap: var(--space-2);
 }
 
+.place-search,
 .place-known {
   padding: var(--space-3) var(--gutter);
 }
@@ -72,6 +73,10 @@
 
 .place-room::before {
   content: attr(data-text);
+}
+
+.place-search .lookup {
+  max-width: 620px;
 }
 
 @media (max-width: 700px) {

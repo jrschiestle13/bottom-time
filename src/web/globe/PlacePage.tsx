@@ -3,15 +3,20 @@ import { Link, useLocation, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
+import { type Found, readFound, SPOT } from "../../core/gazetteer";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
 import { labelsFor, positionIn, whereabouts } from "../../core/sites";
 import { LoadProblem } from "../LoadProblem";
+import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
 import { Suggestions } from "../Suggestions";
 import { SiteCredits, useSites } from "../sites";
 import { NoMap } from "./NoMap";
-import type { Spot } from "./Picker";
+import type { Spot, Target } from "./Picker";
 import "./PlacePage.css";
+
+/** Where the map was sent, and what knew it. */
+type Chosen = Target & { by: "database" | "search" };
 
 const Picker = lazy(() => import("./Picker"));
 
@@ -27,7 +32,7 @@ export function PlacePage() {
   const [saving, setSaving] = useState<Unplaced>();
   const busy = saving !== undefined;
   const [spot, setSpot] = useState<Spot>();
-  const [target, setTarget] = useState<Position>();
+  const [target, setTarget] = useState<Chosen>();
   const database = useSites(true);
   const shown = useRef(true);
   useEffect(() => {
@@ -53,6 +58,14 @@ export function PlacePage() {
     () => (group && !mapless ? whereabouts(database ?? [], group) : []),
     [database, group, mapless],
   );
+
+  // A new one each time, to go back there after moving away.
+  const go = (to: Chosen) => {
+    setTarget({ ...to });
+    map.current?.scrollIntoView({ block: "nearest" });
+    // And what goes with it. Swiping back up to the button would move the map instead.
+    says.current?.scrollIntoView({ block: "nearest" });
+  };
 
   // Say what comes next, once it is on the page.
   const [turns, setTurns] = useState(0);
@@ -186,6 +199,38 @@ export function PlacePage() {
               </Suspense>
             </NoMap>
           </div>
+          {!mapless && (
+            <div className="place-search">
+              <Lookup
+                key={first.id}
+                label="Go to a place"
+                service="OpenStreetMap"
+                start={group.place}
+                action="Search"
+                ask={search}
+                hint="Pick one, and the map goes there."
+              >
+                {(found) => (
+                  <Suggestions
+                    title="Found:"
+                    labels={found.map(({ name }) => name)}
+                    onPick={(index) => {
+                      const place = found[index];
+                      if (place) go({ ...place, by: "search" });
+                    }}
+                  >
+                    <a
+                      href="https://www.openstreetmap.org/copyright"
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      © OpenStreetMap contributors
+                    </a>
+                  </Suggestions>
+                )}
+              </Lookup>
+            </div>
+          )}
           {/* Below, because they can come later than the map and mustn't push it down. */}
           {known.length > 0 && (
             <div className="place-known">
@@ -194,11 +239,7 @@ export function PlacePage() {
                 labels={labelsFor(known, group.name ?? "")}
                 onPick={(index) => {
                   const site = known[index];
-                  // A new one each time, to go back there after moving away.
-                  if (site) setTarget([...positionIn(site)]);
-                  map.current?.scrollIntoView({ block: "nearest" });
-                  // And what goes with it. Swiping back up to the button would move the map instead.
-                  says.current?.scrollIntoView({ block: "nearest" });
+                  if (site) go({ position: positionIn(site), zoom: SPOT, by: "database" });
                 }}
               >
                 <SiteCredits />
@@ -209,6 +250,17 @@ export function PlacePage() {
       )}
     </>
   );
+}
+
+/** Asks OpenStreetMap. Its rules want to know which app asks, so this says the app's address. */
+async function search(query: string): Promise<Found[]> {
+  const params = new URLSearchParams({
+    q: query,
+    format: "jsonv2",
+    limit: "5",
+    "accept-language": "en",
+  });
+  return readFound(await askFor(`https://nominatim.openstreetmap.org/search?${params}`));
 }
 
 /** What helps to remember where it was. */
@@ -234,7 +286,9 @@ function spotsOf(group: Unplaced): string[] {
       spotOf(group, undefined, true),
       spotOf(group, group.start && at(group.start.position), false),
       spotOf(group, at(somewhere), false),
-      spotOf(group, at(somewhere), true, somewhere),
+      ...(["database", "search"] as const).map((by) =>
+        spotOf(group, at(somewhere), true, { position: somewhere, zoom: SPOT, by }),
+      ),
     ]),
   ];
 }
@@ -244,18 +298,19 @@ function spotOf(
   { start }: Unplaced,
   spot: Spot | undefined,
   hasKnown: boolean,
-  chosen?: Position,
+  chosen?: Chosen,
 ): string {
   if (!spot) {
-    if (hasKnown) {
+    if (hasKnown && !chosen) {
       const how = start ? "move the map" : "zoom in";
       return `Choose a known site below the map, or ${how} until the pin is where you dived.`;
     }
-    return `${start ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
+    return `${start || chosen ? "Move the map" : "Zoom in"} or tap until the pin is where you dived.`;
   }
   const [longitude, latitude] = spot.position;
-  if (chosen && distanceKm(chosen, spot.position) < 0.002) {
-    return "The pin is where the known site is. Move the map to where you dived.";
+  if (chosen && distanceKm(chosen.position, spot.position) < 0.002) {
+    const what = chosen.by === "search" ? "OpenStreetMap has it" : "the known site is";
+    return `The pin is where ${what}. Move the map to where you dived.`;
   }
   if (start && distanceKm(start.position, spot.position) < 0.002) {
     return start.from === "dive"

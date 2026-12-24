@@ -87,7 +87,7 @@ the notes from SSI in one dive, and nothing is lost: you can always take them ap
 ## Put old dives on the map
 
 Older dives often have a name but no position. **Place them**, next to the globe, goes through them one site at a time.
-Choose a known site, or move the map until the pin is right.
+Choose a known site, or move the map until the pin is right. **Go to a place** finds a town, an island or a bay by its name.
 
 ![A pin in the middle of a satellite map, with a button to place the dive there](guide/place.webp)
 
