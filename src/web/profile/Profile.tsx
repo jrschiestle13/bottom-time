@@ -1,7 +1,15 @@
-import { type PointerEvent, useId, useMemo } from "react";
-import { BANDS, highest, lowest, middleOfWater, runsOf, valueAt } from "../../core/profile";
-import type { Readings } from "../../core/source";
-import { formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
+import { type CSSProperties, type PointerEvent, useId, useMemo } from "react";
+import {
+  BANDS,
+  deepestBetween,
+  highest,
+  lowest,
+  middleOfWater,
+  runsOf,
+  valueAt,
+} from "../../core/profile";
+import type { Readings, Series } from "../../core/source";
+import { format, formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
 import { useUnits } from "../units";
 import type { Moment } from "./Instruments";
 
@@ -20,7 +28,13 @@ const follow = (end: number, onMove: (moment: number) => void) => {
 };
 
 /** Water above the seabed, coloured by depth. */
-export function Profile({ readings, end, moment, onMove }: Props) {
+export function Profile({
+  readings,
+  stops = [],
+  end,
+  moment,
+  onMove,
+}: Props & { stops: Series["safetyStops"] }) {
   const [units] = useUnits();
   const clip = useId();
   const deepest = useMemo(() => Math.max(5, highest(readings.values) ?? 0), [readings]);
@@ -78,6 +92,26 @@ export function Profile({ readings, end, moment, onMove }: Props) {
             </span>
           ),
       )}
+      {stops.map(({ from, to }) => {
+        const { left, top } = place(from, deepestBetween(readings, from, to));
+        // As much of the dive as the words reach over on a phone.
+        const clear = place(to, deepestBetween(readings, Math.min(from, end * 0.73), to)).top;
+        const width = `${((to - from) / (end || 1)) * 100}%`;
+        return (
+          <div
+            key={from}
+            className="profile-stop"
+            style={
+              { "--from": left, "--wide": width, "--under": top, "--clear": clear } as CSSProperties
+            }
+          >
+            <i />
+            <p>
+              Safety stop <span>{format(to - from, "duration", units)}</span>
+            </p>
+          </div>
+        );
+      })}
       {depth !== undefined && <span className="profile-here" style={place(moment, depth)} />}
     </div>
   );

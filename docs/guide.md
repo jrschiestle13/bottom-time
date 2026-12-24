@@ -43,12 +43,12 @@ dates, notes, people and wildlife, and the names above the columns show one plac
 ## One dive
 
 With a file from a dive computer you get the whole dive. Drag the line, or press **Play the dive**, to see the depth,
-temperature and tank pressure at each moment.
+temperature, tank pressure and no-deco time at each moment. A safety stop is marked on the depth line.
 
 ![The depth of a dive over time, with temperature and tank pressure](guide/dive.webp)
 
 If the watch recorded your route, it is drawn inside a ring of depths. Drag it to turn it, or look at it from the
-side. The watch estimates the route from how you moved, so it can be well off.
+side. The watch estimates the route and its length from how you moved, so they can be well off.
 
 ![The route seen from above, inside a ring of depths](guide/dive-route.webp)
 

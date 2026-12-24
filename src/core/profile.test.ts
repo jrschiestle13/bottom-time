@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatMoment, hasLine, middleOfWater, peakOf, runsOf, until, valueAt } from "./profile";
+import {
+  formatMoment,
+  formatNoDeco,
+  hasLine,
+  middleOfWater,
+  peakOf,
+  runsOf,
+  until,
+  valueAt,
+} from "./profile";
 
 const readings = { seconds: [0, 10, 20, 500, 510], values: [0, 5, 3, 8, 6] };
 
@@ -53,4 +62,11 @@ describe("readings over time", () => {
   it("writes moments like a dive computer", () => {
     expect([0, 65, 6750].map(formatMoment)).toEqual(["0:00", "1:05", "112:30"]);
   });
+});
+
+it("never promises more no-deco time than there is", () => {
+  expect(formatNoDeco(6000)).toBe("over 99 min");
+  expect(formatNoDeco(5999)).toBe("99 min");
+  expect(formatNoDeco(119)).toBe("1 min");
+  expect(formatNoDeco(0)).toBe("0 min");
 });

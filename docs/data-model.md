@@ -135,8 +135,8 @@ All optional except the id.
 | Subjective   | rating, notes, tags                                                                     |
 | Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
 | Media        | photos and videos, or credited reference images                                         |
-| Time series  | depth, temperature, tank pressure, no-deco time, ascent rate                            |
-| Route        | points in metres east, north and down from an origin position                           |
+| Time series  | depth, temperature, tank pressure, no-deco time, and when safety stops began and ended  |
+| Route        | points in metres east and north of an origin position, and its length from the watch    |
 
 A tank's size is its water volume in litres, whatever units are shown. American tanks are named by the gas
 they hold, which can't be converted without knowing their working pressure.
