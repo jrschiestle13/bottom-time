@@ -37,7 +37,7 @@ of your own, with your own login and your own database, and nobody else's copy h
   from start to finish yet.
 - **Just looking?** Follow [Development](#development) below, which also fills it with made-up dives.
 - **Changes here never reach your copy by themselves.** You update it when you like. To have that
-  done for you, you'll need a fork, once [automatic deploys](https://github.com/jrschiestle13/bottom-time/issues/2) are there.
+  done for you, [fork the repository](docs/deploying.md#deploying-automatically).
 
 ## Principles
 

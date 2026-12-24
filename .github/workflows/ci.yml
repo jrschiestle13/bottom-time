@@ -3,11 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # On main, a run that has started may be in the middle of deploying. The next one waits.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -20,3 +22,60 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  # Puts main online, on the Cloudflare account that the secrets of the environment `production` belong to.
+  # In a fork without those, nothing happens. See docs/deploying.md.
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Look for the secrets
+        id: secrets
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BOTTOM_TIME_DATABASE_ID: ${{ secrets.BOTTOM_TIME_DATABASE_ID }}
+          LOGIN_TEAM: ${{ secrets.LOGIN_TEAM }}
+          LOGIN_AUDIENCE: ${{ secrets.LOGIN_AUDIENCE }}
+        run: |
+          missing=()
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID BOTTOM_TIME_DATABASE_ID LOGIN_TEAM LOGIN_AUDIENCE; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -eq 5 ]; then
+            echo "::notice::Not deployed: no Cloudflare account is set up here. See docs/deploying.md."
+          elif [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Not deployed. Missing in the environment production: ${missing[*]}. See docs/deploying.md."
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.secrets.outputs.ready
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.secrets.outputs.ready
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.secrets.outputs.ready
+      - name: Deploy
+        if: steps.secrets.outputs.ready
+        # Anyone can read this log. GitHub hides whole secrets, but `cf` also prints one cut short, and the address.
+        shell: bash
+        run: npm run deploy 2>&1 | sed -uE 's/[0-9a-f]{16,}/***/g; s/[a-z0-9-]+\.workers\.dev/***.workers.dev/g'
+        env:
+          CI: true
+          DO_NOT_TRACK: 1
+          NO_COLOR: 1
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BOTTOM_TIME_DATABASE_ID: ${{ secrets.BOTTOM_TIME_DATABASE_ID }}
+          LOGIN_TEAM: ${{ secrets.LOGIN_TEAM }}
+          LOGIN_AUDIENCE: ${{ secrets.LOGIN_AUDIENCE }}
