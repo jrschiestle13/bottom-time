@@ -85,7 +85,7 @@ describe("the dive form", () => {
     let draft = setNumber(empty(), "maxDepthMeters", "60", "imperial");
     draft = setNumber(draft, "durationSeconds", "about 40", "imperial");
     draft = switchUnits(draft, "metric");
-    expect(draft.numbers.maxDepthMeters.text).toBe("18.3");
+    expect(draft.numbers.maxDepthMeters.text).toBe("18.29");
     expect(draft.numbers.durationSeconds.text).toBe("about 40");
     expect(switchUnits(draft, "imperial").numbers.maxDepthMeters.text).toBe("60");
   });

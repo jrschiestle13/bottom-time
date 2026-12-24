@@ -49,22 +49,25 @@ export function AddDivePage({ setUnsaved }: PageProps) {
         trip={start.saved || !last ? undefined : sameTrip(fieldsOf(last))}
         onSave={async (fields, another) => {
           await add(fields);
-          setUnsaved(false);
-          if (!another) return navigate("/dives");
-          setStart(({ key }) => ({
-            key: key + 1,
-            fields: sameTrip(fields),
-            saved: `Saved ${fields.siteName ?? "the dive"}. Here is the next one, on the same trip.`,
-          }));
-          window.scrollTo(0, 0);
+          return () => {
+            if (!another) return navigate("/dives");
+            setStart(({ key }) => ({
+              key: key + 1,
+              fields: sameTrip(fields),
+              saved: `Saved ${fields.siteName ?? "the dive"}. Here is the next one, on the same trip.`,
+            }));
+            window.scrollTo(0, 0);
+          };
         }}
       />
     </>
   );
 }
 
+const wait = async () => () => {};
+
 export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
-  const { dives, update, remove } = useLog();
+  const { dives, problem, update, remove } = useLog();
   const [, navigate] = useLocation();
   // The copy being edited. Later changes elsewhere must not slip under it.
   const [dive, setDive] = useState<Dive>();
@@ -82,20 +85,20 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
             await update(dive, fields);
-            setUnsaved(false);
-            navigate("/dives");
+            return () => navigate("/dives");
           }}
           onDelete={async () => {
             await remove(dive);
-            setUnsaved(false);
-            navigate("/dives");
+            return () => navigate("/dives");
           }}
         />
       ) : (
         // The empty page while the dive loads.
-        <div inert>
-          <DiveForm initial={{}} setUnsaved={setUnsaved} onSave={async () => {}} />
-        </div>
+        !problem && (
+          <div inert>
+            <DiveForm initial={{}} setUnsaved={setUnsaved} onSave={wait} onDelete={wait} />
+          </div>
+        )
       )}
     </>
   );
@@ -107,9 +110,10 @@ interface FormProps extends PageProps {
   status?: string | undefined;
   /** What can be copied from the last dive. */
   trip?: DiveFields | undefined;
-  onSave: (fields: DiveFields, another: boolean) => Promise<void>;
+  /** Resolves to what comes next, which is skipped if the page was left in the meantime. */
+  onSave: (fields: DiveFields, another: boolean) => Promise<() => void>;
   /** Given when the dive already exists. */
-  onDelete?: () => Promise<void>;
+  onDelete?: () => Promise<() => void>;
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, month): [string, string] => [
@@ -136,35 +140,34 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
   const [units] = useUnits();
   const [draft, setDraft] = useState(() => toDraft(initial, units));
   const [shownUnits, setShownUnits] = useState(units);
-  const [touched, setTouched] = useState(false);
   const [filled, setFilled] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(() => usesMore(draft));
   const form = useRef<HTMLFormElement>(null);
+  const running = useRef(false);
+  const shown = useRef(true);
 
   if (shownUnits !== units) {
     setShownUnits(units);
     setDraft(switchUnits(draft, units));
   }
 
-  // However the form is left, including with the browser's back button.
-  useEffect(() => () => setUnsaved(false), [setUnsaved]);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      // However the form is left, including with the browser's back button.
+      setUnsaved(false);
+    };
+  }, [setUnsaved]);
 
   const change = (next: Draft, key: FieldKey) => {
     setDraft(next);
-    setTouched(true);
     setUnsaved(true);
     setErrors(({ [key]: _fixed, ...others }) => others);
   };
-
-  useEffect(() => {
-    if (!touched) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [touched]);
 
   // Take the reader to the first mistake, once it is on the page.
   const [refusals, setRefusals] = useState(0);
@@ -177,14 +180,21 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
     if (status) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
   }, [status]);
 
-  const attempt = async (work: () => Promise<void>) => {
+  const attempt = async (work: () => Promise<() => void>) => {
+    // Enter in a text field can come again before the buttons are switched off.
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setProblem(undefined);
     try {
-      await work();
+      const next = await work();
+      if (!shown.current) return;
+      setUnsaved(false);
+      next();
     } catch (error) {
       setProblem(messageOf(error));
       setBusy(false);
+      running.current = false;
     }
   };
 
@@ -250,7 +260,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
       <div className="form-top">
         <p role="status">
           {filled
-            ? "Filled in from your last dive. Change what's different."
+            ? "Filled in. Change what's different."
             : (status ?? "Fill in what you know. Everything can be left empty.")}
         </p>
         {trip && Object.keys(trip).length > 0 && (
@@ -346,14 +356,14 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
         </p>
       )}
       <div className="form-actions">
-        <button type="submit" className="button button-main" disabled={busy}>
+        <button type="submit" className="button button-main" aria-disabled={busy}>
           Save dive
         </button>
         {onDelete ? (
           <button
             type="button"
             className="button"
-            disabled={busy}
+            aria-disabled={busy}
             onClick={() => {
               if (window.confirm("Delete this dive for good?")) attempt(onDelete);
             }}
@@ -361,7 +371,7 @@ function DiveForm({ initial, status, trip, setUnsaved, onSave, onDelete }: FormP
             Delete dive
           </button>
         ) : (
-          <button type="button" className="button" disabled={busy} onClick={() => save(true)}>
+          <button type="button" className="button" aria-disabled={busy} onClick={() => save(true)}>
             Save and add the next
           </button>
         )}

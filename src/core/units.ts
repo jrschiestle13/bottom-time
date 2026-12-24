@@ -22,8 +22,8 @@ const fixed = (symbol: string, digits: number) => {
 
 /** Everything measured, with how each system writes it. Storage is always the metric one. */
 const UNITS = {
-  depth: { metric: scaled("m", 1, 1), imperial: scaled("ft", 1 / 0.3048, 1) },
-  distance: { metric: scaled("m", 1, 1), imperial: scaled("ft", 1 / 0.3048, 1) },
+  depth: { metric: scaled("m", 1, 2), imperial: scaled("ft", 1 / 0.3048, 2) },
+  distance: { metric: scaled("m", 1, 2), imperial: scaled("ft", 1 / 0.3048, 2) },
   temperature: {
     metric: scaled("°C", 1, 1),
     imperial: {
@@ -34,7 +34,7 @@ const UNITS = {
     },
   },
   pressure: { metric: scaled("bar", 1, 1), imperial: scaled("psi", 14.503774, 1) },
-  weight: { metric: scaled("kg", 1, 1), imperial: scaled("lb", 1 / 0.45359237, 1) },
+  weight: { metric: scaled("kg", 1, 2), imperial: scaled("lb", 1 / 0.45359237, 2) },
   // Stored in seconds.
   duration: { metric: scaled("min", 1 / 60, 1), imperial: scaled("min", 1 / 60, 1) },
   // American tanks are named by the gas they hold, which can't be turned into litres without knowing

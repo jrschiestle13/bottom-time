@@ -159,9 +159,7 @@ export function fromDraft(
 
   const buddies = lines(texts.buddies);
   put(fields, "buddies", buddies.length ? buddies : undefined);
-  const wildlife = lines(texts.wildlife).map(
-    (name) => original.wildlife?.find((seen) => seen.name === name) ?? { name },
-  );
+  const wildlife = lines(texts.wildlife).map((name) => ({ name }));
   put(fields, "wildlife", wildlife.length ? wildlife : undefined);
 
   const hasTank = Object.keys(tank).length > 0;

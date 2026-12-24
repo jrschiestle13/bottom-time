@@ -109,6 +109,7 @@
 .field-name textarea {
   font-size: var(--text-name);
   font-weight: 600;
+  line-height: 1;
   letter-spacing: var(--track-name);
 }
 

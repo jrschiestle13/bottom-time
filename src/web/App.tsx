@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Link, Redirect, Route, Router, Switch, useRoute } from "wouter";
 import "./App.css";
 import { AddDivePage, EditDivePage } from "./DiveForm";
@@ -12,6 +12,15 @@ export function App() {
   const unsaved = useRef(false);
   const setUnsaved = useCallback((value: boolean) => {
     unsaved.current = value;
+  }, []);
+
+  // Links inside the app ask below. This covers closing or reloading the page.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
   return (

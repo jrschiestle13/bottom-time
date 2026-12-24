@@ -51,7 +51,8 @@ a {
   color: var(--on-signal);
 }
 
-.button:disabled {
+/* Not `disabled`, which would take the focus away from the button just pressed. */
+.button[aria-disabled="true"] {
   cursor: default;
   opacity: 0.6;
 }
