@@ -8,3 +8,6 @@ coverage/
 # This repo is public. Real dive exports carry GPS positions, serial numbers
 # and other people's names: keep them here, never in a commit.
 /private/
+
+# Backups saved from the app, which hold a whole log
+bottom-time-*.json

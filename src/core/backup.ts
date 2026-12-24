@@ -4,8 +4,10 @@ import { fieldsOf } from "./draft";
 
 /** A dive with everything the database holds about it. The format is described in docs/data-model.md. */
 export const savedDiveSchema = z.strictObject({
-  id: z.string().regex(/^[\w-]{1,64}$/),
-  version: versionSchema,
+  // "new" is the address of the page that adds a dive.
+  id: z.string().regex(/^(?!new$)[\w-]{1,64}$/),
+  // Far under the limit for a saved dive, so that it can still be edited after restoring.
+  version: versionSchema.max(1_000_000),
   fields: diveFieldsSchema,
 });
 
@@ -13,7 +15,7 @@ export type SavedDive = z.infer<typeof savedDiveSchema>;
 
 const FORMAT = "bottom-time-backup";
 
-const backupSchema = z.object({
+const backupSchema = z.strictObject({
   format: z.literal(FORMAT),
   version: z.literal(1),
   exportedAt: z.string(),
@@ -44,7 +46,7 @@ export function readBackup(text: string): { dives: SavedDive[] } | { problem: st
   }
   const { format, version } = (value ?? {}) as { format?: unknown; version?: unknown };
   if (format !== FORMAT) return { problem: "That isn't a Bottom Time backup." };
-  if (version !== 1) {
+  if (typeof version === "number" && version > 1) {
     return { problem: "That backup was made by a newer Bottom Time. Update this one first." };
   }
   const result = backupSchema.safeParse(value);
@@ -56,4 +58,26 @@ export function readBackup(text: string): { dives: SavedDive[] } | { problem: st
     };
   }
   return { dives: result.data.dives };
+}
+
+/**
+ * Characters to send at a time. The free plan gives a request 10 ms, and checking dives takes most of it:
+ * about 100 small ones on a slow start.
+ */
+const PIECE = 20_000;
+
+/** Groups dives so that restoring many doesn't take the server too long. A very long one goes alone. */
+export function inPieces(dives: SavedDive[]): SavedDive[][] {
+  const pieces: SavedDive[][] = [];
+  let room = 0;
+  for (const dive of dives) {
+    const { length } = JSON.stringify(dive);
+    if (length > room) {
+      pieces.push([]);
+      room = PIECE;
+    }
+    pieces.at(-1)?.push(dive);
+    room -= length;
+  }
+  return pieces;
 }

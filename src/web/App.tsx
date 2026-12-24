@@ -62,9 +62,7 @@ export function App() {
               </Route>
             </Switch>
           </main>
-          <footer className="footer">
-            <Link href="/backup">Backup</Link>
-          </footer>
+          <Footer />
         </LogProvider>
       </UnitsProvider>
     </Router>
@@ -96,5 +94,16 @@ function Header() {
         </Link>
       )}
     </header>
+  );
+}
+
+function Footer() {
+  const [here] = useLocation();
+  return (
+    <footer className="footer">
+      <Link href="/backup" aria-current={here === "/backup" && "page"}>
+        Backup
+      </Link>
+    </footer>
   );
 }

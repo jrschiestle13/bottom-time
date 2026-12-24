@@ -74,7 +74,7 @@ export const diveFieldsSchema = z.strictObject({
 export type DiveFields = z.infer<typeof diveFieldsSchema>;
 
 /** Goes up by one each time a dive is saved, so that an edit made from an old copy is noticed. */
-export const versionSchema = z.number().int().positive();
+export const versionSchema = z.number().int().positive().max(1_000_000_000);
 
 /** A dive as saved. */
 export type Dive = DiveFields & { id: string; version: number };
