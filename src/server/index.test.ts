@@ -41,7 +41,7 @@ beforeAll(async () => {
       },
     ],
   });
-  env = await runtime.getBindings<Env & Record<string, unknown>>();
+  env = { ...(await runtime.getBindings<Env & Record<string, unknown>>()), LOGIN: "off" };
   await migrate(env.DB);
 }, 30_000);
 

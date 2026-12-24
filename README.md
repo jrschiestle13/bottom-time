@@ -34,6 +34,7 @@ Cloudflare's tools, which the app is built with, report usage to Cloudflare unde
 
 ## Docs
 
+- [Your own Bottom Time](docs/deploying.md): putting it online for yourself. One deployment is for one person
 - [Architecture](docs/architecture.md): stack and the reasons for it
 - [Data model](docs/data-model.md): dives, sources and how imports merge
 - [Research](docs/research.md): Suunto and SSI formats, maps, reference images

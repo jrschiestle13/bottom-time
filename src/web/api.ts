@@ -37,7 +37,9 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
       }),
     });
   } catch {
-    throw new ApiError("Can't reach the log. Check your connection and try again.");
+    throw new ApiError(
+      "Can't reach the log. Check your connection, or reload the page to log in again.",
+    );
   }
   if (response.status === 204) return undefined as T;
   const answer = await response.json().catch(() => undefined);

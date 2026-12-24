@@ -14,8 +14,9 @@ import {
   regroupDives,
   updateDive,
 } from "./dives";
+import { isLoggedIn, type LoginEnv } from "./login";
 
-export interface Env {
+export interface Env extends LoginEnv {
   DB: D1Database;
 }
 
@@ -139,6 +140,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
+      if (!(await isLoggedIn(request, env))) {
+        throw new HttpError(403, "Not logged in. Reload the page to log in again.");
+      }
       return await route(request, env);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
