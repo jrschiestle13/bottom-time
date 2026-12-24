@@ -10,7 +10,7 @@ const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
     ...dive,
     // The one field that no made-up dive has.
     ...(index === 0 && { guide: "Made-up Guide" }),
-    ...(index === 3 && { cleared: ["notes"] }),
+    ...(index === 3 && { cleared: ["notes"], removedFromTanks: [["startBar"]] }),
   },
   sources:
     index === 4
@@ -44,6 +44,12 @@ describe("backup", () => {
     expect(readBackup(writeBackup([], new Date(0)))).toEqual({ dives: [] });
   });
 
+  it("still reads the first version", () => {
+    const old = writeBackup(dives, new Date(0)).replace('"version": 2', '"version": 1');
+    expect(JSON.parse(old).version).toBe(1);
+    expect(readBackup(old)).toEqual({ dives });
+  });
+
   it.each([
     ["something else", "hello", "isn't a Bottom Time backup"],
     ["other JSON", "[1]", "isn't a Bottom Time backup"],
@@ -65,7 +71,7 @@ describe("backup", () => {
       writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], new Date(0)),
       "dive 1",
     ],
-    ["a later version", '{"format":"bottom-time-backup","version":2}', "newer"],
+    ["a later version", '{"format":"bottom-time-backup","version":3}', "newer"],
     [
       "a dive that can't be right",
       writeBackup(

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { type Dive, type DiveFields, type DiveKey, diveFieldsSchema, FIELD_KEYS } from "./dive";
+import {
+  type Dive,
+  type DiveFields,
+  type DiveKey,
+  diveFieldsSchema,
+  FIELD_KEYS,
+  tankSchema,
+} from "./dive";
 
 /** Where a dive can be imported from. */
 export const sourceKindSchema = z.enum(["suunto", "ssi"]);
@@ -169,6 +176,8 @@ export function importedFields(sources: Source[]): DiveFields {
 }
 
 type Tanks = NonNullable<DiveFields["tanks"]>;
+type TankDetail = keyof Tanks[number];
+const TANK_DETAILS = Object.keys(tankSchema.shape) as TankDetail[];
 
 /** One detail at a time. The first list that has one wins. */
 function mergeTanks(lists: (Tanks | undefined)[]): Tanks {
@@ -197,6 +206,8 @@ const editedSchema = diveFieldsSchema.extend({
   differentFrom: z.array(idSchema).max(MOST_DIVES).optional(),
   /** Imports whose tanks fill the gaps in the typed ones, since two dives were combined. */
   tanksFrom: z.array(idSchema).max(5).optional(),
+  /** For each typed tank, the details of an import that were removed. None fills those again. */
+  removedFromTanks: z.array(z.array(z.enum(TANK_DETAILS))).optional(),
 });
 
 /** A dive that turned out to be the same as another, kept so that this can be undone. */
@@ -244,41 +255,78 @@ export const toDive = (stored: StoredDive): Dive => ({
 
 /** The dive as it is shown: what was typed, then what the imports say. */
 export function shownFields(
-  { cleared = [], differentFrom: _, combined: __, tanksFrom = [], ...typed }: Typed,
+  {
+    cleared = [],
+    differentFrom: _,
+    combined: __,
+    tanksFrom = [],
+    removedFromTanks,
+    ...typed
+  }: Typed,
   sources: Source[],
 ): DiveFields {
   const imported = importedFields(sources);
   for (const key of cleared) delete imported[key];
-  const tanks = typed.tanks && mergeTanks([typed.tanks, fillingTanks(tanksFrom, sources)]);
+  const filling = withoutRemoved(fillingTanks(tanksFrom, sources), removedFromTanks);
+  const tanks = typed.tanks && mergeTanks([typed.tanks, filling]);
   return { ...imported, ...typed, ...(tanks && { tanks }) };
 }
 
 const fillingTanks = (tanksFrom: string[], sources: Source[]) =>
   importedFields(sources.filter(({ id }) => tanksFrom.includes(id))).tanks ?? [];
 
-/** The part of these tanks that wasn't filled in by an import. Undefined if they can't be told apart. */
-function ownTanks(tanks: Tanks | undefined, { fields, sources }: StoredDive) {
-  const { tanks: before, tanksFrom } = fields;
-  if (!tanks || !before || !tanksFrom) return undefined;
+/** Without the details that were removed, or the empty tanks that leaves at the end. */
+function withoutRemoved(tanks: Tanks, removed: Typed["removedFromTanks"] = []): Tanks {
+  const left: Tanks = tanks.map((tank, index) =>
+    Object.fromEntries(
+      Object.entries(tank).filter(([detail]) => !removed[index]?.includes(detail as TankDetail)),
+    ),
+  );
+  while (left.length > 0 && isEmptyTank(left.at(-1))) left.pop();
+  return left;
+}
+
+export const isEmptyTank = (tank: object = {}) => Object.keys(tank).length === 0;
+
+/** What to keep as typed about the tanks, for them to be shown like this. */
+function typedTanks(
+  tanks: Tanks | undefined,
+  { fields, sources }: StoredDive,
+): Pick<Typed, "tanks" | "tanksFrom" | "removedFromTanks"> {
+  if (!tanks) return {};
+  const { tanks: before, tanksFrom, removedFromTanks: known = [] } = fields;
+  const imported = importedFields(sources).tanks ?? [];
+  const shown = shownFields(fields, sources).tanks ?? [];
+  // What an import has, was there until now, and isn't any more. Also what was removed earlier.
+  const removed = Array.from({ length: Math.max(shown.length, known.length) }, (_, index) =>
+    TANK_DETAILS.filter(
+      (detail) =>
+        tanks[index]?.[detail] === undefined &&
+        (known[index]?.includes(detail) ||
+          (shown[index]?.[detail] !== undefined && imported[index]?.[detail] !== undefined)),
+    ),
+  );
+  while (removed.length > 0 && removed.at(-1)?.length === 0) removed.pop();
+  const removedFromTanks = removed.length > 0 && { removedFromTanks: removed };
+  // Everything typed, unless something else is seen to be filled in.
+  const all = { tanks, ...removedFromTanks };
+  if (!before || !tanksFrom) return all;
+
   const filling = fillingTanks(tanksFrom, sources);
   const own: Tanks = tanks.map((tank, index) => {
     const [typed, filled] = [before[index] ?? {}, filling[index] ?? {}];
     return Object.fromEntries(
       Object.entries(tank).filter(
-        ([key, value]) => key in typed || !same(value, filled[key as keyof typeof filled]),
+        ([key, value]) => key in typed || !same(value, filled[key as TankDetail]),
       ),
     );
   });
-  while (own.length > before.length && Object.keys(own.at(-1) ?? {}).length === 0) own.pop();
-  // Not if something that was filled in is gone, because it would come back.
-  if (!same(mergeTanks([own, filling]), tanks)) return undefined;
-  // With nothing typed left, the imports show by themselves.
-  if (
-    own.every((tank) => Object.keys(tank).length === 0) &&
-    same(importedFields(sources).tanks, tanks)
-  )
-    return {};
-  return { tanks: own, tanksFrom };
+  while (own.length > before.length && isEmptyTank(own.at(-1))) own.pop();
+  if (!same(mergeTanks([own, withoutRemoved(filling, removed)]), tanks)) return all;
+  // With nothing typed left, the imports show by themselves. A combined dive keeps the empty tank, because
+  // another part may have a typed one.
+  if (!fields.combined && own.every(isEmptyTank) && same(imported, tanks)) return {};
+  return { tanks: own, tanksFrom, ...removedFromTanks };
 }
 
 /** The other way round: what has to be kept as typed for the dive to be shown like this. */
@@ -289,20 +337,21 @@ export function typedFrom(fields: DiveFields, dive: StoredDive): Typed {
   // The import may have come with another dive and leave with it again, so what was typed stays then.
   const stays = (key: DiveKey) =>
     combined !== undefined && (before[key] !== undefined || emptied.includes(key));
-  const tanks = ownTanks(fields.tanks, dive);
-  const typed = Object.fromEntries(
-    FIELD_KEYS.filter((key) => key !== "tanks" || !tanks)
-      .filter(
-        (key) => fields[key] !== undefined && (stays(key) || !same(fields[key], imported[key])),
-      )
-      .map((key) => [key, fields[key]]),
+  // Another part may have a value too, which would show up once a further dive had come and gone.
+  const shown = shownFields(before, sources);
+  const wasRemoved = (key: DiveKey) =>
+    combined !== undefined && (shown[key] !== undefined || emptied.includes(key));
+  const { tanks: typed, ...withoutTanks }: DiveFields = Object.fromEntries(
+    FIELD_KEYS.filter(
+      (key) => fields[key] !== undefined && (stays(key) || !same(fields[key], imported[key])),
+    ).map((key) => [key, fields[key]]),
   );
   const cleared = FIELD_KEYS.filter(
-    (key) => imported[key] !== undefined && fields[key] === undefined,
+    (key) => fields[key] === undefined && (imported[key] !== undefined || wasRemoved(key)),
   );
   return {
-    ...typed,
-    ...tanks,
+    ...withoutTanks,
+    ...(typed && typedTanks(typed, dive)),
     ...(cleared.length > 0 && { cleared }),
     ...(differentFrom && { differentFrom }),
     ...(combined && { combined }),

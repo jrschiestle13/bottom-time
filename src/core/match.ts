@@ -5,6 +5,7 @@ import {
   type Combined,
   idSchema,
   importedFields,
+  isEmptyTank,
   isOneOf,
   POSITION,
   type Source,
@@ -176,15 +177,22 @@ function tanksFor({ fields, sources }: Half, others: Half[]): string[] {
   if (!fields.tanks) return [];
   const withTanks = (from: Source[]) => idsOf(from.filter((source) => source.fields.tanks));
   const before = withTanks(sources).filter((id) => fields.tanksFrom?.includes(id));
-  const imported = importedFields(sources).tanks ?? [];
+  const isUntouched = (one: Pick<Half, "fields">) =>
+    !one.fields.tanks && !one.fields.cleared?.includes("tanks");
+  // Dives from before `removedFromTanks` only show it by what is missing. Imports that never filled these
+  // tanks, because their own dive's were typed or cleared, don't count.
+  const never = (fields.combined ?? [])
+    .filter((part) => !isUntouched(part) && !part.filled.includes("tanks"))
+    .flatMap((part) => part.sources);
+  const own = sources.filter(({ id }) => before.includes(id) || !never.includes(id));
+  const imported = importedFields(own).tanks ?? [];
   const shown = shownFields(fields, sources).tanks ?? [];
-  const hasRemoved = imported.some((tank, index) =>
-    Object.keys(tank).some((detail) => !(detail in (shown[index] ?? {}))),
-  );
-  if (hasRemoved) return before;
-  const untouched = others.filter(
-    (other) => !other.fields.tanks && !other.fields.cleared?.includes("tanks"),
-  );
+  const isMissing = (detail: string, index: number) =>
+    !(detail in (shown[index] ?? {})) &&
+    !fields.removedFromTanks?.[index]?.some((known) => known === detail);
+  if (imported.some((tank, index) => Object.keys(tank).some((detail) => isMissing(detail, index))))
+    return before;
+  const untouched = others.filter(isUntouched);
   // Two dives can name one import after a backup was restored.
   return [...new Set([...before, ...untouched.flatMap((other) => withTanks(other.sources))])];
 }
@@ -243,6 +251,8 @@ const pick = (fields: DiveFields, keys: DiveKey[]): DiveFields =>
 export function combine(first: StoredDive, second: StoredDive): Regroup {
   const tanksFrom = first.fields.tanks ? tanksFor(first, [second]) : tanksFor(second, [first]);
   const { fields, filled } = fillGaps(first, second);
+  // Goes with the tanks it is about.
+  const { removedFromTanks } = filled.includes("tanks") ? second.fields : first.fields;
   const part = { id: second.id, fields: second.fields, sources: idsOf(second.sources), filled };
   return {
     from: [versionOf(first), versionOf(second)],
@@ -252,6 +262,7 @@ export function combine(first: StoredDive, second: StoredDive): Regroup {
         fields: {
           ...fields,
           ...(tanksFrom.length > 0 && { tanksFrom }),
+          ...(removedFromTanks && { removedFromTanks }),
           combined: [...(fields.combined ?? []), part],
         },
         sources: idsOf([...first.sources, ...second.sources]),
@@ -281,7 +292,8 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
     part.filled.includes(key) &&
     ([POSITION, TIME].find((group) => isOneOf(group, key)) ?? [key])
       .filter((one) => part.filled.includes(one))
-      .every((one) => same(typed[one], theirs[one]));
+      .every((one) => same(typed[one], theirs[one])) &&
+    (key !== "tanks" || same(typed.removedFromTanks, part.fields.removedFromTanks));
   const emptied = cleared.filter((key) => !leaves(key));
   let fields: Typed = {
     ...pick(
@@ -291,6 +303,14 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
     ...(emptied.length > 0 && { cleared: emptied }),
   };
   let nextTanksFrom = leaves("tanks") ? [] : tanksFrom.filter((id) => idsOf(left).includes(id));
+  let removedFromTanks = leaves("tanks") ? undefined : typed.removedFromTanks;
+  if (fields.tanks?.length && fields.tanks.every(isEmptyTank) && nextTanksFrom.length === 0) {
+    // All that was typed was removed, and what filled them is gone.
+    if (importedFields(left).tanks) emptied.push("tanks");
+    const { tanks: _, ...rest } = fields;
+    fields = { ...rest, ...(emptied.length > 0 && { cleared: emptied }) };
+    removedFromTanks = undefined;
+  }
   // Another part may have something for the gaps this leaves.
   const gaps = part.filled.filter(leaves);
   const halves = others.map((other) => ({
@@ -304,6 +324,7 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
     if (filled.includes("tanks")) {
       const rest = halves.map((half) => half.own).filter((half) => half !== own);
       nextTanksFrom = tanksFor(own, [{ fields: {}, sources: ofFirst }, ...rest]);
+      removedFromTanks = other.fields.removedFromTanks;
     }
     const { cleared: nextCleared = [] } = next.fields;
     const nowCleared = nextCleared.filter((key) => emptied.includes(key) || gaps.includes(key));
@@ -324,6 +345,7 @@ export function separate(dive: StoredDive, part: Combined, id = part.id): Regrou
           differentFrom: alsoDifferent(differentFrom, id),
           ...(remaining.length > 0 && { combined: remaining }),
           ...(nextTanksFrom.length > 0 && { tanksFrom: nextTanksFrom }),
+          ...(removedFromTanks && { removedFromTanks }),
         },
         sources: idsOf(left),
       },

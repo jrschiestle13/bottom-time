@@ -15,10 +15,12 @@ export const savedDiveSchema = z.strictObject({
 export type SavedDive = z.infer<typeof savedDiveSchema>;
 
 const FORMAT = "bottom-time-backup";
+/** 2 since `removedFromTanks`. Everything in 1 still reads as it is. */
+const VERSION = 2;
 
 const backupSchema = z.strictObject({
   format: z.literal(FORMAT),
-  version: z.literal(1),
+  version: z.literal([1, VERSION]),
   exportedAt: z.string(),
   dives: z.array(savedDiveSchema),
 });
@@ -26,7 +28,7 @@ const backupSchema = z.strictObject({
 export function writeBackup(dives: SavedDive[], now: Date): string {
   const backup: z.infer<typeof backupSchema> = {
     format: FORMAT,
-    version: 1,
+    version: VERSION,
     exportedAt: now.toISOString(),
     dives,
   };
@@ -43,7 +45,7 @@ export function readBackup(text: string): { dives: SavedDive[] } | { problem: st
   }
   const { format, version } = (value ?? {}) as { format?: unknown; version?: unknown };
   if (format !== FORMAT) return { problem: "That isn't a Bottom Time backup." };
-  if (typeof version === "number" && version > 1) {
+  if (typeof version === "number" && version > VERSION) {
     return { problem: "That backup was made by a newer Bottom Time. Update this one first." };
   }
   let result: ReturnType<typeof backupSchema.safeParse>;
