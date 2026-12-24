@@ -176,17 +176,17 @@
 
 .form-save > .button {
   flex: none;
-  scroll-margin-block: calc(-2 * var(--touch)) 0;
+  scroll-margin-block: calc(-3 * var(--touch)) 0;
 }
 
 .form-save > .form-problem {
   margin: 0;
-  scroll-margin-block: calc(-2 * var(--touch)) 0;
+  scroll-margin-block: calc(-3 * var(--touch)) 0;
 }
 
 /* What is scrolled to stops below the bar, and what is in the bar needs no scrolling. */
 :root:has(.form-save) {
-  scroll-padding-top: calc(2 * var(--touch));
+  scroll-padding-top: calc(3 * var(--touch));
 }
 
 .form-actions {

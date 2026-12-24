@@ -223,16 +223,22 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     form.current?.querySelector("textarea")?.focus();
   };
 
-  // Enter in a field saves too, far from where a problem is said.
+  // Enter in a field saves too, far from where a problem is said. A marked field says more itself.
   const problemLine = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (problem) problemLine.current?.scrollIntoView?.({ block: "nearest" });
+    if (problem && !form.current?.querySelector('[aria-invalid="true"]')) {
+      problemLine.current?.scrollIntoView({ block: "nearest" });
+    }
   }, [problem]);
 
   // Take the reader to the first mistake, once it is on the page.
   const [refusals, setRefusals] = useState(0);
   useEffect(() => {
-    if (refusals) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (!refusals) return;
+    const mistake = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    mistake?.focus();
+    // It may have the focus already, which scrolls nothing.
+    mistake?.scrollIntoView({ block: "nearest" });
   }, [refusals]);
 
   // After "Save and add the next", carry on typing.

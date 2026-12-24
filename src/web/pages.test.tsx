@@ -95,6 +95,7 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
   window.scrollTo = () => {};
+  Element.prototype.scrollIntoView = () => {};
 });
 
 afterEach(() => {
@@ -257,7 +258,6 @@ describe("training dives", () => {
 
 describe("the database of dive sites", () => {
   // Not in the stand-in for a browser.
-  Element.prototype.scrollIntoView = () => {};
 
   it("fills in a site by its name, and keeps the place that was typed", async () => {
     const user = open("/dives/new");
@@ -431,6 +431,22 @@ describe("editing a dive", () => {
     await user.click(saveAt("top"));
     await screen.findByRole("heading", { name: "Town Pier" });
     expect(log[0]?.fields.siteName).toBe("Town Pier");
+  });
+
+  it("brings into view what went wrong after Enter in a field", async () => {
+    const scrolled: Element[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push(this);
+    });
+    const user = await edit();
+    instead = () => Promise.reject(new TypeError("offline"));
+    await user.type(screen.getByLabelText("Country"), "{Enter}");
+    expect(scrolled).toEqual([await screen.findByRole("alert")]);
+    // A mistake is shown rather than the line that says there is one.
+    const year = screen.getByLabelText("Year");
+    await user.type(year, "99999{Enter}");
+    await screen.findByText(/Fix the marked fields/);
+    expect(scrolled.slice(1)).toEqual([year]);
   });
 
   const warnsOnClosing = () => {
