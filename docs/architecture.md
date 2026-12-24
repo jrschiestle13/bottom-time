@@ -21,6 +21,22 @@ extra on GitHub. It can't judge how things look, so every visible change is also
 
 Libraries are added by the issue that first uses them, not before.
 
+## One deployment for one person
+
+Everyone who uses Bottom Time has a copy of their own, on their own Cloudflare account: see
+[deploying](deploying.md). The app has no users, no sign-up and no owner of a dive, and nothing should be built
+that assumes several people in one log. That keeps it simple, and keeps each person's dives with them.
+
+So **nothing in this repository belongs to one deployment**. Which database and which login it is comes from
+three settings, in `.env.local` or in the environment of a fork. `cloudflare.config.ts` reads them, and without
+all three it builds something that has no public address and answers nobody.
+
+**The server checks the login itself**, in `src/server/login.ts`, on every request for dives: Cloudflare Access
+signs a token for each request it lets through, and only one meant for this login counts. So a login that was never switched on, or
+was switched off by mistake, shows no dives to anyone. Cloudflare's shortcut for this, `ctx.access`, isn't
+there for a Worker that also serves files. `jose` does the checking, because that is no place for our own code.
+The files of the app itself are public anyway, being in this repository.
+
 ## Hosting: Cloudflare
 
 One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
@@ -46,14 +62,17 @@ From Cloudflare's documentation, December 2026:
 | Workers | 100,000 requests a day, 10 ms of processing each | Plenty. Parse files in the browser, not the Worker |
 | D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
 | R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
-| Access | Up to 50 people | One needed |
+| Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
 R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
 free part. So when it's turned on, the app keeps its own running total and refuses uploads past a limit set below 10 GB.
 
 ### Deploying
 
-GitHub Actions deploys with `cf`, Cloudflare's command-line tool, which replaces Wrangler for projects
+By hand, `npm run deploy` builds, updates the database and uploads, in that order.
+
+This repository's `main` will go to the maintainer's own copy, and only there (#2). Someone who wants that for
+their copy makes a fork. GitHub Actions deploys with `cf`, Cloudflare's command-line tool, which replaces Wrangler for projects
 built with Vite. Cloudflare's own GitHub integration isn't used: this keeps
 deploys behind our CI, and avoids depending on its support for SHA-256 repositories (see below).
 The API token is a secret of a GitHub environment, `production`, that only `main` can use, so neither a
