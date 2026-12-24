@@ -32,7 +32,9 @@ describe("diveFieldsSchema", () => {
   it("catches values in the wrong unit", () => {
     expect(accepts({ minWaterTempCelsius: 300.15 })).toBe(false);
     expect(accepts({ maxWaterTempCelsius: 82 })).toBe(false);
+    expect(accepts({ minWaterTempCelsius: -300 })).toBe(false);
     expect(accepts({ utcOffsetMinutes: -14_400 })).toBe(false);
+    expect(accepts({ utcOffsetMinutes: 36_000 })).toBe(false);
     expect(accepts({ minWaterTempCelsius: -1.8, utcOffsetMinutes: 845 })).toBe(true);
   });
 

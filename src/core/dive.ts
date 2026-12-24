@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Wide enough for hot springs and ice. Catches kelvin and Fahrenheit that were never converted. */
+/** Wide enough for hot springs and ice. Catches unconverted kelvin, and Fahrenheit from warm water. */
 const temperature = z.number().min(-5).max(60);
 
 /**

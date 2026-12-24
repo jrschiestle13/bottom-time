@@ -21,7 +21,7 @@ CREATE INDEX dives_site ON dives (site_id);
 CREATE TABLE sources (
   id TEXT PRIMARY KEY,
   dive_id TEXT NOT NULL REFERENCES dives (id) ON DELETE CASCADE,
-  -- 'suunto' or 'ssi' for now. Checked by the app, because SQLite can't change a CHECK later.
+  -- 'suunto' or 'ssi' for now. To be checked by the app, because SQLite can't change a CHECK later.
   kind TEXT NOT NULL,
   -- Identifies the dive within its source, so importing it again finds the same row. Worked out by the
   -- importer where the file has no id of its own.

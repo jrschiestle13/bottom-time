@@ -42,6 +42,10 @@ describe("fixtures", () => {
     expect(new Set(serials)).toEqual(new Set(['"SerialNumber":"SYNTHETIC-0001"']));
   });
 
+  it("refuses to guess a full date for an SSI dive", () => {
+    expect(() => buildFiles([{ dive: { date: "2014" }, ssi: {} }])).toThrow("full date");
+  });
+
   it("leaves out what SSI wasn't told, instead of writing 0", () => {
     const { logbook_details } = JSON.parse(files.get("ssi/export.json") ?? "").responses
       .get_divelog;
