@@ -88,15 +88,19 @@ const nameOf = (file: File) =>
 
 /** Holds shared files until they are added on the import page, which can be after logging in. */
 async function takeShared(request: Request): Promise<Response> {
+  let isTooMuch = false;
   try {
     const form = await request.formData();
     const cache = await caches.open(SHARED);
     let total = 0;
-    for (const file of form.getAll("files").slice(0, MOST_FILES)) {
-      if (typeof file === "string") continue;
+    const files = form.getAll("files").filter((file) => typeof file !== "string");
+    isTooMuch = files.length > MOST_FILES;
+    for (const file of files.slice(0, MOST_FILES)) {
+      if (file.size > LARGEST || total + file.size > MOST_BYTES) {
+        isTooMuch = true;
+        continue;
+      }
       total += file.size;
-      if (total > MOST_BYTES) break;
-      if (file.size > LARGEST) continue;
       const path = `/shared/${Date.now()}-${file.size}-${crypto.randomUUID()}`;
       await cache.put(
         path,
@@ -110,7 +114,10 @@ async function takeShared(request: Request): Promise<Response> {
     // The page says that nothing arrived.
   }
   await tidyShared().catch(() => {});
-  return Response.redirect(new URL("/import?shared", request.url).href, 303);
+  return Response.redirect(
+    new URL(`/import?shared${isTooMuch ? "&toomuch" : ""}`, request.url).href,
+    303,
+  );
 }
 
 addEventListener("install", (event) => (event as WorkerEvent).waitUntil(keepApp()));

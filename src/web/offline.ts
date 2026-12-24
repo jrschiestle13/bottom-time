@@ -77,9 +77,9 @@ export interface SharedFile {
 export async function readShared(): Promise<SharedFile[]> {
   const cache = await attempt(() => caches.open(SHARED));
   const found: SharedFile[] = [];
-  const stuck = localStorage.getItem(READING);
+  const stuck = await attempt(async () => localStorage.getItem(READING));
   if (stuck) await forgetShared(stuck);
-  localStorage.removeItem(READING);
+  await attempt(async () => localStorage.removeItem(READING));
   // The newest first, which is most likely the one just shared.
   for (const request of ((await attempt(async () => cache?.keys())) ?? []).toReversed()) {
     const path = new URL(request.url).pathname;
@@ -103,11 +103,11 @@ const READING = "reading-shared";
  * closes it, would do so every time, so it doesn't get a second chance.
  */
 export async function readOnce<T>(path: string, read: () => Promise<T>): Promise<T> {
-  localStorage.setItem(READING, path);
+  await attempt(async () => localStorage.setItem(READING, path));
   try {
     return await read();
   } finally {
-    localStorage.removeItem(READING);
+    await attempt(async () => localStorage.removeItem(READING));
   }
 }
 

@@ -91,6 +91,8 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   list of the app's files. Pages come from the network first, so that the login can ask, and from the
   device after 3 seconds or without a connection. It never touches `/api` or the login's `/cdn-cgi`. A new version
   takes over once no page uses the old one. `npm run dev` has none, since it would show old code.
+- **Waiting for the log** (`src/web/api.ts`), in every browser: loading gives up after 30 seconds in which nothing came, and
+  a change after 20 seconds or more, depending on how much is sent.
 - **What a device keeps.** Only an installed app keeps anything: every file of the app, the log as it last was, and the
   readings of the newest 20 dives and of any others it has loaded, such as by opening one or by exporting them all
   (`src/web/offline.ts`). So a borrowed computer keeps no dives. The copy isn't encrypted by us, and stays until the app's data is cleared.
@@ -101,8 +103,8 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   that is already on the screen stays.
 - **Shared files** arrive as a POST to `/share`, which only the service worker answers. It holds them on the device until
   they are added or left out, also through a login. Another website could send files there too, so nothing is added
-  before the owner says so, any of them can be left out, and at most 50 files and 20 MB wait, the newest ones. One larger than 5 MB or with more than 200
-  dives isn't taken this way, and one that the page didn't get through isn't tried again. After a day they are
+  before the owner says so, any of them can be left out, and at most 50 files and 20 MB wait, the newest ones. One larger than 5 MB
+  isn't taken this way, nor an SSI export, since a small one can unfold into more than a browser can hold. One that the page didn't get through isn't tried again. After a day they are
   dropped the next time the app opens.
 
 ## Shape of the code

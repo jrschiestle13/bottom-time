@@ -544,6 +544,27 @@ describe("without a connection", () => {
     expect(await screen.findByRole("link", { name: "Edit" })).toBeTruthy();
   });
 
+  it("says that a dive may not be saved when no answer comes back", async () => {
+    const user = open("/dives/new");
+    await screen.findByLabelText("Dive site");
+    instead = () => Promise.reject(new TypeError("Failed to fetch"));
+    const button = screen.getByRole("button", { name: "Save dive" });
+    await user.click(button);
+    expect(await screen.findByText(/may not be saved yet/)).toBeTruthy();
+    expect(button.ariaDisabled).not.toBe("true");
+  });
+
+  it("reads a shared file when nothing can be remembered about it", async () => {
+    const caches = install(true);
+    const shared = await caches.open("shared");
+    await shared.put("/shared/1", new Response(suuntoFile, { headers: { "X-Name": "one.json" } }));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    open("/import?shared");
+    expect(await screen.findByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+  });
+
   it("keeps the readings of the newest dives, also of those added later, and forgets old ones", async () => {
     const caches = install(true);
     const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -662,18 +683,15 @@ describe("without a connection", () => {
     expect(screen.queryByRole("link", { name: "Log in again" })).toBeNull();
   });
 
-  it("doesn't list a crowd of shared dives", async () => {
+  it("takes no shared SSI export, since a small one can hold any number of dives", async () => {
     const caches = install(true);
-    const many = {
-      format: "bottom-time-ssi-export",
-      responses: {
-        get_divelog: { logbook_details: Array(201).fill({ odin_user_log_date: "2026-01-01" }) },
-      },
-    };
     const shared = await caches.open("shared");
-    await shared.put("/shared/1", Response.json(many, { headers: { "X-Name": "many.json" } }));
-    open("/import?shared");
-    expect(await screen.findByText(/too many dives/)).toBeTruthy();
+    const file = readFileSync("fixtures/ssi/export.json", "utf8");
+    await shared.put("/shared/1", new Response(file, { headers: { "X-Name": "ssi.json" } }));
+    open("/import?shared&toomuch");
+    expect(await screen.findByText(/An SSI export can't be shared/)).toBeTruthy();
+    expect(screen.getByText(/too much at once/)).toBeTruthy();
+    expect(await shared.keys()).toEqual([]);
   });
 
   it("isn't stopped by a shared file that can't be read", async () => {

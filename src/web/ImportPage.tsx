@@ -29,8 +29,6 @@ interface Item {
 
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
-/** Any website can send files in the same way, and mustn't be able to bury the others. */
-const MOST_SHARED = 200;
 const ALREADY = "Already in your log.";
 
 /** Whether the server would take it. */
@@ -47,11 +45,8 @@ async function readItems(file: File, path: string | undefined, seen: Set<string>
   if (file.size > MAX_FILE_BYTES) return skipped("This file is too large to be a dive.");
   const text = await file.text().catch(() => undefined);
   if (text === undefined) return skipped("This file couldn't be opened.");
-  const result = readFile(text);
+  const result = readFile(text, path !== undefined);
   if ("problem" in result) return skipped(result.problem);
-  if (path && result.found.length > MOST_SHARED) {
-    return skipped("There are too many dives in this file to share it. Choose it here instead.");
-  }
   return result.found.map((found): Item => {
     const name = sourceName(found.source);
     if (seen.has(name)) {
@@ -100,12 +95,13 @@ export function ImportPage() {
     setBusy(true);
     const seen = new Set(items.flatMap(({ found }) => (found ? sourceName(found.source) : [])));
     for (const { file, path } of files) {
-      const read = path
-        ? await readOnce(path, () => readItems(file, path, seen))
-        : await readItems(file, path, seen);
-      // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
-      setItems((all) => [...all, ...read]);
-      await new Promise((done) => setTimeout(done));
+      const show = async () => {
+        const read = await readItems(file, path, seen);
+        // Each one shows as soon as it is read, so that a slow one doesn't hide the others.
+        setItems((all) => [...all, ...read]);
+        await new Promise((done) => setTimeout(done));
+      };
+      await (path ? readOnce(path, show) : show());
     }
     setBusy(false);
   };
@@ -113,10 +109,12 @@ export function ImportPage() {
   // From another app's share menu, by way of the service worker. Also what is left from before.
   const [params, setParams] = useSearchParams();
   const [nothingCame, setNothingCame] = useState(false);
+  const [wasTooMuch, setWasTooMuch] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the page opens
   useEffect(() => {
     let isGone = false;
     const wasShared = params.has("shared");
+    setWasTooMuch(params.has("toomuch"));
     // So that reloading the page doesn't say again that nothing came.
     if (wasShared) setParams({}, { replace: true });
     readShared().then((files) => {
@@ -254,7 +252,13 @@ export function ImportPage() {
           }}
         />
         {busy && shown.length === 0 && <p role="status">Reading…</p>}
-        {nothingCame && shown.length === 0 && (
+        {wasTooMuch && (
+          <p role="alert">
+            Some of what was shared was too large, or too much at once. Save those files, and choose
+            them here.
+          </p>
+        )}
+        {nothingCame && !wasTooMuch && shown.length === 0 && (
           <p role="alert">
             Nothing arrived. Share the dive's JSON file, or save it first and choose it here.
           </p>
@@ -267,7 +271,7 @@ export function ImportPage() {
             <p role="status">{summary}</p>
             <UnitsSwitch />
           </div>
-          {failure && (!problem || isLoggedOut) && (
+          {failure && waiting.length > 0 && (!problem || isLoggedOut) && (
             <p role="alert" className="import-line">
               {failure} What isn't added yet is still listed here.
             </p>
@@ -332,23 +336,22 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
     found?.series.route && "the route you swam",
   ].filter(Boolean);
   const canLeaveOut = state === "new" || state === "left out";
-  const withWhat = extras.length > 0 && `With ${extras.join(" and ")}.`;
   return (
     <li className={["left out", "skipped"].includes(state) ? "import-skipped" : ""}>
       <h2>{name}</h2>
       {found && (
-        <p>
-          {siteName && <span>{when ?? "No date"}</span>}
-          <span>{depth === undefined ? "No depth" : format(depth, "depth", units)}</span>
-          <span>
-            {duration === undefined ? "No dive time" : format(duration, "duration", units)}
-          </span>
-          {cold !== undefined && <span>{format(cold, "temperature", units)}</span>}
-        </p>
-      )}
-      {(withWhat || canLeaveOut) && (
-        <div className="import-end">
-          <p>{withWhat}</p>
+        <div className="import-about">
+          <div>
+            <p>
+              {siteName && <span>{when ?? "No date"}</span>}
+              <span>{depth === undefined ? "No depth" : format(depth, "depth", units)}</span>
+              <span>
+                {duration === undefined ? "No dive time" : format(duration, "duration", units)}
+              </span>
+              {cold !== undefined && <span>{format(cold, "temperature", units)}</span>}
+            </p>
+            {extras.length > 0 && <p className="import-extras">With {extras.join(" and ")}.</p>}
+          </div>
           {canLeaveOut && (
             <button
               type="button"

@@ -92,7 +92,8 @@ On Android, open your copy in Chrome and choose **Install app** or **Add to Home
 from your home screen, with a connection. Then:
 
 - **Share a dive from the Suunto app:** export it as JSON, and choose Bottom Time where Android asks what to share it with. You see
-  what is in it before you add it. Without a connection it waits there, for a day.
+  what is in it before you add it. Without a connection it waits there, for a day. An SSI export, a file of more than 5 MB, or one that made
+  the page stop has to be chosen under **Import** instead.
 - **Read your log without a connection.** It says how old it is. The depth over time is there for your newest 20 dives and
   others you opened before. The close-up map and the photos need a connection, and so does saving anything.
 

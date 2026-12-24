@@ -17,7 +17,10 @@ export function LogNotice() {
     return (
       <Bar>
         <div role="alert" className="notice">
-          <p>Your login has run out. Log in again, then come back here.</p>
+          <p>
+            Your login has run out. {when && `This copy is from ${when}. `}Log in again, then come
+            back here.
+          </p>
           {/* In a window of its own, so that nothing is lost that isn't saved yet. */}
           <a href="/" target="_blank" rel="noreferrer" className="button">
             Log in again

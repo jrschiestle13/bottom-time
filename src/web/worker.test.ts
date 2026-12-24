@@ -123,19 +123,19 @@ describe("the service worker", () => {
     const shared = await caches.open("shared");
     const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
     await shared.put(`/shared/${twoDaysAgo}-3-a`, new Response("old"));
-    const share = (count: number, size: number) => {
+    const share = (...sizes: number[]) => {
       const body = new FormData();
-      for (let i = 0; i < count; i++) body.append("files", new File(["x".repeat(size)], "a.json"));
+      for (const size of sizes) body.append("files", new File(["x".repeat(size)], "a.json"));
       return worker.ask("/share", { method: "POST", body });
     };
-    await share(1, 1);
+    await share(1);
     expect((await shared.keys()).map(({ url }) => url.includes(String(twoDaysAgo)))).toEqual([
       false,
     ]);
-    await share(60, 1);
+    await share(...Array(60).fill(1));
     expect(await shared.keys()).toHaveLength(50);
     // Too large as a whole, so only what fits. What waited before makes room.
-    await share(7, 4_000_000);
+    await share(...Array(7).fill(4_000_000));
     const total = (await shared.keys())
       .map(({ url }) => Number(url.split("-")[1]))
       .reduce((sum, size) => sum + size, 0);
@@ -143,8 +143,12 @@ describe("the service worker", () => {
     const paths = async () => (await shared.keys()).map(({ url }) => url);
     const before = await paths();
     // Far more than any dive.
-    await share(1, 6_000_000);
+    const answer = await share(6_000_000);
+    expect(answer?.headers.get("Location")).toBe(`${SITE}/import?shared&toomuch`);
     expect(await paths()).toEqual(before);
+    // Nor does one that is refused keep out what came with it.
+    await share(21_000_000, 1000);
+    expect((await paths()).filter((path) => path.includes("-1000-"))).toHaveLength(1);
   });
 
   it("judges waiting files without reading them, and shortens their names", async () => {
