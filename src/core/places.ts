@@ -16,7 +16,7 @@ export interface Site {
 export interface Place {
   key: string;
   name: string | undefined;
-  /** The middle of its sites. Undefined if none has a position. */
+  /** That of its most central dive. Undefined if none has a position. */
   position: Position | undefined;
   /** Newest first. */
   dives: Dive[];
@@ -56,13 +56,23 @@ export function middleOf(positions: Position[]): Position | undefined {
 /** Every dive under its place, the most recently dived place first. */
 export function groupByPlace(dives: Dive[]): Place[] {
   const newest = oldestFirst(dives).toReversed();
-  const groups: { key: string; name: string | undefined; dives: Dive[] }[] = [];
+  const groups: { key: string; name: string | undefined; country?: string; dives: Dive[] }[] = [];
   for (const dive of newest) {
+    const { country } = dive;
     const name = placeOf(dive);
     if (name === undefined) continue;
-    const group = groups.find((other) => other.name === name);
-    if (group) group.dives.push(dive);
-    else groups.push({ key: name, name, dives: [dive] });
+    // There is a Santa Maria in the Azores and one in Cape Verde.
+    const group = groups.find(
+      (other) => other.name === name && (other.country ?? country) === (country ?? other.country),
+    );
+    if (group) {
+      group.dives.push(dive);
+      if (country) group.country ??= country;
+      continue;
+    }
+    const taken = groups.some((other) => other.key === name);
+    const key = taken ? `${name}, ${country}` : name;
+    groups.push({ key, name, ...(country && { country }), dives: [dive] });
   }
 
   // A watch gives a position but no name.
@@ -93,10 +103,10 @@ export function groupByPlace(dives: Dive[]): Place[] {
   const order = new Map(newest.map((dive, index) => [dive.id, index]));
   const rank = (dive: Dive | undefined) => (dive && order.get(dive.id)) ?? 0;
   const places = groups
-    .map(({ dives, ...group }): Place => {
+    .map(({ key, name, dives }): Place => {
       const sorted = dives.toSorted((a, b) => rank(a) - rank(b));
       const sites = sitesOf(sorted);
-      return { ...group, position: middleOf(positionsOf(dives)), dives: sorted, sites };
+      return { key, name, position: mostCentral(positionsOf(dives)), dives: sorted, sites };
     })
     .sort((a, b) => rank(a.dives[0]) - rank(b.dives[0]));
   if (nowhere.length > 0) {
@@ -111,6 +121,14 @@ export function groupByPlace(dives: Dive[]): Place[] {
   return places;
 }
 
+/** Not the middle itself: that of a place as large as a country can be where nobody dived. */
+function mostCentral(positions: Position[]): Position | undefined {
+  const middle = middleOf(positions);
+  if (!middle) return undefined;
+  const from = (position: Position) => distanceKm(position, middle);
+  return positions.reduce((best, other) => (from(other) < from(best) ? other : best));
+}
+
 const positionsOf = (dives: Dive[]) =>
   dives.map(positionOf).filter((position) => position !== undefined);
 
@@ -119,9 +137,10 @@ function sitesOf(dives: Dive[]): Site[] {
   for (const dive of dives) {
     const position = positionOf(dive);
     if (!position) continue;
+    const typed = dive.siteName?.toLowerCase();
     const same = sites.find(
       ({ name, position: other }) =>
-        (name === dive.siteName || name === undefined || dive.siteName === undefined) &&
+        (name === undefined || typed === undefined || name.toLowerCase() === typed) &&
         distanceKm(position, other) < SAME_SITE_KM,
     );
     if (same) {

@@ -1,5 +1,6 @@
 import {
   Component,
+  type CSSProperties,
   lazy,
   type ReactNode,
   Suspense,
@@ -21,6 +22,9 @@ import "./GlobePage.css";
 
 const Globe = lazy(() => import("./Globe"));
 
+/** In the address, in place of a place. */
+const UNPLACED = "unplaced";
+
 const nameOf = ({ name, position }: Place) =>
   name ?? (position ? "Unnamed place" : "Place not recorded");
 
@@ -31,6 +35,21 @@ export function GlobePage() {
   const places = useMemo(() => groupByPlace(dives ?? []), [dives]);
   const place = places.find(({ key }) => key === params.get("place"));
   const site = place?.sites.find(({ key }) => key === params.get("site"));
+
+  const unplaced = dives?.filter((dive) => !positionOf(dive)) ?? [];
+
+  // The larger map covers the page, so nothing under it should be reached either.
+  useEffect(() => {
+    if (!large) return;
+    const covered = document.querySelectorAll<HTMLElement>("#root > :not(main)");
+    const shrink = ({ key }: KeyboardEvent) => key === "Escape" && setLarge(false);
+    for (const one of covered) one.inert = true;
+    document.addEventListener("keydown", shrink);
+    return () => {
+      for (const one of covered) one.inert = false;
+      document.removeEventListener("keydown", shrink);
+    };
+  }, [large]);
 
   const box = useRef<HTMLDivElement>(null);
   // What had the focus is gone after choosing in the list, so it moves to what replaced it.
@@ -56,7 +75,10 @@ export function GlobePage() {
   const known = places.filter(({ name }) => name !== undefined).length;
 
   return (
-    <div className={`globe-page ${large ? "globe-large" : ""}`}>
+    <div
+      className={`globe-page ${large ? "globe-large" : ""} ${place ? "" : "globe-overview"}`}
+      style={{ "--digits": String(dives?.length ?? 0).length } as CSSProperties}
+    >
       <title>Bottom Time</title>
       <div className="globe-text">
         <h1>
@@ -80,15 +102,33 @@ export function GlobePage() {
             <Chosen
               name={site ? (site.name ?? "Unnamed site") : nameOf(place)}
               dives={(site ?? place).dives}
-              back={site ? nameOf(place) : "All places"}
+              back={site ? `Back to ${nameOf(place)}` : "All places"}
               onBack={() => chooseInList(site && place.key)}
             />
+          ) : params.get("place") === UNPLACED ? (
+            <Chosen
+              name="Not on the map yet"
+              unplaced
+              dives={unplaced}
+              back="All places"
+              onBack={() => chooseInList()}
+            />
           ) : (
-            <ul className="globe-rows">
-              {places.map((one) => (
-                <Row key={one.key} place={one} onChoose={() => chooseInList(one.key)} />
-              ))}
-            </ul>
+            <>
+              {unplaced.length > 0 && (
+                <p className="globe-unplaced">
+                  <span>{countDives(unplaced.length)} not on the map yet</span>
+                  <button type="button" className="button" onClick={() => chooseInList(UNPLACED)}>
+                    Show {unplaced.length === 1 ? "it" : "them"}
+                  </button>
+                </p>
+              )}
+              <ul className="globe-rows">
+                {places.map((one) => (
+                  <Row key={one.key} place={one} onChoose={() => chooseInList(one.key)} />
+                ))}
+              </ul>
+            </>
           )}
         </div>
       </div>
@@ -150,11 +190,14 @@ function Chosen({
   dives,
   back,
   onBack,
+  unplaced = false,
 }: {
   name: string;
   dives: Dive[];
   back: string;
   onBack: () => void;
+  /** Whether it is only dives without a position, which then needn't be said for each. */
+  unplaced?: boolean;
 }) {
   return (
     <section className="globe-chosen">
@@ -168,7 +211,7 @@ function Chosen({
             <Link href={`/dives/${dive.id}`} className="globe-dive">
               <span>
                 {dive.siteName ?? "Site not recorded"}
-                {!positionOf(dive) && <small>Not on the map yet</small>}
+                {!unplaced && !positionOf(dive) && <small>Not on the map yet</small>}
               </span>
               <span>{dive.date ? formatDate(dive.date) : "No date"}</span>
               <span className="globe-depth">

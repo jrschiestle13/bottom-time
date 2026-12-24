@@ -50,6 +50,40 @@ describe("places", () => {
     ]);
   });
 
+  it("takes a site as the same however it was capitalised", () => {
+    const dives = [
+      dive("a", { place: "Bonaire", siteName: "Salt Pier", date: "2020", ...at(-68.283, 12.083) }),
+      dive("b", { place: "Bonaire", siteName: "Salt pier", date: "2021", ...at(-68.283, 12.083) }),
+    ];
+    expect(groupByPlace(dives)[0]?.sites).toHaveLength(1);
+  });
+
+  it("keeps places apart that share a name but not a country", () => {
+    const dives = [
+      dive("a", { place: "Santa Maria", country: "Portugal", date: "2020" }),
+      dive("b", { place: "Santa Maria", country: "Cape Verde", date: "2021" }),
+      dive("c", { place: "Santa Maria", country: "Portugal", date: "2022" }),
+      dive("d", { place: "Bonaire", country: "Caribbean Netherlands", date: "2023" }),
+      dive("e", { place: "Bonaire", date: "2024" }),
+    ];
+    const places = groupByPlace(dives);
+    expect(shown(dives)).toEqual([
+      ["Bonaire", "ed"],
+      ["Santa Maria", "ca"],
+      ["Santa Maria", "b"],
+    ]);
+    expect(new Set(places.map(({ key }) => key)).size).toBe(3);
+  });
+
+  it("points to a dive, not to the sea between two of them", () => {
+    const dives = [
+      dive("a", { country: "United States", ...at(-156, 19.6) }),
+      dive("b", { country: "United States", ...at(-80.4, 25.1) }),
+      dive("c", { country: "United States", ...at(-82, 24.6) }),
+    ];
+    expect(groupByPlace(dives)[0]?.position).toEqual([-82, 24.6]);
+  });
+
   it("knows that the world is round", () => {
     const [lon, lat] = middleOf([
       [179, -17],

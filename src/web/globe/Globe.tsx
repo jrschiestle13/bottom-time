@@ -19,6 +19,34 @@ interface Props {
 const DARK = "(prefers-color-scheme: dark)";
 const STILL = "(prefers-reduced-motion: reduce)";
 
+/** The zoom at which the whole globe is just inside the box. */
+function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number): number {
+  const circumference = Math.min(clientWidth, clientHeight) * 0.92 * Math.PI;
+  // At one zoom level it is drawn larger towards the poles.
+  return Math.log2((circumference * Math.cos((latitude * Math.PI) / 180)) / 512);
+}
+
+/** Goes to one site, or to where all of them are in view. */
+function goTo(map: MapLibre, positions: Position[]) {
+  const [first] = positions;
+  if (!first) return;
+  const animate = !matchMedia(STILL).matches;
+  if (positions.length === 1) {
+    map.flyTo({ center: first, zoom: Math.max(map.getZoom(), 11), animate });
+    return;
+  }
+  // Counted from the first one, so that sites on both sides of the date line stay together.
+  const longitudes = positions.map(([lon]) => first[0] + ((lon - first[0] + 540) % 360) - 180);
+  const latitudes = positions.map(([, lat]) => lat);
+  map.fitBounds(
+    [
+      [Math.min(...longitudes), Math.min(...latitudes)],
+      [Math.max(...longitudes), Math.max(...latitudes)],
+    ],
+    { padding: 70, maxZoom: 12, animate },
+  );
+}
+
 /** The globe, which becomes a flat map as you zoom in. Loaded apart from the rest, because it is large. */
 export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -34,19 +62,16 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
     const colours = getComputedStyle(box.current);
     const theme = matchMedia(DARK);
     const style = () => mapStyle(theme.matches, (name) => colours.getPropertyValue(name).trim());
-    const { clientWidth, clientHeight } = box.current;
     const center = start.current ?? [-40, 15];
-    // The whole globe, just inside the box. At one zoom level it is drawn larger towards the poles.
-    const circumference = Math.min(clientWidth, clientHeight) * 0.92 * Math.PI;
-    const zoom = Math.log2((circumference * Math.cos((center[1] * Math.PI) / 180)) / 512);
     const created = new MapLibre({
       container: box.current,
       style: style(),
       center,
-      zoom,
+      zoom: wholeGlobe(box.current, center[1]),
       minZoom: -2,
       maxZoom: 17,
-      attributionControl: { compact: true },
+      // Folded up, the credits would be out of sight, and the pictures are free only with credit.
+      attributionControl: { compact: false },
       dragRotate: false,
       pitchWithRotate: false,
     });
@@ -82,46 +107,46 @@ export default function Globe({ places, chosen, chosenSite, onChoose }: Props) {
     };
     const pins = places.flatMap((place) => {
       const { key, name = "Unnamed place", position, sites } = place;
-      if (near) {
+      // A chosen place always shows its sites: they can be too far apart to get close to them all.
+      if (near || (key === chosen && sites.length > 1)) {
         return sites.map((site) => {
           const on = site.key === chosenSite;
-          const go = () => choose.current(place, site);
+          const go = () => {
+            choose.current(place, site);
+            goTo(map, [site.position]);
+          };
           return pin(site.name ?? "Unnamed site", site.position, on, go);
         });
       }
       if (!position) return [];
-      return pin(name, position, key === chosen, () => choose.current(place));
+      return pin(name, position, key === chosen, () => {
+        choose.current(place);
+        // Also when it was chosen already, and the map has been moved away since.
+        goTo(
+          map,
+          sites.map((site) => site.position),
+        );
+      });
     });
     return () => {
       for (const one of pins) one.remove();
     };
   }, [map, places, near, chosen, chosenSite]);
 
-  // Goes to what was chosen: a place with all its sites in view, or one site.
+  // Goes to what was chosen, and back out to the whole globe when nothing is.
   const site = target?.sites.find(({ key }) => key === chosenSite);
   const seen = JSON.stringify(site ? [site.position] : target?.sites.map((one) => one.position));
   const before = useRef<string>(undefined);
   useEffect(() => {
     if (!map || before.current === seen) return;
     before.current = seen;
-    const positions: Position[] = seen ? JSON.parse(seen) : [];
-    const [first] = positions;
-    if (!first) return;
-    const animate = !matchMedia(STILL).matches;
-    if (positions.length === 1) {
-      map.flyTo({ center: first, zoom: Math.max(map.getZoom(), 11), animate });
+    if (seen) {
+      goTo(map, JSON.parse(seen));
       return;
     }
-    // Counted from the first one, so that sites on both sides of the date line stay together.
-    const longitudes = positions.map(([lon]) => first[0] + ((lon - first[0] + 540) % 360) - 180);
-    const latitudes = positions.map(([, lat]) => lat);
-    map.fitBounds(
-      [
-        [Math.min(...longitudes), Math.min(...latitudes)],
-        [Math.max(...longitudes), Math.max(...latitudes)],
-      ],
-      { padding: 70, maxZoom: 12, animate },
-    );
+    const { lng, lat } = map.getCenter();
+    const animate = !matchMedia(STILL).matches;
+    map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
   }, [map, seen]);
 
   return <div ref={box} className="globe-map" />;
