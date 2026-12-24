@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate } from "./dates";
+import { formatDate, formatOffset } from "./dates";
 import type { Dive, DiveFields } from "./dive";
 import { oldestFirst, placesOf, search, totalsOf } from "./logbook";
 
@@ -11,6 +11,7 @@ describe("the dive list", () => {
     const dives = [
       dive("late", { date: "2014-06-03", entryTime: "14:00" }),
       dive("year", { date: "2014" }),
+      dive("year-timed", { date: "2014", entryTime: "14:00" }),
       dive("none"),
       dive("early", { date: "2014-06-03", entryTime: "09:00" }),
       dive("month", { date: "2014-06" }),
@@ -18,7 +19,9 @@ describe("the dive list", () => {
       dive("before", { date: "2013-12-31" }),
       dive("none-too"),
     ];
-    expect(ids(oldestFirst(dives))).toBe("none none-too before year month untimed early late");
+    expect(ids(oldestFirst(dives))).toBe(
+      "none none-too before year year-timed month untimed early late",
+    );
   });
 
   it("finds dives by any words, whatever the accents or capitals", () => {
@@ -73,4 +76,13 @@ describe("formatDate", () => {
     expect(formatDate(date)).toBe(short);
     expect(formatDate(date, "long")).toBe(long);
   });
+});
+
+describe("formatOffset", () => {
+  it.each([
+    [0, "UTC"],
+    [-240, "UTC−4"],
+    [345, "UTC+5:45"],
+    [-30, "UTC−0:30"],
+  ])("shows %s", (minutes, shown) => expect(formatOffset(minutes)).toBe(shown));
 });

@@ -21,3 +21,10 @@ export function formatDate(date: string, style: "short" | "long" = "short"): str
   const shown = style === "long" ? name : name?.slice(0, 3);
   return [day && Number(day), shown, year].filter(Boolean).join(" ");
 }
+
+/** How far the clocks at the dive site are from UTC: "UTC−4", "UTC+5:45". */
+export function formatOffset(minutes: number): string {
+  if (minutes === 0) return "UTC";
+  const [hours, rest] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60];
+  return `UTC${minutes < 0 ? "−" : "+"}${hours}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
+}

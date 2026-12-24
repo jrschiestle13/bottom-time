@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { formatDate } from "../core/dates";
+import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
 import { format, type Measure, type UnitSystem } from "../core/units";
 import "./DivePage.css";
@@ -11,14 +11,14 @@ import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 
 export function DivePage({ id }: { id: string }) {
-  const { dives } = useLog();
+  const { dives, problem } = useLog();
   const dive = dives?.find((other) => other.id === id);
   if (dive) return <Details dive={dive} />;
   if (dives) return <NotFound />;
   return (
     <>
       <h1 className="title">Dive</h1>
-      <div className="dive-line" />
+      {!problem && <div className="dive-line" />}
       <LoadProblem />
     </>
   );
@@ -28,7 +28,7 @@ export function DivePage({ id }: { id: string }) {
 function titleClass(name: string) {
   const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length));
   if (name.length > 12 || longestWord > 9) return "title-long";
-  return longestWord > 7 ? "title-long-on-phone" : "";
+  return longestWord > 6 ? "title-long-on-phone" : "";
 }
 
 /** Tallest the water is drawn, and how tall a metre is until then. */
@@ -74,12 +74,14 @@ function Details({ dive }: { dive: Dive }) {
         <span>
           {dive.date ? formatDate(dive.date, "long") : "No date"}
           {dive.entryTime && `, ${dive.entryTime}`}
+          {dive.utcOffsetMinutes !== undefined && ` (${formatOffset(dive.utcOffsetMinutes)})`}
         </span>
         <Link href={`/dives/${dive.id}/edit`} className="button">
           Edit
         </Link>
       </div>
 
+      <LoadProblem />
       {nothing && (
         <p className="dive-nothing">Nothing else recorded. Edit it if more comes back to you.</p>
       )}

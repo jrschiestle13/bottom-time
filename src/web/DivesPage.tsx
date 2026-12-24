@@ -55,6 +55,7 @@ export function DivesPage() {
               onChange={(event) => set("q", event.target.value)}
             />
           </label>
+          <UnitsSwitch />
           {places.length > 1 && (
             <fieldset className="choices dives-places" ref={showChosen}>
               <legend className="visually-hidden">Place</legend>
@@ -71,7 +72,6 @@ export function DivesPage() {
               ))}
             </fieldset>
           )}
-          <UnitsSwitch />
         </div>
       )}
 

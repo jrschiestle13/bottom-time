@@ -24,15 +24,27 @@
   opacity: 1;
 }
 
-.dives-tools > .choices:last-child {
+.dives-search {
+  flex: 0 1 20em;
+}
+
+.dives-search + .choices {
   margin-left: auto;
 }
 
+/* A line of its own. The words line up with the margin, and their buttons reach past it. */
 .dives-places {
-  flex: 1 1 0;
+  flex: 1 1 100%;
   flex-wrap: wrap;
-  row-gap: 0;
+  gap: 0;
   min-width: 0;
+  margin: 0 calc(-1 * var(--space-2));
+}
+
+.dives-places .choice {
+  flex: none;
+  min-width: var(--touch);
+  padding: 0 var(--space-2);
 }
 
 .columns {
@@ -139,7 +151,11 @@
     align-items: stretch;
   }
 
-  .dives-tools > .choices:last-child {
+  .dives-search {
+    flex: none;
+  }
+
+  .dives-search + .choices {
     margin-left: 0;
   }
 
@@ -148,7 +164,7 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     margin: 0 calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
+    padding: 0 calc(var(--gutter) - var(--space-2));
     scrollbar-width: none;
     white-space: nowrap;
   }
