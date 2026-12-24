@@ -90,7 +90,6 @@
 
 .globe-depth {
   text-align: right;
-  white-space: nowrap;
 }
 
 .globe-list {
@@ -273,6 +272,7 @@
   .globe-depth {
     min-width: var(--depth-width);
     margin-left: auto;
+    white-space: nowrap;
   }
 
   .globe-large {
