@@ -100,6 +100,8 @@ describe("SSI export", () => {
     ["Réef(1)", "R%c3%A9ef%281%29"],
     ["a.b\\c|d", "a.b\\c|d"],
     ["12345678", 12345678],
+    ["50%off", "50%25off"],
+    ["100%", "100%25"],
   ])("removes the password %s written as %s", async (password, written) => {
     const get_divelog = { logbook_details: [{ a: written, b: "aXb Reef" }] };
     const { content, removed } = await exportLogbook(
@@ -111,6 +113,11 @@ describe("SSI export", () => {
     expect(JSON.parse(content).responses.get_divelog.logbook_details).toEqual([
       { a: "[removed]", b: "aXb Reef" },
     ]);
+  });
+
+  it("keeps the names of the answers, whatever the password is", async () => {
+    const { content } = await exportLogbook(EMAIL, "get_divelog", ssi(good));
+    expect(JSON.parse(content).responses.get_divelog).toEqual(good.get_divelog);
   });
 
   it("still saves the dives when the wildlife names don't come", async () => {

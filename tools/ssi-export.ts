@@ -103,7 +103,8 @@ function anyForm(text: string): string {
       .join("")
       .replace(/[a-f]/g, (letter) => `[${letter}${letter.toUpperCase()}]`);
     const plain = character.replace(/[\\^$.*+?()[\]{}|/-]/, "\\$&");
-    return `(?:${plain}|${codes}${character === " " ? "|\\+" : ""})`;
+    // The code first: that of a percent sign starts with one.
+    return `(?:${codes}|${plain}${character === " " ? "|\\+" : ""})`;
   }).join("");
 }
 
@@ -125,19 +126,19 @@ export async function exportLogbook(
   // Only the names of animals. Not worth losing the dives over.
   const get_wildlife_vars = await ask("get_wildlife_vars", { token }, request).catch(() => null);
 
-  const { answer: responses, removed } = withoutSecrets({ get_divelog, get_wildlife_vars }, [
-    token,
-    password,
-  ]);
+  // Each apart, so that a password such as "log" can't change what they are called.
+  const secrets = [token, password];
+  const log = withoutSecrets(get_divelog, secrets);
+  const animals = withoutSecrets(get_wildlife_vars, secrets);
   const saved = {
     format: "bottom-time-ssi-export",
     version: 1,
     exportedAt: new Date().toISOString(),
-    responses,
+    responses: { get_divelog: log.answer, get_wildlife_vars: animals.answer },
   };
   return {
     dives: get_divelog.logbook_details.length,
-    removed,
+    removed: log.removed + animals.removed,
     wildlife: get_wildlife_vars !== null,
     content: `${JSON.stringify(saved, null, 1)}\n`,
   };
@@ -203,7 +204,7 @@ async function main() {
   if (!wildlife) console.log("SSI didn't give the names of the wildlife, so those are missing.");
   if (removed > 0) {
     console.log(
-      `Your password or sign-in code was in the answer, and now reads [removed] (${removed} times). If your password is an ordinary word or number, that can include words in your notes.`,
+      `Your password or sign-in code was in the answer, and now reads [removed] (${removed} times). If your password is an ordinary word or number, that can include words in your notes, and names the app looks for. If it then can't read the file, change your password at SSI and run this again.`,
     );
   }
   console.log("It holds personal details. Don't put it anywhere public, such as a GitHub issue.");
