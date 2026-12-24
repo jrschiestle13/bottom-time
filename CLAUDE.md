@@ -1,6 +1,7 @@
 # Bottom Time
 
 Personal scuba dive log, web app first. Built almost entirely in Claude Code cloud sessions.
+One deployment is for one person: no user accounts, and nothing in the repository that belongs to one deployment.
 The owner gives high-level feedback (UI comments, feature requests); make the technical
 decisions yourself and record the ones that matter in `docs/`.
 
@@ -16,8 +17,12 @@ decisions yourself and record the ones that matter in `docs/`.
 - `src/core/`: domain logic (dive model, importers, merging, QR payloads). Pure TypeScript with
   no React, DOM or network, so it can be tested directly and reused in a phone app
 - `src/web/`: the React app
+- `src/server/`: the Worker, with the login check and the database; `migrations/` is its schema
+- `fixtures/`: made-up dives, for tests and for looking at the app (`npm run sample`)
+- `tools/`: scripts to run by hand. `data/`: the dive sites, under a licence of their own
 - `docs/`: read `architecture.md` and `data-model.md` before changing either;
-  `research.md` before touching an importer or the QR format, `style.md` before anything visible
+  `research.md` before touching an importer or the QR format, `style.md` before anything visible.
+  `guide.md` (with pictures) and `deploying.md` are for people who use the app: keep them true
 
 ## Rules
 
