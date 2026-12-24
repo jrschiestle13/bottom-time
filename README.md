@@ -5,8 +5,39 @@
 A personal scuba dive log: a globe of everywhere you've dived, depth profiles and
 underwater routes from a dive computer, and QR codes for sharing dives with buddies.
 
-**Status:** early. Dives can be added, edited, browsed and searched; the plan for the rest is in [docs/](docs/) and the
+![The globe, with a list of places dived](docs/guide/globe.webp)
+
+| Every dive, by depth | Where the watch thinks you went |
+| :-- | :-- |
+| ![A list of dives under a row of columns, each as deep as the dive](docs/guide/dives.webp) | ![A route drawn on a satellite map of the coast](docs/guide/map.webp) |
+| **A dive, second by second** | **The watch and SSI, as one dive** |
+| ![The depth of one dive over time, with temperature and tank pressure](docs/guide/dive.webp) | ![Two records of a dive side by side, and buttons to say whether they are the same](docs/guide/compare.webp) |
+| **The route you swam** | **What you saw** |
+| ![A route inside a ring of marks, one for each moment and longer where it was deeper](docs/guide/dive-route.webp) | ![French angelfish, with a reference photo and the dive it was seen on](docs/guide/wildlife-one.webp) |
+
+<p>
+  <img src="docs/guide/phone-globe.webp" alt="The globe on a phone, with the list of places below it" width="32%" />
+  <img src="docs/guide/phone-dives.webp" alt="The columns and the list of dives on a phone" width="32%" />
+  <img src="docs/guide/phone-dive.webp" alt="One dive on a phone, with its depth over time" width="32%" />
+</p>
+
+The [user guide](docs/guide.md) shows everything it does. All the dives in the
+pictures are made up.
+
+**Status:** early, and not online anywhere yet. Importing and the QR codes work with made-up files, but haven't been
+tried with a real watch, a real SSI logbook or today's SSI app. What is still planned is in the [roadmap](docs/roadmap.md) and the
 [issues](https://github.com/jrschiestle13/bottom-time/issues).
+
+## Use it yourself
+
+**One deployment is for one person.** There is no shared site to sign up for. You put a copy on a Cloudflare account
+of your own, with your own login and your own database, and nobody else's copy has anything to do with yours.
+
+- **[Your own Bottom Time](docs/deploying.md)** takes you through it, from making the account to updating later. Nobody has followed it
+  from start to finish yet.
+- **Just looking?** Follow [Development](#development) below, which also fills it with made-up dives.
+- **Changes here never reach your copy by themselves.** You update it when you like. To have that
+  done for you, you'll need a fork, once [automatic deploys](https://github.com/jrschiestle13/bottom-time/issues/2) are there.
 
 ## Principles
 
@@ -20,11 +51,25 @@ underwater routes from a dive computer, and QR codes for sharing dives with budd
 Needs Node 22.22.2 or later. Everything runs on your own computer, with no account.
 
 ```bash
+git clone https://github.com/jrschiestle13/bottom-time.git
+```
+
+```bash
+cd bottom-time
+```
+
+```bash
 npm ci
 ```
 
 ```bash
 npm run dev
+```
+
+It starts empty. For some made-up dives, run this in a second terminal while that one keeps running:
+
+```bash
+npm run sample
 ```
 
 Cloudflare's tools, which the app is built with, report usage to Cloudflare under a random id. To stop that, set
@@ -34,7 +79,8 @@ Cloudflare's tools, which the app is built with, report usage to Cloudflare unde
 
 ## Docs
 
-- [Your own Bottom Time](docs/deploying.md): putting it online for yourself. One deployment is for one person
+- [User guide](docs/guide.md): what it does, with pictures
+- [Your own Bottom Time](docs/deploying.md): putting it online for yourself
 - [Architecture](docs/architecture.md): stack and the reasons for it
 - [Data model](docs/data-model.md): dives, sources and how imports merge
 - [Research](docs/research.md): Suunto and SSI formats, maps, reference images
@@ -57,4 +103,5 @@ Forks are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 [MIT](LICENSE), for the code. The [dive sites](data/dive-sites/README.md) that are suggested are
 © OpenDiving Commons contributors and © OpenStreetMap contributors, under the Open Database License. The satellite pictures on the map come from
-[EOX](https://cloudless.eox.at) and are free for non-commercial use only.
+[EOX](https://cloudless.eox.at) and are free for non-commercial use only. The [pictures](docs/guide) here show those maps and a photo of a
+fish, which keep [licences of their own](docs/guide.md#credits-for-the-pictures).

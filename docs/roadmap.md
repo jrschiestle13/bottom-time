@@ -14,6 +14,8 @@ depth and duration, so it can move up if there's a trip coming.
 
 ## What needs the owner
 
+This is about the maintainer's own deployment. Everyone else makes [their own](deploying.md).
+
 | What                                            | Blocks                  |
 | ----------------------------------------------- | ----------------------- |
 | Set up the Cloudflare account                   | Foundations             |
@@ -24,4 +26,4 @@ depth and duration, so it can move up if there's a trip coming.
 ## Not planned
 
 Decompression or gas planning (safety-critical, and the watch does it), direct Bluetooth download from
-the watch, social features, and accounts for other people.
+the watch, social features, and accounts for other people: each person has a deployment of their own.
