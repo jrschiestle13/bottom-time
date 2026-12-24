@@ -14,6 +14,7 @@ picture and a rule below disagree, the rule wins.** Known differences:
 - "Add dive" is drawn too short, and the slider too thin and rounded, for the touch and corner rules.
 - "Send to SSI" is drawn as a solid block. It is a secondary button, so it gets an outline.
 - The dial's deepest blues are brighter in the app: the drawn ones were too faint on black.
+- The live depth is drawn over the profile. It goes under it, where it never hides the water.
 
 | Screen | Desktop, dark | Phone, light |
 | --- | --- | --- |
@@ -122,7 +123,8 @@ other sizes. Long names step down, then wrap, with a line height of 1. They are 
 ## The instruments
 
 - **Water columns:** each dive hangs from the surface, as deep as it went.
-- **Profile:** water coloured by depth above a black seabed, full width, with the live depth over it.
+- **Profile:** water coloured by depth above a black seabed, full width, with the live depth under it, where
+  it never hides the water.
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned

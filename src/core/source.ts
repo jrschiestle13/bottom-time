@@ -47,26 +47,61 @@ const packedSchema = z
 export const sourceFilesSchema = z.strictObject({
   /** The file as it was imported, or the dive's part of one that holds many. */
   original: packedSchema,
-  /** What `Series` describes, if there was any. */
+  /** What `seriesSchema` describes, if there was any. */
   series: packedSchema.optional(),
 });
 export type SourceFiles = z.infer<typeof sourceFilesSchema>;
 
-/** Readings over time. Both lists are equally long; seconds count from the start of the dive. */
-export interface Readings {
-  seconds: number[];
-  values: number[];
-}
+/** One a second for two days. More would be too much to draw. */
+const MOST_READINGS = 200_000;
 
-/** Every reading an import had, in the app's own units. */
-export interface Series {
-  depthMeters?: Readings;
-  temperatureCelsius?: Readings;
+/**
+ * A list of numbers. It stops at the first wrong one: Zod's own list keeps a complaint about each, which
+ * takes all the memory there is when there are millions.
+ */
+const listOf = (accepts: (value: number) => boolean) =>
+  z.custom<number[]>(
+    (list) =>
+      Array.isArray(list) &&
+      list.length <= MOST_READINGS &&
+      list.every((value) => Number.isFinite(value) && accepts(value)),
+  );
+const anyNumber = () => true;
+const secondsSchema = listOf((second) => second >= 0).refine((seconds) =>
+  seconds.every((second, index) => second >= (seconds[index - 1] ?? 0)),
+);
+
+const sameLength = (...lists: number[][]) => new Set(lists.map((list) => list.length)).size === 1;
+
+/** Readings over time. Both lists are equally long; seconds count from the start of the dive. */
+const readingsOf = (accepts: (value: number) => boolean) =>
+  z
+    .strictObject({ seconds: secondsSchema, values: listOf(accepts) })
+    .refine(({ seconds, values }) => sameLength(seconds, values));
+export type Readings = z.infer<ReturnType<typeof readingsOf>>;
+
+/** Nobody has dived deeper than 332 m, and a sensor can read a little above the surface. */
+export const isDepth = (meters: number) => meters >= -10 && meters <= 500;
+
+/**
+ * Every reading an import had, in the app's own units. Checked when it is shown, because it is stored
+ * packed: a damaged backup mustn't take the page down.
+ */
+export const seriesSchema = z.strictObject({
+  depthMeters: readingsOf(isDepth).optional(),
+  temperatureCelsius: readingsOf(anyNumber).optional(),
   /** One for each tank with a transmitter, in the same order as the dive's tanks. */
-  tankBar?: Readings[];
+  tankBar: z
+    .custom<unknown[]>((tanks) => Array.isArray(tanks) && tanks.length <= 20)
+    .pipe(z.array(readingsOf(anyNumber)))
+    .optional(),
   /** Metres from the dive's position, as estimated by the watch. */
-  route?: { seconds: number[]; east: number[]; north: number[] };
-}
+  route: z
+    .strictObject({ seconds: secondsSchema, east: listOf(anyNumber), north: listOf(anyNumber) })
+    .refine(({ seconds, east, north }) => sameLength(seconds, east, north))
+    .optional(),
+});
+export type Series = z.infer<typeof seriesSchema>;
 
 /** A dive read from a file, before it is in the log. */
 export interface Found {

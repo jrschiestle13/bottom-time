@@ -6,6 +6,8 @@ describe("numbers for reading", () => {
     expect(format(18, "depth", "metric")).toBe("18.0 m");
     expect(format(18.29, "depth", "metric")).toBe("18.3 m");
     expect(format(18.29, "depth", "imperial")).toBe("60 ft");
+    expect(format(-0.04, "depth", "metric")).toBe("0.0 m");
+    expect(format(-0.4, "depth", "metric")).toBe("-0.4 m");
   });
 
   it("rounds what more decimals would only clutter", () => {
