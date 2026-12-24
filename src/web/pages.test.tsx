@@ -142,20 +142,33 @@ describe("editing a dive", () => {
     expect(screen.getByDisplayValue("Town Pier")).toBeTruthy();
   });
 
+  const warnsOnClosing = () => {
+    const closing = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(closing);
+    return closing.defaultPrevented;
+  };
+
   it("asks before leaving with unsaved changes, and not after saving", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = await edit();
     await user.click(screen.getByRole("link", { name: "Dives" }));
     expect(window.location.pathname).toBe("/dives/reef/edit");
-    const closing = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(closing);
-    expect(closing.defaultPrevented).toBe(true);
+    expect(warnsOnClosing()).toBe(true);
 
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await screen.findByRole("heading", { name: "Town Pier" });
+    expect(warnsOnClosing()).toBe(false);
     await user.click(screen.getByRole("link", { name: "Dives" }));
     expect(window.location.pathname).toBe("/dives");
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves without saving if that is confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = await edit();
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(window.location.pathname).toBe("/dives");
+    expect(sent("PUT")).toHaveLength(0);
   });
 });
 
@@ -174,6 +187,16 @@ describe("when the log can't be loaded", () => {
     const user = open(path);
     const button = await screen.findByRole("button", { name: "Try again" });
     await user.click(button);
+    await screen.findByText("Not now.");
+    // While it tries, a browser would take the focus from a disabled button. jsdom doesn't.
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    await user.keyboard("{Enter}");
+    expect(button.hasAttribute("disabled")).toBe(false);
+    release();
+    hold = undefined;
     await screen.findByText("Not now.");
     expect(document.activeElement).toBe(button);
 
