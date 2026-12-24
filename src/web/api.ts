@@ -3,6 +3,7 @@ import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
 import { hasLine } from "../core/profile";
 import {
+  alsoDifferent,
   type Series,
   type SourceFiles,
   type StoredDive,
@@ -59,7 +60,7 @@ export async function markDifferent(dive: StoredDive, other: StoredDive): Promis
   const { id, version, fields } = dive;
   const typed = {
     ...fields,
-    differentFrom: [...new Set([...(fields.differentFrom ?? []), other.id])],
+    differentFrom: alsoDifferent(fields.differentFrom, other.id),
   };
   const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
   return { ...dive, version: saved.version, fields: typed };

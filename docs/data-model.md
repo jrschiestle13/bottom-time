@@ -39,9 +39,9 @@ Combining moves the other dive's imports to the first, which keeps its id. What 
 wins, then what was typed for the other, then what the imports say. The other is kept whole under
 `combined`, with the fields it filled, so it can be taken out again; edits made in between stay with the
 first. If the other was a combined dive, taking it out gives that combined dive back.
-If a restored backup has brought another dive with its id, it gets a new one. A dive can name at most 100
-others, as parts or as different.
-Pairs that were turned down are kept under `differentFrom`.
+If a restored backup has brought another dive with its id, it gets a new one. If it has brought one import
+under two parts, that goes with the last of them to leave. Pairs that were turned down are kept under
+`differentFrom`. A dive can name at most 100 others in each; of the turned down ones the oldest makes room.
 
 ## In the database
 
