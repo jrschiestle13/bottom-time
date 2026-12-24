@@ -113,26 +113,6 @@
   letter-spacing: var(--track-name);
 }
 
-.form-suggestions,
-.form-suggestions ul {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A long one mustn't push the rest of the form away. */
-.form-suggestions .button {
-  display: block;
-  max-width: calc(100vw - 2 * var(--gutter));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .form details {
   margin-top: var(--space-5);
   border-top: 1px solid var(--line);

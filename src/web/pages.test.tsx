@@ -11,6 +11,11 @@ import { App } from "./App";
 
 let log: StoredDive[];
 let calls: string[];
+const siteTable = [
+  "name\tplace\tcountry\tlatitude\tlongitude\tother names",
+  "Salt Pier\tBonaire\tCaribbean Netherlands\t12.0836\t-68.2836\t",
+  "SS Thistlegorm\tSouth Sinai\tEgypt\t27.81409\t33.92005\t",
+].join("\n");
 /** What the log answers instead, for as long as it is set. */
 let instead: (() => Response | Promise<Response>) | undefined;
 /** Holds back answers until it is called. */
@@ -25,6 +30,7 @@ const dive = (id: string, fields: DiveFields): StoredDive => ({
 
 const answer = vi.fn(async (address: string, { method = "GET", body }: RequestInit = {}) => {
   calls.push(`${method} ${address}`);
+  if (address.endsWith(".tsv")) return new Response(siteTable);
   await hold;
   if (instead) return instead();
   const sent = body ? JSON.parse(String(body)) : undefined;
@@ -125,6 +131,35 @@ describe("adding a dive", () => {
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await waitFor(() => {
       expect(log[1]?.fields).toEqual({ siteName: "Salt Pier", place: "Bonaire" });
+    });
+  });
+});
+
+describe("the database of dive sites", () => {
+  it("fills in a site by its name, and keeps the place that was typed", async () => {
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Island, town or area"), "Red Sea");
+    await user.type(screen.getByLabelText("Dive site"), "thistle");
+    await user.click(await screen.findByRole("button", { name: /^SS Thistlegorm/ }));
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => {
+      expect(log[1]?.fields).toEqual({
+        siteName: "SS Thistlegorm",
+        place: "Red Sea",
+        country: "Egypt",
+        latitude: 27.81409,
+        longitude: 33.92005,
+      });
+    });
+  });
+
+  it("offers the sites around a dive that came without a name", async () => {
+    log = [dive("watch", { latitude: 12.0851, longitude: -68.2829, maxDepthMeters: 14 })];
+    const user = open("/dives/watch/edit");
+    await user.click(await screen.findByRole("button", { name: /^Salt Pier/ }));
+    await user.click(screen.getByRole("button", { name: "Save dive" }));
+    await waitFor(() => {
+      expect(log[0]?.fields).toMatchObject({ siteName: "Salt Pier", latitude: 12.0851 });
     });
   });
 });

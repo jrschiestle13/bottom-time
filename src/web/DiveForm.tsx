@@ -22,13 +22,16 @@ import {
   type TextKey,
   toDraft,
   undoPick,
+  withOwnPlace,
 } from "../core/draft";
-import { knownSites, labelOf } from "../core/places";
+import type { SiteFields } from "../core/places";
 import { unitFor } from "../core/units";
 import "./DiveForm.css";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import { NotFound } from "./NotFound";
+import { SiteSuggestions } from "./SiteSuggestions";
+import { Suggestions } from "./Suggestions";
 import { UnitsSwitch, useUnits } from "./units";
 
 interface PageProps {
@@ -161,11 +164,11 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const [naming, setNaming] = useState(false);
   const [picked, setPicked] = useState<Pick>();
   const others = dives.filter(({ id }) => id !== dive?.id);
-  const sites = naming ? knownSites(others, draft.texts.siteName) : [];
-  const sitesId = useId();
+  const { siteName, place, country } = draft.texts;
+  const latitude = draft.numbers.latitude.value;
+  const longitude = draft.numbers.longitude.value;
   const known = useMemo(() => animalsIn(dives), [dives]);
   const animals = knownAnimals(known, draft.texts.wildlife);
-  const animalsId = useId();
   const wildlifeBox = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
@@ -190,6 +193,21 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     setUnsaved(true);
     setNaming(key === "siteName");
     setErrors(({ [key]: _fixed, ...others }) => others);
+  };
+
+  const pickOne = (site: SiteFields, isFromDatabase: boolean) => {
+    const before = picked ? undoPick(draft, picked) : draft;
+    const chosen = isFromDatabase ? withOwnPlace(site, before) : site;
+    // Without a name, it was found by the position in the form.
+    const keeps = !siteName || keepsPosition(before, chosen, dive);
+    const next = pickSite(before, chosen, units, keeps);
+    change(next, "siteName");
+    setPicked({ before, after: next });
+    setNaming(false);
+    // The position is in there.
+    setOpen(open || usesMore(next));
+    setFilled(true);
+    form.current?.querySelector("textarea")?.focus();
   };
 
   // Take the reader to the first mistake, once it is on the page.
@@ -314,34 +332,19 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
             change(setText(before, "siteName", value), "siteName");
           },
         })}
-        {sites.length > 0 && (
-          <div className="field-wide form-suggestions">
-            <span id={sitesId}>Dived before:</span>
-            <ul aria-labelledby={sitesId}>
-              {sites.map((site) => (
-                <li key={[site.siteName, site.place, site.country].join("/")}>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => {
-                      const before = picked ? undoPick(draft, picked) : draft;
-                      const next = pickSite(before, site, units, keepsPosition(before, site, dive));
-                      change(next, "siteName");
-                      setPicked({ before, after: next });
-                      setNaming(false);
-                      // The position is in there.
-                      setOpen(open || usesMore(next));
-                      setFilled(true);
-                      form.current?.querySelector("textarea")?.focus();
-                    }}
-                  >
-                    {labelOf(site, sites)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <SiteSuggestions
+          fields={{
+            ...(siteName && { siteName }),
+            ...(place && { place }),
+            ...(country && { country }),
+            // While half typed, they are no number yet.
+            ...(Number.isFinite(latitude) && { latitude }),
+            ...(Number.isFinite(longitude) && { longitude }),
+          }}
+          typing={naming}
+          dives={others}
+          onPick={pickOne}
+        />
         {text("place", "Island, town or area")}
         {text("country", "Country")}
         <fieldset className="field-date">
@@ -400,26 +403,15 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           {text("buddies", "Buddies", { rows: 3, hint: "One on each line" })}
           {text("wildlife", "Seen", { box: wildlifeBox, rows: 3, hint: "One on each line" })}
           {animals.length > 0 && (
-            <div className="field-wide form-suggestions">
-              <span id={animalsId}>Seen before:</span>
-              <ul aria-labelledby={animalsId}>
-                {animals.map((name) => (
-                  <li key={name}>
-                    <button
-                      type="button"
-                      className="button"
-                      onClick={() => {
-                        const list = finishLast(draft.texts.wildlife, name);
-                        change(setText(draft, "wildlife", list), "wildlife");
-                        wildlifeBox.current?.focus();
-                      }}
-                    >
-                      {name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <Suggestions
+              title="Seen before:"
+              labels={animals}
+              onPick={(index) => {
+                const list = finishLast(draft.texts.wildlife, animals[index] ?? "");
+                change(setText(draft, "wildlife", list), "wildlife");
+                wildlifeBox.current?.focus();
+              }}
+            />
           )}
           {text("guide", "Guide")}
           {text("diveCenter", "Dive centre")}

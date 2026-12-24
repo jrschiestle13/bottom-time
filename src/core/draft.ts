@@ -289,6 +289,16 @@ export function pickSite(
   };
 }
 
+/**
+ * A site from the database, whose places are districts on a map, with the place that is already in the
+ * form: "Red Sea" stays, unless the country says that it is another.
+ */
+export function withOwnPlace(site: SiteFields, { texts }: Draft): SiteFields {
+  const { place, country } = texts;
+  if (!place || (country && site.country && plain(country) !== plain(site.country))) return site;
+  return { ...site, place, ...(country && { country }) };
+}
+
 /** A form before and after a site was picked. */
 export interface Pick {
   before: Draft;

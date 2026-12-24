@@ -28,7 +28,10 @@ const SAME_PLACE_KM = 50;
 /** Two dives are at the same site if they have the same name or none, and are closer than this. */
 export const SAME_SITE_KM = 0.3;
 
-export function positionOf({ longitude, latitude }: Dive): Position | undefined {
+export function positionOf({
+  longitude,
+  latitude,
+}: Pick<DiveFields, "longitude" | "latitude">): Position | undefined {
   return longitude === undefined || latitude === undefined ? undefined : [longitude, latitude];
 }
 
