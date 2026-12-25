@@ -158,7 +158,9 @@ export function ImportPage({ setUnsaved }: PageProps) {
   const toAdd = waiting.length - toUpdate;
 
   // Leaving would drop what was chosen here.
-  const wouldLose = busy || waiting.some(({ shared }) => !shared);
+  const isDone =
+    waiting.length === 0 && shown.some(({ state }) => ["added", "updated"].includes(state));
+  const wouldLose = (busy && !isDone) || waiting.some(({ shared }) => !shared);
   useEffect(() => {
     if (!wouldLose) return;
     setUnsaved(busy ? "Leave before this is done?" : "Leave without importing what you chose?");

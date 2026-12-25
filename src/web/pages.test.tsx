@@ -939,6 +939,37 @@ describe("choosing a file whose dive is in the log", () => {
     expect(sent("POST")).toEqual([]);
   });
 
+  it("asks before leaving only until all is added", async () => {
+    log = [];
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = open("/import");
+    await choose();
+    const button = await screen.findByRole("button", { name: "Add 1 dive" });
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledOnce();
+    // Once it is added, the log takes its time to load again.
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    answer.mockImplementation(async (address, init) => {
+      const response = await usual(address, init);
+      if (init?.method === "POST") instead = () => new Promise(() => {});
+      return response;
+    });
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    await user.click(button);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenLastCalledWith("Leave before this is done?");
+    release();
+    await user.click(await screen.findByRole("link", { name: "Go to your dives" }));
+    answer.mockImplementation(usual);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(window.location.pathname).toBe("/dives");
+  });
+
   it("offers it when the readings over time are all that differs", async () => {
     inLog();
     vi.spyOn(packing, "unpack").mockResolvedValue("{}");
