@@ -14,13 +14,17 @@ const COUNTRIES = new Map([
 ]);
 const CARIBBEAN_NETHERLANDS = ["Bonaire", "Saba", "Sint Eustatius"];
 
+/** Misspelled there, and better among the wrecks from NOAA. */
+const LEFT_OUT = "Paposse (Wrack)";
+
 /** The table is also a file of its own on every deployment, so its licence goes with it. */
 const NOTICE =
   "# © OpenDiving Commons contributors, © OpenStreetMap contributors. Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/";
 const HEADER = ["name", "place", "country", "latitude", "longitude", "other names"];
 
 /** One line for each site, so that a new copy shows what changed. */
-export function tableOf(records: SiteRecord[]): string {
+export function tableOf(all: SiteRecord[]): string {
+  const records = all.filter(({ properties }) => properties.name !== LEFT_OUT);
   const locations = records.map(({ properties }) =>
     oneLine(properties.location?.name ?? "").split(", "),
   );

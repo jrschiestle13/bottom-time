@@ -154,8 +154,8 @@ const everywhere = execFileSync("git", [
   .split("\0")
   // Another repository in here is listed as a folder.
   .filter((name) => statSync(name, { throwIfNoEntry: false })?.isFile())
-  // The public list of dive sites has most of the names there are.
-  .filter((name) => !name.startsWith("data/dive-sites/"))
+  // The public lists of dive sites and wrecks have most of the names there are.
+  .filter((name) => !name.startsWith("data/dive-sites/") && !name.startsWith("data/noaa-wrecks/"))
   .map((name) => ({ name, content: readFileSync(name, "utf8") }));
 /** Texts with a number in them, such as a serial number. Of a time only the day, since every second is in there. */
 const telling = new Map(

@@ -1,11 +1,12 @@
 # Dive sites
 
-`sites.tsv` holds the dive sites that Bottom Time suggests while you type: 4,266 of them, with their names,
+`sites.tsv` holds the dive sites that Bottom Time suggests while you type: 4,265 of them, with their names,
 where they are and their positions. **None of it is for navigation.**
 
 They come from [OpenDiving Commons](https://github.com/opendiving/opendiving-commons), as of 20 December 2026
 (commit `1794e893`). Changed here: one line for each site, five decimals, some names shortened, countries named as divers
-name them, and four sites left out that were there twice. Depths, the type of water, and the source and licence of each
+name them, and five sites left out: four that were there twice, and one
+that is among the wrecks. Depths, the type of water, and the source and licence of each
 single site are left out too, so look those up there.
 
 More wrecks in the United States come from a table of their own: see [noaa-wrecks](../noaa-wrecks/README.md).

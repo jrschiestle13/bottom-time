@@ -6,14 +6,11 @@ Alice C	Michigan	United States	45.99977	-83.89897
 Alindeska Sea	Washington	United States	47.98387	-122.24619	
 Alley Cat	Texas	United States	28.76021	-95.27191	
 Alva	Massachusetts	United States	41.55554	-69.90447	
-Anaconda	New Jersey	United States	39.96008	-75.10123	
 Andrea Doria	Massachusetts	United States	40.49013	-69.86744	
-Anglo African	Virginia	United States	37.05698	-75.89931	
 Anna A. Lennen	New Jersey	United States	38.84103	-74.92683	
 Annapolis	Rhode Island	United States	41.30086	-71.62514	
 Anne El	New Hampshire	United States	43.08603	-70.76242	
 Arco No. 8	Massachusetts	United States	42.38959	-70.91849	
-Ario	North Carolina	United States	34.3135	-76.45314	
 Atlantic Sun	Florida	United States	30.70722	-81.40497	
 Atlas	North Carolina	United States	34.5285	-76.2423	
 B. F. Macomber	Delaware	United States	38.81253	-75.07367	
@@ -46,7 +43,7 @@ Cape Fear	Rhode Island	United States	41.47469	-71.35114
 Capt J	Florida	United States	27.78344	-82.5594	
 Capt. Rick	Virginia	United States	36.79781	-75.49275	
 Captain Harry	Louisiana	United States	29.75021	-93.29472	
-Carl O	Puerto Rico	United States	18.46842	-66.13239	
+Carl O		Puerto Rico	18.46842	-66.13239	
 Carmina	Virginia	United States	36.95972	-76.02136	
 Carol A	Massachusetts	United States	42.30277	-70.91888	
 Carrier Dove	Georgia	United States	31.97673	-80.79629	
@@ -82,7 +79,7 @@ Don't Cha Know	Florida	United States	29.8584	-85.34851
 Dorothy	Virginia	United States	37.86012	-76.16147	
 Dottie	Maryland	United States	38.70681	-76.41602	
 Dragonet	Maryland	United States	38.34163	-76.30436	
-Dravo	US Virgin Islands	United States	18.32701	-64.95019	
+Dravo		U.S. Virgin Islands	18.32701	-64.95019	
 Dryland	New York	United States	40.45434	-73.80803	
 E. E. Simpson	Florida	United States	30.05358	-85.62158	
 Easy Eight	Washington	United States	48.16672	-123.20322	
@@ -102,16 +99,14 @@ Fenwick Island	North Carolina	United States	34.43711	-76.48992
 Fernstream	California	United States	37.82	-122.45908	
 Fina V	Texas	United States	28.59617	-96.56784	
 Florida	Virginia	United States	36.97157	-76.43818	
-French Kiss	US Virgin Islands	United States	18.33084	-64.93323	
+French Kiss		U.S. Virgin Islands	18.33084	-64.93323	
 G-1	Rhode Island	United States	41.49194	-71.35022	
 G. L. 78	New Jersey	United States	40.42736	-73.85225	
 G. W. King	Alaska	United States	60.22741	-147.7067	
-Gemini	Virginia	United States	37.05698	-75.89931	
 George Olson	Washington	United States	46.26852	-124.04008	
 Georgiana	South Carolina	United States	32.78017	-79.7603	
 Gloucester Queen	Massachusetts	United States	42.58009	-70.61949	
 Goodluck	Florida	United States	24.60324	-81.88694	
-Grace Ann	New Jersey	United States	39.95956	-75.10151	
 Grand Prize	Texas	United States	28.44986	-96.40084	
 Great White	Georgia	United States	31.92721	-80.90926	
 Grecian	Rhode Island	United States	41.07431	-71.53852	
@@ -137,7 +132,6 @@ James Sheridan	Connecticut	United States	41.221	-72.41189
 Jane & Flora	Massachusetts	United States	41.52354	-70.67749	
 Jessica Ann	Maine	United States	43.53522	-70.20392	
 John D. Gill	North Carolina	United States	33.86632	-77.4802	
-Johnson	Michigan	United States	45.02584	-83.34747	
 Kershaw	Massachusetts	United States	41.47961	-70.53369	
 King Corbia	New Jersey	United States	38.84522	-74.90075	
 Kingston Ceylonite	Virginia	United States	36.82722	-75.86839	
@@ -145,7 +139,7 @@ LCT 415	Georgia	United States	31.02153	-81.20834
 Lady Diane	New York	United States	40.86344	-73.77134	
 Lady Lynn	Massachusetts	United States	42.58535	-70.67504	
 Lake Crystal	Rhode Island	United States	41.26653	-71.77342	
-Lake Ellendale	Puerto Rico	United States	18.22144	-65.60081	
+Lake Ellendale		Puerto Rico	18.22144	-65.60081	
 Lake Hemlock	Connecticut	United States	41.1799	-72.52716	
 Larchmont	Rhode Island	United States	41.26647	-71.82124	
 Lenore	Texas	United States	27.9009	-96.47203	
@@ -163,7 +157,6 @@ Margaret P. Hanks	Virginia	United States	36.72853	-75.56917
 Marie J. Thompson	Florida	United States	24.58638	-81.80888	
 Marine Electric	Maryland	United States	37.88179	-74.77636	
 Marise	New York	United States	41.29871	-71.98665	
-Marlogo	US Virgin Islands	United States	18.32805	-64.96011	
 Mars 54	Delaware	United States	38.80815	-75.04837	
 Mary A. DeKnight	Maryland	United States	38.94099	-76.38664	
 Mary Arnold	Rhode Island	United States	41.33692	-71.63168	
@@ -175,7 +168,7 @@ Michael	Georgia	United States	31.0528	-81.22921
 Miss Jean	Maryland	United States	39.131	-76.24436	
 Miss Jennifer	Rhode Island	United States	41.19073	-71.44819	
 Miss Lee	Delaware	United States	39.05408	-75.34379	
-Miss Opportunity	US Virgin Islands	United States	18.32619	-64.99355	
+Miss Opportunity		U.S. Virgin Islands	18.32619	-64.99355	
 Mister Mike	Oregon	United States	46.25455	-124.0032	
 Mistletoe	New York	United States	40.53425	-73.84833	
 Mohawk	Delaware	United States	39.00259	-75.20517	
@@ -213,15 +206,14 @@ Port Hunter	Massachusetts	United States	41.49639	-70.55346
 Portland	North Carolina	United States	34.49259	-76.42996	
 Powell	North Carolina	United States	34.73686	-77.4403	
 Princess Kathleen	Alaska	United States	58.39519	-134.77927	
-Prock Barge 19	Puerto Rico	United States	18.46925	-66.13286	
+Prock Barge 19		Puerto Rico	18.46925	-66.13286	
 Progress	Rhode Island	United States	41.33598	-71.62996	
 Prosper	Washington	United States	48.12789	-123.45297	
 Prowler	Texas	United States	29.58311	-94.99619	
-Quest	US Virgin Islands	United States	18.3308	-64.93315	
+Quest		U.S. Virgin Islands	18.3308	-64.93315	
 Ramos	New Jersey	United States	40.42508	-73.90118	
 Ranger	North Carolina	United States	33.91208	-78.25837	
 Raritan	North Carolina	United States	33.54172	-77.94829	
-Ray Mar Houston	Alaska	United States	55.35722	-160.4724	
 Regal Sword	Massachusetts	United States	41.46852	-69.34822	
 Relief Lightship	New York	United States	40.45239	-73.81784	
 Restless	Massachusetts	United States	42.5001	-70.41615	
@@ -235,12 +227,10 @@ Salty Sea II	Virginia	United States	36.82932	-75.68976
 San Diego	New York	United States	40.54055	-73.0414	
 Sandy Hook	New York	United States	40.45927	-73.82483	
 Santore	Virginia	United States	36.89743	-75.78095	
-Scanlon	Michigan	United States	45.03479	-83.32677	
 Sea Cat	Florida	United States	28.64607	-80.81435	
 Sea Gull	Texas	United States	28.9696	-94.66055	
 Sea Lark	Louisiana	United States	29.66517	-93.30218	
 Seaconnet	Massachusetts	United States	41.36892	-71.00628	
-Seahawk	Alaska	United States	58.88172	-160.78443	
 Senateur Duhamel	North Carolina	United States	34.55095	-76.60128	
 Sevona	Wisconsin	United States	47.00796	-90.90205	
 Shark Barge	Florida	United States	30.58939	-81.14741	
@@ -265,7 +255,7 @@ Theresa I	New Jersey	United States	39.21033	-75.25377
 Thistleroy	North Carolina	United States	34.55733	-76.52714	
 Thumper	New York	United States	41.29822	-71.96872	
 Timrod	Massachusetts	United States	42.32964	-71.00262	
-Transcaribbean	Puerto Rico	United States	18.47297	-66.13291	
+Transcaribbean		Puerto Rico	18.47297	-66.13291	
 Two Myrtles	Michigan	United States	45.9993	-83.89921	
 U-853	Rhode Island	United States	41.22678	-71.41867	
 USS Bass	Rhode Island	United States	41.02394	-71.55135	
@@ -274,7 +264,7 @@ USS Milwaukee	California	United States	40.8123	-124.19683
 Val-Dee-Jo	New Jersey	United States	40.34913	-73.83242	
 Vamar	Florida	United States	29.89248	-85.4665	
 Vazlav Vorovsky	Washington	United States	46.26573	-124.04406	
-Victory	US Virgin Islands	United States	18.32685	-64.95027	
+Victory		U.S. Virgin Islands	18.32685	-64.95027	
 Vilco 22	Texas	United States	27.85005	-96.92967	
 Vina	Alaska	United States	56.79806	-135.18594	
 Vineyard Sound	Massachusetts	United States	41.39717	-71.01932	
@@ -283,7 +273,7 @@ Volund	New York	United States	41.22146	-72.05547
 W. Beaumont	Texas	United States	29.57454	-93.81794	
 W. E. Hutton	North Carolina	United States	34.49899	-76.89786	
 W. L. Steed	Maryland	United States	38.43061	-74.76795	
-WIT Shoal	US Virgin Islands	United States	18.31335	-65.04139	
+WIT Shoal		U.S. Virgin Islands	18.31335	-65.04139	
 Walter Graze	New Jersey	United States	39.21481	-75.25475	
 Washingtonian	Delaware	United States	38.45711	-74.78528	
 Wayne	New Jersey	United States	39.08365	-74.6294	

@@ -101,6 +101,6 @@ Forks are very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [MIT](LICENSE), for the code. The [dive sites](data/dive-sites/README.md) that are suggested are
-© OpenDiving Commons contributors and © OpenStreetMap contributors, under the Open Database License, and [more wrecks](data/noaa-wrecks/README.md) are from NOAA. The satellite pictures on the map come from
+© OpenDiving Commons contributors and © OpenStreetMap contributors, under the Open Database License, and [more wrecks](data/noaa-wrecks/README.md) are from NOAA, which puts its own data in the public domain. The satellite pictures on the map come from
 [EOX](https://cloudless.eox.at) and are free for non-commercial use only. The [pictures](docs/guide) here show those maps and a photo of a
 fish, which keep [licences of their own](docs/guide.md#credits-for-the-pictures).
