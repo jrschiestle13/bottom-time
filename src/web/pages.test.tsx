@@ -1118,6 +1118,40 @@ describe("a page that stays open", () => {
     await waitFor(() => expect(offer()).toBeTruthy());
   });
 
+  it("no longer says that it can't be had once it can", async () => {
+    latest = NEWER;
+    const user = open("/dives");
+    await waitFor(() => expect(offer()).toBeTruthy());
+    latest = undefined;
+    await user.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^Can't get/));
+    latest = NEWER;
+    comeBack(2);
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("There is a new version of Bottom Time."),
+    );
+  });
+
+  it("stays when an older question fails after a newer one was answered", async () => {
+    const usual = globalThis.fetch;
+    let fail = () => {};
+    globalThis.fetch = ((address: string, init?: RequestInit) => {
+      if (address !== "/version.txt") return usual(address, init);
+      globalThis.fetch = usual;
+      return new Promise((_, reject) => {
+        fail = () => reject(new TypeError("The connection is gone."));
+      });
+    }) as typeof fetch;
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    latest = NEWER;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(offer()).toBeTruthy());
+    fail();
+    await settle();
+    expect(offer()).toBeTruthy();
+  });
+
   it("can't drop the files chosen for an import without a question", async () => {
     const user = open("/import");
     const isAskedBefore = () => {

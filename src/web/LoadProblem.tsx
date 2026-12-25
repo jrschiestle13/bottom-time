@@ -47,7 +47,7 @@ export function LogNotice() {
         {heard}
         <Bar>
           {/* The dive form and the import page ask first if something would be lost. */}
-          <TryAgain problem={news} label="Reload" isSpoken retry={update} next="h1" />
+          <TryAgain problem={news} label="Reload" isSaidElsewhere retry={update} next="h1" />
         </Bar>
       </>
     );
@@ -91,12 +91,12 @@ interface Props {
   /** A selector of what to go to once it has worked. */
   next: string;
   label?: string;
-  /** Whether a screen reader hears the problem from somewhere else. */
-  isSpoken?: boolean;
+  /** Whether something else already says the problem to a screen reader. */
+  isSaidElsewhere?: boolean;
 }
 
-/** Says what couldn't be loaded, and keeps whoever presses the button where they are. */
-export function TryAgain({ problem, retry, next, label = "Try again", isSpoken }: Props) {
+/** Says what is wrong or new, and keeps whoever presses the button where they are. */
+export function TryAgain({ problem, retry, next, label = "Try again", isSaidElsewhere }: Props) {
   const [trying, setTrying] = useState(false);
   const isTrying = useRef(false);
   useEffect(() => {
@@ -118,7 +118,7 @@ export function TryAgain({ problem, retry, next, label = "Try again", isSpoken }
   );
 
   return (
-    <div role={isSpoken ? undefined : "alert"} className="notice">
+    <div role={isSaidElsewhere ? undefined : "alert"} className="notice">
       <p>{problem}</p>
       <button
         type="button"

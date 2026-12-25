@@ -32,12 +32,18 @@ export function useNewVersion() {
   /** Why it couldn't be reloaded. */
   const [problem, setProblem] = useState<string>();
   const asked = useRef(Number.NEGATIVE_INFINITY);
+  /** Counts the questions, since an older one can be answered last. */
+  const questions = useRef(0);
   useEffect(() => {
     if (!ownVersion()) return;
     const ask = async () => {
       if (document.visibilityState !== "visible" || Date.now() - asked.current < OFTEN) return;
       asked.current = Date.now();
-      setIsOutdated((await isOtherOnline()) ?? false);
+      const question = ++questions.current;
+      const isOther = await isOtherOnline();
+      if (question !== questions.current) return;
+      setIsOutdated(isOther ?? false);
+      setProblem(undefined);
     };
     ask();
     const hide = () => {
@@ -61,10 +67,14 @@ export function useNewVersion() {
   }, []);
   /** Only if it can be reached, or the page would be lost. */
   const update = useCallback(async () => {
+    const question = ++questions.current;
+    // So that a screen reader hears it again if it can't be had again.
+    setProblem(undefined);
     const isOther = await isOtherOnline();
-    setProblem(isOther === undefined ? "Can't get the new version right now." : undefined);
     if (isOther) window.location.reload();
-    else if (isOther === false) setIsOutdated(false);
+    if (question !== questions.current) return;
+    setProblem(isOther === undefined ? "Can't get the new version right now." : undefined);
+    if (isOther === false) setIsOutdated(false);
   }, []);
   return { isOutdated, problem, update };
 }
