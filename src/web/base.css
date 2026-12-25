@@ -55,7 +55,7 @@ a {
 /* Not `disabled`, which would take the focus away from the button just pressed. */
 .button[aria-disabled="true"] {
   cursor: default;
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
 /* A few words to pick one from: the chosen one is in ink, the others are muted. */

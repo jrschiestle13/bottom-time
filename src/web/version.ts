@@ -25,9 +25,10 @@ async function isOtherOnline(): Promise<boolean | undefined> {
 
 /**
  * Whether a newer version is online than the one this page was opened with, which it keeps until it is reloaded.
- * Also right after opening, because a browser can bring back an old page without asking for it.
+ * Also right after opening, because a browser can bring back an old page without asking for it. `mayLeave` asks first if
+ * reloading would lose something.
  */
-export function useNewVersion() {
+export function useNewVersion(mayLeave: () => boolean) {
   const [isOutdated, setIsOutdated] = useState(false);
   /** Why it couldn't be reloaded. */
   const [problem, setProblem] = useState<string>();
@@ -71,10 +72,10 @@ export function useNewVersion() {
     // So that a screen reader hears it again if it can't be had again.
     setProblem(undefined);
     const isOther = await isOtherOnline();
-    if (isOther) window.location.reload();
+    if (isOther && mayLeave()) window.location.reload();
     if (question !== questions.current) return;
     setProblem(isOther === undefined ? "Can't get the new version right now." : undefined);
     if (isOther === false) setIsOutdated(false);
-  }, []);
+  }, [mayLeave]);
   return { isOutdated, problem, update };
 }

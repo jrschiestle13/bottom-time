@@ -13,9 +13,9 @@ export function LoadProblem() {
 const NEW_VERSION = "There is a new version of Bottom Time.";
 
 /** At the foot of the screen on every page, so that it moves nothing while someone reads or types. */
-export function LogNotice() {
+export function LogNotice({ mayLeave }: { mayLeave: () => boolean }) {
   const { copyFrom, isLoggedOut, reload } = useLog();
-  const { isOutdated, problem, update } = useNewVersion();
+  const { isOutdated, problem, update } = useNewVersion(mayLeave);
   const when = copyFrom?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   if (isLoggedOut) {
     return (
@@ -46,7 +46,6 @@ export function LogNotice() {
       <>
         {heard}
         <Bar>
-          {/* The dive form and the import page ask first if something would be lost. */}
           <TryAgain problem={news} label="Reload" isSaidElsewhere retry={update} next="h1" />
         </Bar>
       </>

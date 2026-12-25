@@ -23,7 +23,14 @@ export function App() {
     unsaved.current = question;
   }, []);
 
-  // Links inside the app ask below. This covers closing or reloading the page.
+  const mayLeave = useCallback(() => {
+    if (unsaved.current && !window.confirm(unsaved.current)) return false;
+    unsaved.current = undefined;
+    return true;
+  }, []);
+
+  // Links inside the app ask by themselves. This covers closing the page, or reloading it in the browser. Safari on an
+  // iPhone may ignore it.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
       if (unsaved.current) event.preventDefault();
@@ -35,8 +42,9 @@ export function App() {
   return (
     <Router
       aroundNav={(navigate, to, options) => {
-        if (unsaved.current && !window.confirm(unsaved.current)) return;
-        unsaved.current = undefined;
+        // A link to the page that is open leaves nothing.
+        const isHere = to === window.location.pathname + window.location.search;
+        if (!isHere && !mayLeave()) return;
         navigate(to, options);
         // Going back restores the place by itself, and a filter replaces the address without moving.
         if (!options?.replace) window.scrollTo(0, 0);
@@ -67,7 +75,7 @@ export function App() {
                 <WildlifePage />
               </Route>
               <Route path="/import">
-                <ImportPage />
+                <ImportPage setUnsaved={setUnsaved} />
               </Route>
               <Route path="/backup">
                 <BackupPage />
@@ -83,7 +91,7 @@ export function App() {
               </Route>
             </Switch>
           </main>
-          <LogNotice />
+          <LogNotice mayLeave={mayLeave} />
           <Footer />
         </LogProvider>
       </UnitsProvider>
