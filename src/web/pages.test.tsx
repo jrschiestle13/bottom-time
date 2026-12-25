@@ -1099,7 +1099,37 @@ describe("a page that stays open", () => {
     // The connection is gone, but the browser hasn't noticed. Reloading would lose the page.
     latest = undefined;
     await user.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Can't get the new version right now."),
+    );
+    // The old version is back online, so there is nothing to reload for.
+    latest = OWN;
+    await user.click(screen.getByRole("button", { name: "Reload" }));
     await waitFor(() => expect(offer()).toBeNull());
+    expect(document.activeElement?.tagName).toBe("H1");
+  });
+
+  it("asks again as soon as the connection is back", async () => {
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    await settle();
+    latest = NEWER;
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(offer()).toBeTruthy());
+  });
+
+  it("can't drop the files chosen for an import without a question", async () => {
+    const user = open("/import");
+    const isAskedBefore = () => {
+      const closing = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(closing);
+      return closing.defaultPrevented;
+    };
+    await screen.findByRole("heading", { level: 1 });
+    expect(isAskedBefore()).toBe(false);
+    const chooser = document.querySelector<HTMLInputElement>("input[type=file]");
+    await user.upload(chooser as HTMLInputElement, new File([suuntoFile], "dive.json"));
+    await waitFor(() => expect(isAskedBefore()).toBe(true));
   });
 
   it("leaves the foot of the screen to a login that has run out", async () => {
