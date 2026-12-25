@@ -163,7 +163,7 @@ an import can be previewed before anything is saved.
   time the form or "Place them" needs them. They are searched in the browser, so nobody hears what is typed.
 - **It only suggests.** Choosing a site copies its name, place, country and position into the dive, which then
   stands on its own: a newer table never changes a dive.
-- Where it comes from, its licence and how it was made: [data/dive-sites](../data/dive-sites/README.md)
+- Where it comes from, its licence and how it is renewed, if it can be: [data/dive-sites](../data/dive-sites/README.md)
   and [data/noaa-wrecks](../data/noaa-wrecks/README.md).
 
 ### Searching for a place

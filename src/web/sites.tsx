@@ -5,12 +5,16 @@ import { type KnownSite, readSites } from "../core/sites";
 
 /** Kept for the next time, unless it failed. */
 let database: Promise<KnownSite[]> | undefined;
+const forget = (): KnownSite[] => {
+  database = undefined;
+  return [];
+};
 const loadSites = () => {
   // Two tables, because they are under different licences. The small one is an extra.
-  database ??= Promise.all([loadTable(sitesAddress), loadTable(wrecksAddress).catch(() => [])])
+  database ??= Promise.all([loadTable(sitesAddress), loadTable(wrecksAddress).catch(forget)])
     .then((tables) => tables.flat())
     .catch((error) => {
-      database = undefined;
+      forget();
       throw error;
     });
   return database;
