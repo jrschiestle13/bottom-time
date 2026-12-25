@@ -1266,7 +1266,23 @@ describe("the dives around one", () => {
     const user = await markAsTraining();
     log.splice(1, 1);
     await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
-    expect(await screen.findByText(/^Karpata, .* deleted somewhere else/)).toBeTruthy();
+    expect(await screen.findByText(/^Karpata, .* deleted somewhere else\.$/)).toBeTruthy();
+    // Nothing is left to ask about.
+    const close = await screen.findByRole("button", { name: "Close" });
+    expect(document.activeElement).toBe(close);
+    expect(screen.queryByText("The same for the dives around it?")).toBeNull();
+    await user.click(close);
+    expect(screen.queryByText(/deleted somewhere else/)).toBeNull();
+  });
+
+  it("can be filled in after one of them was deleted somewhere else", async () => {
+    log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
+    const user = await markAsTraining();
+    log.splice(1, 1);
+    await user.click(screen.getByRole("button", { name: "Fill in 2 dives" }));
+    expect(await screen.findByText(/^Karpata, .* Try again for the rest\.$/)).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText("Filled in 1 dive.")).toBeTruthy();
   });
 
   it("counts one whose answer was lost as filled in once it is tried again", async () => {
@@ -1306,6 +1322,24 @@ describe("the dives around one", () => {
     await waitFor(() => expect(log[1]?.fields.purpose).toBe("training"));
     await new Promise((done) => setTimeout(done, 20));
     expect(log[2]?.fields.purpose).toBeUndefined();
+  });
+
+  it("don't stop the next page from asking about what it has unsaved", async () => {
+    const user = await markAsTraining();
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    await user.click(screen.getByRole("link", { name: "Add dive" }));
+    await user.type(await screen.findByLabelText("Notes"), "Calm");
+    release();
+    await waitFor(() => expect(log[1]?.fields.purpose).toBe("training"));
+    await new Promise((done) => setTimeout(done, 20));
+    confirm.mockClear();
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith("Leave without saving this dive?");
   });
 
   it("says how far it came when the log can't be reached halfway", async () => {
