@@ -77,6 +77,7 @@ describe("ssiVisit", () => {
   it("is the dive's own import, for as long as the site keeps its name", () => {
     expect(visit(dive("a", {}, PIER))).toBe("import-a");
     expect(visit(dive("a", { siteName: "Karpata" }, PIER))).toBeUndefined();
+    expect(visit(dive("a", { latitude: -8.27, longitude: 115.59 }, PIER))).toBeUndefined();
     expect(visit(dive("a", {}, {}))).toBeUndefined();
     expect(visit(dive("a", {}, PIER, "suunto"))).toBeUndefined();
   });
@@ -89,6 +90,12 @@ describe("ssiVisit", () => {
     expect(visit(dive("a", { ...PIER, latitude: 13 }), other)).toBeUndefined();
     expect(visit(dive("a", { siteName: "Salt Pier", place: "bonaire" }), other)).toBe("import-b");
     expect(visit(dive("a", { siteName: "Salt Pier" }), other)).toBeUndefined();
+    const farther = dive("c", {}, { ...PIER, latitude: 12.09 });
+    expect(visit(dive("a", PIER), farther, other)).toBe("import-b");
+    const reef = { siteName: "House Reef", place: "Santa Maria" };
+    const portugal = dive("b", {}, { ...reef, country: "Portugal" });
+    expect(visit(dive("a", { ...reef, country: "Cape Verde" }), portugal)).toBeUndefined();
+    expect(visit(dive("a", reef), portugal)).toBe("import-b");
     expect(visit(dive("a", { ...PIER, siteName: "Karpata" }), other)).toBeUndefined();
   });
 });

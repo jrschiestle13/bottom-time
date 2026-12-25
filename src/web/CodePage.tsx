@@ -30,10 +30,10 @@ export function CodePage({ id }: { id: string }) {
 /** How long to look for the site before making do without. Someone may be waiting with a phone in hand. */
 const PATIENCE = 5000;
 
-/** SSI's number for the site of a dive. The code waits for it, because it mustn't change while someone scans it. */
-function useSsiSite(dive: Dive) {
-  const { dives = [] } = useLog();
-  const visit = ssiVisit(dive, dives)?.id;
+/**
+ * SSI's number for the site of an import. The code waits for it, because it mustn't change while someone scans it.
+ */
+function useSsiSite(visit: string | undefined) {
   const [found, setFound] = useState<{ visit: string; site: string | undefined }>();
   useEffect(() => {
     if (!visit) return;
@@ -52,14 +52,18 @@ function useSsiSite(dive: Dive) {
       stop.abort();
     };
   }, [visit]);
-  if (!visit) return { state: "none" as const };
-  if (found?.visit !== visit) return { state: "looking" as const };
-  return found.site ? { state: "found" as const, site: found.site } : { state: "failed" as const };
+  const isLooking = visit !== undefined && found?.visit !== visit;
+  const site = isLooking ? undefined : found?.site;
+  return { site, isLooking, hasFailed: visit !== undefined && !isLooking && !site };
 }
 
 function Code({ dive }: { dive: Dive }) {
   const [units] = useUnits();
-  const { state, site } = useSsiSite(dive);
+  const { dives = [] } = useLog();
+  const isPossible = "text" in ssiCode(dive);
+  const { site, isLooking, hasFailed } = useSsiSite(
+    isPossible ? ssiVisit(dive, dives)?.id : undefined,
+  );
   const code = ssiCode(dive, site);
   const { date, entryTime, durationSeconds, maxDepthMeters } = dive;
   const warm = (dive.minWaterTempCelsius ?? dive.maxWaterTempCelsius) !== undefined;
@@ -92,7 +96,7 @@ function Code({ dive }: { dive: Dive }) {
   }
   return (
     <div className="code">
-      {state === "looking" ? <div className="code-qr" /> : <QrCode text={code.text} />}
+      {isLooking ? <div className="code-qr" /> : <QrCode text={code.text} />}
       <div className="code-about">
         <p className="code-dive">
           {[
@@ -109,12 +113,14 @@ function Code({ dive }: { dive: Dive }) {
           Scan this with the QR scanner in the SSI app, on another phone. It adds the dive to the
           log of whoever scans it.
         </p>
-        <p className="code-small">
-          The code holds the {new Intl.ListFormat("en").format(held)}. No names, no position and no
-          notes.
-          {state === "failed" && " The dive site isn't in it, because it couldn't be looked up."}
-        </p>
         {back}
+        {/* Last, so that nothing moves when the site is found. */}
+        <p className="code-small" role="status">
+          {isLooking
+            ? "Looking up the dive site…"
+            : `The code holds the ${new Intl.ListFormat("en").format(held)}. ${site ? "No names" : "No names, no position"} and no notes.`}
+          {hasFailed && " The dive site isn't in it, because it couldn't be looked up."}
+        </p>
       </div>
     </div>
   );

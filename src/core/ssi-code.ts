@@ -1,6 +1,7 @@
 import type { Dive, DiveFields } from "./dive";
 import { plain } from "./logbook";
 import { distanceKm, positionOf } from "./places";
+import { SAME_KM } from "./sites";
 import type { Source } from "./source";
 
 /** One decimal if there is one, like the project this format was learned from. */
@@ -41,12 +42,9 @@ export function ssiCode(dive: DiveFields, site?: string): Code {
   return { text: ["dive", "noid", ...parts.map(([name, value]) => `${name}:${value}`)].join(";") };
 }
 
-/** Two dives at one site start farther apart than this only if the sites just share a name, like a house reef. */
-const SAME_NAME_KM = 2;
-
 /**
- * An import from SSI that says which of SSI's sites this dive was at: its own, or that of another dive there. None
- * once the site has another name than SSI gave it, since then it may be another site.
+ * An import from SSI that says which of SSI's sites this dive was at: its own, or that of the nearest other dive
+ * there. None once the site has another name or was moved, since then it may be another site.
  */
 export function ssiVisit(dive: Dive, dives: Dive[]): Source | undefined {
   const name = dive.siteName && plain(dive.siteName);
@@ -55,15 +53,24 @@ export function ssiVisit(dive: Dive, dives: Dive[]): Source | undefined {
     one.stored.sources.filter(
       ({ kind, fields }) => kind === "ssi" && fields.siteName && plain(fields.siteName) === name,
     );
-  return visits(dive)[0] ?? dives.flatMap(visits).find(({ fields }) => isThere(dive, fields));
+  const kmTo = ({ fields }: Source) => {
+    const [here, there] = [positionOf(dive), positionOf(fields)];
+    return here && there && distanceKm(here, there);
+  };
+  const own = visits(dive).find((visit) => (kmTo(visit) ?? 0) < SAME_KM);
+  if (own) return own;
+  return dives
+    .flatMap(visits)
+    .map((visit) => ({ visit, km: kmTo(visit) ?? (isSamePlace(dive, visit.fields) ? 0 : SAME_KM) }))
+    .filter(({ km }) => km < SAME_KM)
+    .toSorted((a, b) => a.km - b.km)[0]?.visit;
 }
 
-function isThere(dive: DiveFields, visit: DiveFields): boolean {
-  const [here, there] = [positionOf(dive), positionOf(visit)];
-  if (here && there) return distanceKm(here, there) < SAME_NAME_KM;
-  return (
-    dive.place !== undefined &&
-    visit.place !== undefined &&
-    plain(dive.place) === plain(visit.place)
-  );
+function isSamePlace(dive: DiveFields, visit: DiveFields): boolean {
+  const agree = (key: "place" | "country") => {
+    const [a, b] = [dive[key], visit[key]];
+    return a === undefined || b === undefined ? undefined : plain(a) === plain(b);
+  };
+  // There is a Santa Maria in many countries.
+  return agree("place") === true && agree("country") !== false;
 }

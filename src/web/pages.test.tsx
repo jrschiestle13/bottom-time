@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
@@ -1315,8 +1316,17 @@ describe("the code for SSI", () => {
     await screen.findByText(/45 min/);
     // It must not change while someone is scanning it.
     expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
+    expect(screen.getByText("Looking up the dive site…")).toBeTruthy();
     release();
-    expect(await screen.findByRole("img", { name: /QR code/ })).toBeTruthy();
+    const drawn = (await screen.findByRole("img", { name: /QR code/ })).querySelector("path");
+    const { data } = encode(
+      "dive;noid;dive_type:0;divetime:45;datetime:202403040910;depth_m:18.0;user_firstname:;user_lastname:;site:3314",
+      { ecc: "M", border: 4 },
+    );
+    const squares = data.flatMap((row, y) =>
+      row.flatMap((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : [])),
+    );
+    expect(drawn?.getAttribute("d")).toBe(squares.join(""));
     expect(screen.getByText(/SSI's number for the dive site/)).toBeTruthy();
     answer.mockImplementation(usual);
   });
