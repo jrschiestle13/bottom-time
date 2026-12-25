@@ -1,8 +1,12 @@
-import { Link } from "wouter";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Link, useLocation, useSearch } from "wouter";
+import { ALL_TRAITS, offersOf } from "../core/around";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
 import { positionOf } from "../core/places";
 import { format } from "../core/units";
+import { Around, askAround, traitsIn } from "./Around";
 import "./DivePage.css";
 import { known, purposeOf, type Rows, sectionsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
@@ -43,6 +47,15 @@ const METER = 12;
 
 function Details({ dive }: { dive: Dive }) {
   const [units] = useUnits();
+  const { dives = [] } = useLog();
+  const [, navigate] = useLocation();
+  const asked = traitsIn(useSearch());
+  const canAsk =
+    offersOf(dive, dives, asked).length === 0 && offersOf(dive, dives, ALL_TRAITS).length > 0;
+  /** What was filled in elsewhere, in words. */
+  const [done, setDone] = useState<string>();
+  const status = useRef<HTMLParagraphElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const { maxDepthMeters, durationSeconds, minWaterTempCelsius, notes, wildlife = [] } = dive;
   const [tank, ...otherTanks] = dive.tanks ?? [];
   const { startBar, endBar } = tank ?? {};
@@ -72,7 +85,9 @@ function Details({ dive }: { dive: Dive }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
-      <h1 className={`title ${titleClass(name)}`}>{name}</h1>
+      <h1 className={`title ${titleClass(name)}`} ref={heading} tabIndex={-1}>
+        {name}
+      </h1>
       <div className="dive-line">
         {dive.diveNumber !== undefined && <span>Dive {dive.diveNumber}</span>}
         {(dive.place || dive.country) && (
@@ -95,6 +110,26 @@ function Details({ dive }: { dive: Dive }) {
       </div>
 
       <LoadProblem />
+      {asked.length > 0 && (
+        <Around
+          key={asked.join()}
+          dive={dive}
+          traits={asked}
+          onClose={(message) => {
+            flushSync(() => {
+              setDone(message);
+              navigate(`/dives/${dive.id}`, { replace: true });
+            });
+            // The button that was pressed is gone.
+            (status.current ?? heading.current)?.focus();
+          }}
+        />
+      )}
+      {done && asked.length === 0 && (
+        <p className="around-done" role="status" ref={status} tabIndex={-1}>
+          {done}
+        </p>
+      )}
       {nothing && loading.series === null && (
         <p className="dive-nothing">Nothing else recorded. Edit it if more comes back to you.</p>
       )}
@@ -148,6 +183,13 @@ function Details({ dive }: { dive: Dive }) {
             </Link>
           </div>
         </Section>
+        {canAsk && (
+          <Section title="The same trip">
+            <Link href={askAround(dive.id, ALL_TRAITS)} className="button" replace>
+              Fill in the dives around it
+            </Link>
+          </Section>
+        )}
         <Origins dive={dive} />
       </div>
     </>

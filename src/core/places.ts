@@ -26,8 +26,8 @@ export interface Place {
   sites: Site[];
 }
 
-/** A dive with no place joins the nearest one, if that is closer than this. */
-const SAME_PLACE_KM = 50;
+/** A dive with no place joins the nearest one, if that is closer than this. Also how far a trip reaches. */
+export const SAME_PLACE_KM = 50;
 /** Two dives are at the same site if they have the same name or none, and are closer than this. */
 export const SAME_SITE_KM = 0.3;
 

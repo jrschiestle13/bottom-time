@@ -215,7 +215,8 @@ function explain(issue: z.core.$ZodIssue): string {
 
 /**
  * What usually stays the same from one dive of a trip to the next. Not the time offset: the form doesn't
- * show it, so a wrong one would go unnoticed when the place or date is changed.
+ * show it, so a wrong one would go unnoticed when the place or date is changed. `HOLDS_FOR_DAYS` in around.ts is
+ * stricter, because it is about dives that aren't in view.
  */
 export function sameTrip(last: DiveFields): DiveFields {
   const { date, place, country, waterType, weightKilograms, suit } = last;

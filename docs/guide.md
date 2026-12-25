@@ -71,6 +71,12 @@ Is yours missing? Type its name anyway, and it comes up next time.
 **Training or fun** marks the dives you made for a certification, with the course if you like. Once a dive is marked as training, the
 list of dives can show only those. Leave it open if you don't know: that isn't taken for fun.
 
+**After saving,** Bottom Time looks for dives up to three days before or after at the same place. If they lack something you just
+entered, such as training, the weights or the buddies, it asks whether to fill it in for them too. What usually goes for a whole trip, such as training or the buddies, starts out ticked for all of them, and the
+place, weights, suit, tank, entry and guide only for dives of the same day. Untick what doesn't apply, open a
+field to pick its dives one by one, or choose **Not now**. What you typed for those dives never changes. SSI marks every dive as fun unless told otherwise, so those are
+listed for training too, but only changed if you tick them. **Fill in the dives around it**, on a dive, asks again later.
+
 **Edit**, on a dive, opens the same form. Its **Save dive** button stays in view, so a small change takes no
 scrolling.
 

@@ -1,0 +1,72 @@
+.around {
+  padding: var(--space-4) var(--gutter);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.around h2 {
+  margin-bottom: var(--space-1);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.around .around-offers {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.around label,
+.around summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  overflow-wrap: anywhere;
+}
+
+.around label {
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.around label span {
+  min-width: 0;
+}
+
+.around input {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+  accent-color: var(--signal);
+}
+
+/* Under the name of the field, clear of its box. */
+.around details {
+  padding-left: calc(1.25em + var(--space-2));
+}
+
+.around summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.around summary::before {
+  content: "+";
+  width: var(--space-3);
+}
+
+.around details[open] summary::before {
+  content: "–";
+}
+
+.around-now {
+  display: block;
+  color: var(--muted);
+}
+
+.around [role="alert"] {
+  margin-bottom: var(--space-3);
+}
+
+.around-done {
+  padding: var(--space-2) var(--gutter);
+}

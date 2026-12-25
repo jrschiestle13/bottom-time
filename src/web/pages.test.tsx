@@ -1164,3 +1164,120 @@ describe("a dive from a watch", () => {
     expect(screen.queryByText(/Safety stop|No-deco|^Route/)).toBeNull();
   });
 });
+
+describe("the dives around one", () => {
+  const trip = { place: "Bonaire", country: "Caribbean Netherlands" };
+  beforeEach(() => {
+    log = [
+      dive("one", { ...trip, siteName: "Salt Pier", date: "2024-03-04" }),
+      dive("two", { ...trip, siteName: "Karpata", date: "2024-03-05", notes: "Windy" }),
+      dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05", purpose: "fun" }),
+      dive("late", { ...trip, siteName: "Something Special", date: "2024-03-20" }),
+    ];
+  });
+  const markAsTraining = async () => {
+    const user = open("/dives/one/edit");
+    await screen.findByDisplayValue("Salt Pier");
+    await user.selectOptions(screen.getByLabelText("Training or fun"), "training");
+    await user.type(await screen.findByLabelText("Course"), "Rescue Diver");
+    await user.click(saveAt("top"));
+    await screen.findByText("The same for the dives around it?");
+    return user;
+  };
+
+  it("get what was entered for it, once that is confirmed", async () => {
+    const user = await markAsTraining();
+    expect(sent("PUT")).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: "Training: Rescue Diver" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Oil Slick|Something Special/ })).toBeNull();
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    for (const box of screen.getAllByRole<HTMLInputElement>("checkbox")) {
+      expect(box.disabled).toBe(true);
+    }
+    release();
+    expect((await screen.findByText("Filled in 1 dive.")) === document.activeElement).toBe(true);
+    expect(log[1]?.fields).toEqual({
+      ...trip,
+      siteName: "Karpata",
+      date: "2024-03-05",
+      notes: "Windy",
+      purpose: "training",
+      course: "Rescue Diver",
+    });
+    expect(sent("PUT")).toHaveLength(2);
+    expect(window.location.search).toBe("");
+  });
+
+  it("stay as they are otherwise", async () => {
+    const user = await markAsTraining();
+    await user.click(screen.getByRole("checkbox", { name: /Karpata/ }));
+    await user.click(screen.getByRole("button", { name: "Fill in" }));
+    await user.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByText("The same for the dives around it?")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Salt Pier");
+    expect(sent("PUT")).toHaveLength(1);
+  });
+
+  it("aren't asked about when nothing was entered that they lack", async () => {
+    const user = open("/dives/one/edit");
+    await screen.findByDisplayValue("Salt Pier");
+    await user.type(screen.getByLabelText("Notes"), "Calm");
+    await user.click(saveAt("top"));
+    await waitFor(() => expect(window.location.pathname).toBe("/dives/one"));
+    expect(window.location.search).toBe("");
+    expect(screen.queryByText("The same for the dives around it?")).toBeNull();
+  });
+
+  it("can be filled in later, leaving out a field", async () => {
+    log[0] = dive("one", { ...log[0]?.fields, weightKilograms: 6, waterType: "salt" });
+    const user = open("/dives/one");
+    await user.click(await screen.findByRole("link", { name: "Fill in the dives around it" }));
+    // Weight changes from day to day, so that is for the diver to say.
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Weight: 6 kg" });
+    expect(box.checked).toBe(false);
+    await user.click(box);
+    await user.click(screen.getByLabelText("Weight: 6 kg, 2 of 2 dives"));
+    const oilSlick = screen.getAllByRole("checkbox", { name: /Oil Slick/ });
+    await user.click(oilSlick.at(-1) as HTMLElement);
+    expect(box.indeterminate).toBe(true);
+    await user.click(screen.getByRole("checkbox", { name: "Water: Salt" }));
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    await screen.findByText("Filled in 1 dive.");
+    expect(log[1]?.fields.weightKilograms).toBe(6);
+    expect(log[1]?.fields.waterType).toBeUndefined();
+  });
+
+  it("says why nothing was saved when it was filled in somewhere else meanwhile", async () => {
+    const user = await markAsTraining();
+    log[1] = {
+      ...dive("two", { ...log[1]?.fields, purpose: "training", course: "X" }),
+      version: 2,
+    };
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText(/^Karpata, .* changed somewhere else/)).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("says how far it came when the log can't be reached halfway", async () => {
+    log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
+    const user = await markAsTraining();
+    const fails = [false, true];
+    const usual = answer.getMockImplementation();
+    answer.mockImplementation(async (address, init) =>
+      init?.method === "PUT" && fails.shift()
+        ? Response.json({ error: "Out of order." }, { status: 500 })
+        : (usual as NonNullable<typeof usual>)(address, init),
+    );
+    await user.click(screen.getByRole("button", { name: "Fill in 2 dives" }));
+    const alert = await screen.findByText(/Filled in 1 of 2 dives/);
+    answer.mockImplementation(usual as NonNullable<typeof usual>);
+    expect(alert.textContent).toContain("Out of order.");
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    await screen.findByText("Filled in 2 dives.");
+    expect(log.filter(({ fields }) => fields.purpose === "training")).toHaveLength(3);
+  });
+});
