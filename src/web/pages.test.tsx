@@ -1281,3 +1281,50 @@ describe("the dives around one", () => {
     expect(log.filter(({ fields }) => fields.purpose === "training")).toHaveLength(3);
   });
 });
+
+describe("the code for SSI", () => {
+  const fields = { siteName: "Salt Pier", place: "Bonaire" };
+  const told = {
+    ...fields,
+    date: "2024-03-04",
+    entryTime: "09:10",
+    durationSeconds: 2700,
+    maxDepthMeters: 18,
+  };
+  beforeEach(() => {
+    const source = { id: "ssi-1", kind: "ssi", key: "1", fields: told } as const;
+    log = [{ id: "pier", version: 1, fields: {}, sources: [source] }];
+  });
+
+  it("has SSI's number for the site, and says so", async () => {
+    vi.spyOn(packing, "unpack").mockResolvedValue(
+      JSON.stringify({ dive: { odin_user_log_dive_sites_id: 3314 } }),
+    );
+    let release = () => {};
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    const sources = new Promise<void>((done) => {
+      release = done;
+    });
+    answer.mockImplementation(async (address, init) => {
+      if (address.includes("/sources/")) await sources;
+      return usual(address, init);
+    });
+    open("/dives/pier/code");
+    await screen.findByText(/45 min/);
+    // It must not change while someone is scanning it.
+    expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
+    release();
+    expect(await screen.findByRole("img", { name: /QR code/ })).toBeTruthy();
+    expect(screen.getByText(/SSI's number for the dive site/)).toBeTruthy();
+    answer.mockImplementation(usual);
+  });
+
+  it("comes without the site if that can't be looked up", async () => {
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("Damaged"));
+    open("/dives/pier/code");
+    expect(await screen.findByRole("img", { name: /QR code/ })).toBeTruthy();
+    expect(screen.getByText(/couldn't be looked up/)).toBeTruthy();
+  });
+});

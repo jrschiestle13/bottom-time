@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { encode } from "uqr";
 import { Link } from "wouter";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
-import { ssiCode } from "../core/ssi-code";
+import { ssiCode, ssiVisit } from "../core/ssi-code";
 import { format } from "../core/units";
+import { fetchSsiSite } from "./api";
 import "./CodePage.css";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
@@ -25,11 +27,50 @@ export function CodePage({ id }: { id: string }) {
   );
 }
 
+/** How long to look for the site before making do without. Someone may be waiting with a phone in hand. */
+const PATIENCE = 5000;
+
+/** SSI's number for the site of a dive. The code waits for it, because it mustn't change while someone scans it. */
+function useSsiSite(dive: Dive) {
+  const { dives = [] } = useLog();
+  const visit = ssiVisit(dive, dives)?.id;
+  const [found, setFound] = useState<{ visit: string; site: string | undefined }>();
+  useEffect(() => {
+    if (!visit) return;
+    const stop = new AbortController();
+    let isGone = false;
+    const timer = setTimeout(() => stop.abort(), PATIENCE);
+    fetchSsiSite(visit, stop.signal)
+      .catch(() => undefined)
+      .then((site) => {
+        clearTimeout(timer);
+        if (!isGone) setFound({ visit, site });
+      });
+    return () => {
+      isGone = true;
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [visit]);
+  if (!visit) return { state: "none" as const };
+  if (found?.visit !== visit) return { state: "looking" as const };
+  return found.site ? { state: "found" as const, site: found.site } : { state: "failed" as const };
+}
+
 function Code({ dive }: { dive: Dive }) {
   const [units] = useUnits();
-  const code = ssiCode(dive);
+  const { state, site } = useSsiSite(dive);
+  const code = ssiCode(dive, site);
   const { date, entryTime, durationSeconds, maxDepthMeters } = dive;
   const warm = (dive.minWaterTempCelsius ?? dive.maxWaterTempCelsius) !== undefined;
+  const held = [
+    "date",
+    "time",
+    "dive time",
+    "depth",
+    ...(warm ? ["water temperature"] : []),
+    ...(site ? ["SSI's number for the dive site"] : []),
+  ];
   const back = (
     <Link href={`/dives/${dive.id}`} className="button">
       Back to the dive
@@ -51,7 +92,7 @@ function Code({ dive }: { dive: Dive }) {
   }
   return (
     <div className="code">
-      <QrCode text={code.text} />
+      {state === "looking" ? <div className="code-qr" /> : <QrCode text={code.text} />}
       <div className="code-about">
         <p className="code-dive">
           {[
@@ -69,9 +110,9 @@ function Code({ dive }: { dive: Dive }) {
           log of whoever scans it.
         </p>
         <p className="code-small">
-          The code holds the date, time, dive time
-          {warm ? ", depth and water temperature" : " and depth"}. No names, no position and no
+          The code holds the {new Intl.ListFormat("en").format(held)}. No names, no position and no
           notes.
+          {state === "failed" && " The dive site isn't in it, because it couldn't be looked up."}
         </p>
         {back}
       </div>

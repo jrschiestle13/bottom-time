@@ -150,6 +150,8 @@ You can look up which species it is at [iNaturalist](https://www.inaturalist.org
 
 **Send to SSI**, on a dive, shows a code. Scan it with the SSI app on another phone, and the dive is in that logbook: yours
 or a buddy's. It holds the date, times, depth and temperature, and no names, position or notes.
+If the dive came from SSI, or you have one from SSI at the same site, SSI fills in the dive site too.
+
 SSI needs a full date, a start time, a dive time and a depth, so a dive without those has no code.
 
 It works with the SSI app of December 2026.
