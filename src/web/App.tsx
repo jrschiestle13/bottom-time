@@ -17,10 +17,10 @@ import { UnitsProvider } from "./units";
 import { WildlifePage } from "./wildlife/WildlifePage";
 
 export function App() {
-  // Set while a form holds changes that aren't saved yet.
-  const unsaved = useRef(false);
-  const setUnsaved = useCallback((value: boolean) => {
-    unsaved.current = value;
+  // What to ask before leaving, while a page has something that isn't saved yet.
+  const unsaved = useRef<string>(undefined);
+  const setUnsaved = useCallback((question: string | undefined) => {
+    unsaved.current = question;
   }, []);
 
   // Links inside the app ask below. This covers closing or reloading the page.
@@ -35,8 +35,8 @@ export function App() {
   return (
     <Router
       aroundNav={(navigate, to, options) => {
-        if (unsaved.current && !window.confirm("Leave without saving this dive?")) return;
-        unsaved.current = false;
+        if (unsaved.current && !window.confirm(unsaved.current)) return;
+        unsaved.current = undefined;
         navigate(to, options);
         // Going back restores the place by itself, and a filter replaces the address without moving.
         if (!options?.replace) window.scrollTo(0, 0);
@@ -60,7 +60,9 @@ export function App() {
               <Route path="/dives/:id/edit">
                 {({ id }) => <EditDivePage key={id} id={id} setUnsaved={setUnsaved} />}
               </Route>
-              <Route path="/dives/:id">{({ id }) => <DivePage id={id} />}</Route>
+              <Route path="/dives/:id">
+                {({ id }) => <DivePage id={id} setUnsaved={setUnsaved} />}
+              </Route>
               <Route path="/wildlife">
                 <WildlifePage />
               </Route>
