@@ -173,6 +173,18 @@ SSI's and PADI's lists of dive sites aren't open. What is, looked at in December
 It is thin in some well-known places: Sipadan and the German Channel in Palau are missing, and it says nothing
 about which sites are well known. Anyone can add a site at [opendiving.app](https://opendiving.app).
 
+Few wrecks and artificial reefs off most US states are in it. Where more could come from, looked at in December 2026:
+
+| Source | What is in it | Verdict |
+| --- | --- | --- |
+| NOAA's list of wrecks (AWOIS), up to 2016 | 6,222 wrecks, 2,382 with a name. 444 of those have a precise position, such as the Andrea Doria and U-853, and only 14 of the 444 share a name with a site we have | **The best one, but withdrawn.** A federal work, so in the public domain in the US. NOAA has [retired it](https://nauticalcharts.noaa.gov/data/wrecks-and-obstructions.html), and its [later edition](https://www.fisheries.noaa.gov/inport/item/70439) is no longer at the address in its record. The counts are from a copy that a company put online, which says nothing about its origin |
+| NOAA's nautical charts, by way of ENC Direct | All charted wrecks | Not looked at. NOAA points there instead of its list |
+| [NOAA's artificial reefs](https://www.fisheries.noaa.gov/inport/item/54191) | Reefs from the states' lists | Not used. It names no licence, only "for coastal and ocean planning", and the lists belong to the states |
+| The states' own lists | Reefs and wrecks with positions | Not used, except Florida's by way of OpenDiving Commons. Those looked at don't say that they may be passed on, so each state would have to be asked |
+
+The other names in NOAA's list would do harm: most of their positions are rough, and many are ships that nobody has found.
+If the list is ever used, then only with a precise position, and best in OpenDiving Commons, where others gain from it.
+
 ## Reference images
 
 - **Wildlife:** iNaturalist has species search and photos, each with its own licence. Many are
