@@ -24,7 +24,7 @@ export const SAME_KM = 2;
 
 const HEADER = ["name", "place", "country", "latitude", "longitude", "other names"].join("\t");
 
-/** Reads `data/dive-sites/sites.tsv`. Throws for anything else, such as a page that says it isn't there. */
+/** Reads `data/dive-sites/sites.tsv` or `data/noaa-wrecks/wrecks.tsv`. Throws for anything else, such as a page that says it isn't there. */
 export function readSites(table: string): KnownSite[] {
   const lines = table.split("\n");
   const header = lines.indexOf(HEADER);

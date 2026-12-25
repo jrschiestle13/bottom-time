@@ -66,6 +66,7 @@ Type what you remember. While you type the site, your own sites come up, and kno
 ![Adding a dive, with suggestions for the site](guide/add.webp)
 
 The database is [OpenDiving Commons](https://github.com/opendiving/opendiving-commons), with sites from OpenStreetMap.
+Wrecks in the United States are also from [NOAA](../data/noaa-wrecks/README.md).
 Is yours missing? Type its name anyway, and it comes up next time.
 
 **Training or fun** marks the dives you made for a certification, with the course if you like. Once a dive is marked as training, the

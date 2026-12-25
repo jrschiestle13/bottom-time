@@ -8,6 +8,8 @@ They come from [OpenDiving Commons](https://github.com/opendiving/opendiving-com
 name them, and four sites left out that were there twice. Depths, the type of water, and the source and licence of each
 single site are left out too, so look those up there.
 
+More wrecks in the United States come from a table of their own: see [noaa-wrecks](../noaa-wrecks/README.md).
+
 ## Licence
 
 **This folder is not under the MIT licence of the rest.** The table is a database under the

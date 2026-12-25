@@ -171,3 +171,32 @@ describe("sites near a dive", () => {
     expect(isAmong(pier, [{ siteName: "Salt Pier" }])).toBe(false);
   });
 });
+
+describe("the wrecks from NOAA", () => {
+  const wrecks = readSites(readFileSync("data/noaa-wrecks/wrecks.tsv", "utf8"));
+  const sites = readSites(readFileSync("data/dive-sites/sites.tsv", "utf8"));
+
+  it("are as many as their description says, each with a state and a position", () => {
+    const about = readFileSync("data/noaa-wrecks/README.md", "utf8");
+    expect(about).toContain(` ${wrecks.length} wrecks `);
+    for (const { siteName, place, country, latitude, longitude } of wrecks) {
+      expect(siteName).not.toBe("");
+      expect(place).toBeTruthy();
+      expect(country).toBe("United States");
+      expect(latitude).toBeGreaterThan(17);
+      expect(latitude).toBeLessThan(72);
+      expect(longitude).toBeGreaterThan(-180);
+      expect(longitude).toBeLessThan(-64);
+    }
+  });
+
+  it("come up next to the dive sites, once each", () => {
+    const labels = (typed: string) => {
+      const found = searchSites([...sites, ...wrecks], typed, {});
+      return labelsFor(found, typed);
+    };
+    expect(labels("andrea doria")).toEqual(["Andrea Doria, Massachusetts, United States"]);
+    expect(labels("sugar boat")).toEqual(["Thames (Sugar Boat), Connecticut, United States"]);
+    expect(labels("u-352")).toHaveLength(1);
+  });
+});

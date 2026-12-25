@@ -1,22 +1,26 @@
 import { useEffect, useState } from "react";
 import sitesAddress from "../../data/dive-sites/sites.tsv?url";
+import wrecksAddress from "../../data/noaa-wrecks/wrecks.tsv?url";
 import { type KnownSite, readSites } from "../core/sites";
 
 /** Kept for the next time, unless it failed. */
 let database: Promise<KnownSite[]> | undefined;
 const loadSites = () => {
-  database ??= fetch(sitesAddress)
-    .then((response) => {
-      if (!response.ok) throw new Error("The dive sites didn't load.");
-      return response.text();
-    })
-    .then(readSites)
+  // Two tables, because they are under different licences.
+  database ??= Promise.all([sitesAddress, wrecksAddress].map(loadTable))
+    .then((tables) => tables.flat())
     .catch((error) => {
       database = undefined;
       throw error;
     });
   return database;
 };
+
+async function loadTable(address: string): Promise<KnownSite[]> {
+  const response = await fetch(address);
+  if (!response.ok) throw new Error("The dive sites didn't load.");
+  return readSites(await response.text());
+}
 
 /** The database of dive sites, once `wanted`. Empty if it can't be had, since everything works without it. */
 export function useSites(wanted: boolean): KnownSite[] | undefined {
@@ -34,6 +38,6 @@ export const SiteCredits = () => (
     target="_blank"
     rel="noreferrer"
   >
-    © OpenDiving Commons, OpenStreetMap contributors (ODbL)
+    © OpenDiving Commons, OpenStreetMap contributors (ODbL), wrecks from NOAA
   </a>
 );
