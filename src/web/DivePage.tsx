@@ -7,6 +7,7 @@ import type { Dive } from "../core/dive";
 import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import { Around, askAround, traitsIn } from "./Around";
+import type { PageProps } from "./DiveForm";
 import "./DivePage.css";
 import { known, purposeOf, type Rows, sectionsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
@@ -20,10 +21,10 @@ import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 import { animalLink } from "./wildlife/WildlifePage";
 
-export function DivePage({ id }: { id: string }) {
+export function DivePage({ id, setUnsaved }: PageProps & { id: string }) {
   const { dives, problem } = useLog();
   const dive = dives?.find((other) => other.id === id);
-  if (dive) return <Details key={dive.id} dive={dive} />;
+  if (dive) return <Details key={dive.id} dive={dive} setUnsaved={setUnsaved} />;
   if (dives) return <NotFound />;
   return (
     <>
@@ -45,7 +46,7 @@ function titleClass(name: string) {
 const TALLEST = 420;
 const METER = 12;
 
-function Details({ dive }: { dive: Dive }) {
+function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   const [units] = useUnits();
   const { dives = [] } = useLog();
   const [, navigate] = useLocation();
@@ -115,6 +116,7 @@ function Details({ dive }: { dive: Dive }) {
           key={asked.join()}
           dive={dive}
           traits={asked}
+          setUnsaved={setUnsaved}
           onClose={(message) => {
             flushSync(() => {
               setDone(message);
