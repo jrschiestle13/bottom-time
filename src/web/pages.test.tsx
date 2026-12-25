@@ -1167,6 +1167,27 @@ describe("a page that stays open", () => {
     await waitFor(() => expect(isAskedBefore()).toBe(true));
   });
 
+  it("asks once before Reload drops what isn't saved", async () => {
+    latest = NEWER;
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const isAskedByBrowser = () => {
+      const closing = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(closing);
+      return closing.defaultPrevented;
+    };
+    const user = open("/dives/new");
+    await user.type(await screen.findByLabelText("Notes"), "Calm");
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith("Leave without saving this dive?"));
+    expect(isAskedByBrowser()).toBe(true);
+    // This stand-in for a browser can't reload, and only says so.
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    confirm.mockReturnValue(true);
+    await user.click(await screen.findByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    expect(isAskedByBrowser()).toBe(false);
+  });
+
   it("leaves the foot of the screen to a login that has run out", async () => {
     latest = NEWER;
     instead = () => Response.json({ error: "Log in." }, { status: 401 });

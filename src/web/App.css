@@ -100,6 +100,12 @@
   padding: var(--space-2) var(--gutter);
 }
 
+/* As wide while it says "Trying…", so that it stays where it is. */
+.log-notice .button {
+  min-width: 6.5em;
+  text-align: center;
+}
+
 @media (max-width: 700px) {
   /* Beside the button for as long as there is room for a few words. */
   .log-notice p {

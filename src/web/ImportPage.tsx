@@ -8,6 +8,7 @@ import { matchImports } from "../core/reimport";
 import { carriersOf, type Found, type Source, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
 import { addDives, compareReadings, hasReadings, replaceImport } from "./api";
+import type { PageProps } from "./DiveForm";
 import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
@@ -82,7 +83,7 @@ async function readItems(file: File, path: string | undefined, seen: Set<string>
   });
 }
 
-export function ImportPage() {
+export function ImportPage({ setUnsaved }: PageProps) {
   const { dives, problem, isLoggedOut, copyFrom, ready, reload } = useLog();
   const [items, setItems] = useState<Item[]>([]);
   const [failure, setFailure] = useState<string>();
@@ -156,14 +157,13 @@ export function ImportPage() {
   const toUpdate = waiting.filter(({ replaces }) => replaces).length;
   const toAdd = waiting.length - toUpdate;
 
-  // Reloading would drop what was chosen here.
+  // Leaving would drop what was chosen here.
   const wouldLose = busy || waiting.some(({ shared }) => !shared);
   useEffect(() => {
     if (!wouldLose) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [wouldLose]);
+    setUnsaved("Leave without importing what you chose?");
+    return () => setUnsaved(undefined);
+  }, [wouldLose, setUnsaved]);
 
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);
