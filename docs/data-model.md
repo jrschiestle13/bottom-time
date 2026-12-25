@@ -29,7 +29,8 @@ so `formerKey` finds those too (`src/core/reimport.ts`). Dives at the same time 
 time don't tell which is which, the app asks: it leaves the dive out, says why, and offers to take it in anyway. It asks
 the same of every new dive from SSI while such an old import is left that no dive in the file explains, since even the
 date can have been corrected; of a match by time alone where the rest differs; of a file that lacks something the log
-has; and if the readings couldn't be compared. What was typed stays, as always.
+has; and if the readings couldn't be compared. If a match by time alone has a dive like it in the file, with the same
+date, site, depth and dive time, it asks about both. What was typed stays, as always.
 
 Some things are taken together: a date with its time and offset, a latitude with its longitude, and training with its course. Tanks
 are matched by their order, and each detail of a tank is taken separately, because the watch knows the

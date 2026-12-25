@@ -105,7 +105,7 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   It asks to log in again, in a window of its own so that nothing typed is lost, and doesn't bring up the copy. A copy
   that is already on the screen stays.
 - **Shared files** arrive as a POST to `/share`, which only the service worker answers. It holds them on the device until
-  they are added or left out, by the owner or by the app, also through a login. Another website could send files there too, so nothing is added
+  they are added or left out, also through a login. One that the app left out with a question waits for the answer. Another website could send files there too, so nothing is added
   before the owner says so, any of them can be left out, and at most 50 files and 20 MB wait, the newest ones. One larger than 5 MB
   isn't taken this way, nor an SSI export, since a small one can unfold into more than a browser can hold. One that the page didn't get through isn't tried again. After a day they are
   dropped the next time the app opens.

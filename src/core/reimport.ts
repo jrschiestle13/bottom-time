@@ -15,7 +15,7 @@ export type Match =
   | {
       before: Source;
       isCurrent: boolean;
-      /** Only the time says that it is the same dive, and nothing else that is known does. */
+      /** Only the time says that it is the same dive, or it may as well be another one of that day. */
       isDoubtful: boolean;
       lacksSome: boolean;
     }
@@ -66,6 +66,21 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
       const [before, other] = oldsBy.get(known) ?? [];
       if (known && found && !rival && before && !other) match(found, before);
     }
+  }
+
+  // The time of either may have been corrected since, so a dive like it on the same day may be the one.
+  const dayOf = ({ date, ...fields }: DiveFields) => date && `${date} ${traits(fields)}`;
+  const rivalsOf = groupBy(
+    left.filter((found) => !matches.has(found)),
+    ({ source }) => dayOf(source.fields),
+  );
+  for (const [found, known] of [...matches]) {
+    if (known === "unsure" || !isByTime(known.before) || !left.includes(found)) continue;
+    const day = dayOf(found.source.fields);
+    const rivals = (day && rivalsOf.get(day)) || [];
+    if (rivals.length === 0) continue;
+    matches.set(found, { ...known, isDoubtful: true });
+    for (const rival of rivals) matches.set(rival, "unsure");
   }
 
   // An import that is still left may be any of the other dives, since even a date can be corrected in SSI.

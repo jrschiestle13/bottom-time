@@ -113,6 +113,25 @@ describe("finding the import of a dive in a file", () => {
     expect(doubt(noId, [old("a", FORMER, shallow)])).toBe(true);
   });
 
+  it("asks when another dive of the day may as well be the one", () => {
+    const at = (key: string, time: string, fields: DiveFields): Found => ({
+      ...found(key, 1, { date: "2009-07-01", ...fields }),
+      formerKey: `2009-07-01 ${time}`,
+    });
+    const log = [old("a", FORMER, { date: "2009-07-01", ...deep })];
+    // Either was there before, and the time of the other one is new or corrected.
+    const [one, two] = [at("76", "09:15", deep), at("77", "11:00", deep)];
+    const matches = matchImports([one, two], log);
+    expect(matches.get(one)).toMatchObject({ isDoubtful: true });
+    expect(matches.get(two)).toBe("unsure");
+    // Not like it, or with an import of its own.
+    const other = at("77", "11:00", shallow);
+    expect(matchImports([one, other], log).get(one)).toMatchObject({ isDoubtful: false });
+    expect(matchImports([one, other], log).get(other)).toBeUndefined();
+    const both = [...log, old("b", "2009-07-01 11:00", { date: "2009-07-01", ...deep })];
+    expect(matchImports([one, two], both).get(one)).toMatchObject({ isDoubtful: false });
+  });
+
   it("copes with thousands of dives at different times", () => {
     const many = Array.from({ length: 5000 }, (_, i) => i);
     const files = many.map((i) => ({ ...found(`${i}`, 1, shallow), formerKey: `? ? ${i} ?` }));
