@@ -65,7 +65,8 @@ leaves.
 away and within 50 km, or at a place or site of the same name if a position is missing. Only what is empty is
 filled in, and nothing on the `cleared` list. A typed value that
 was emptied leaves no trace there, so it can be offered again. Training,
-water, buddies, dive centre and country start out ticked for all of them, the rest for the same day only. One exception: training may replace a "fun" that only comes from an
+water, buddies, dive centre and country start out ticked for all of them, the rest for the same day only. Country doesn't for a dive
+that names another place. One exception: training may replace a "fun" that only comes from an
 import, because SSI says that of every dive by default. It starts out unticked. A "fun" like
 that is never passed on either.
 

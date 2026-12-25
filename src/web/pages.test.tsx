@@ -1190,7 +1190,15 @@ describe("the dives around one", () => {
     expect(sent("PUT")).toHaveLength(1);
     expect(screen.getByRole("checkbox", { name: "Training: Rescue Diver" })).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /Oil Slick|Something Special/ })).toBeNull();
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
     await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    for (const box of screen.getAllByRole<HTMLInputElement>("checkbox")) {
+      expect(box.disabled).toBe(true);
+    }
+    release();
     expect((await screen.findByText("Filled in 1 dive.")) === document.activeElement).toBe(true);
     expect(log[1]?.fields).toEqual({
       ...trip,
@@ -1235,6 +1243,7 @@ describe("the dives around one", () => {
     await user.click(screen.getByLabelText("Weight: 6 kg, 2 of 2 dives"));
     const oilSlick = screen.getAllByRole("checkbox", { name: /Oil Slick/ });
     await user.click(oilSlick.at(-1) as HTMLElement);
+    expect(box.indeterminate).toBe(true);
     await user.click(screen.getByRole("checkbox", { name: "Water: Salt" }));
     await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
     await screen.findByText("Filled in 1 dive.");
@@ -1249,7 +1258,7 @@ describe("the dives around one", () => {
       version: 2,
     };
     await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
-    expect(await screen.findByText(/changed somewhere else/)).toBeTruthy();
+    expect(await screen.findByText(/^Karpata, .* changed somewhere else/)).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
