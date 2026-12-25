@@ -1058,6 +1058,12 @@ describe("a page that stays open", () => {
   };
   const offer = () => screen.queryByRole("button", { name: "Reload" });
   const settle = () => new Promise((done) => setTimeout(done, 20));
+  /** Whether the browser would ask before it closes or reloads the page. */
+  const isAskedByBrowser = () => {
+    const closing = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(closing);
+    return closing.defaultPrevented;
+  };
 
   beforeEach(() => {
     const meta = document.createElement("meta");
@@ -1155,26 +1161,24 @@ describe("a page that stays open", () => {
 
   it("can't drop the files chosen for an import without a question", async () => {
     const user = open("/import");
-    const isAskedBefore = () => {
-      const closing = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(closing);
-      return closing.defaultPrevented;
-    };
     await screen.findByRole("heading", { level: 1 });
-    expect(isAskedBefore()).toBe(false);
+    expect(isAskedByBrowser()).toBe(false);
     const chooser = document.querySelector<HTMLInputElement>("input[type=file]");
     await user.upload(chooser as HTMLInputElement, new File([suuntoFile], "dive.json"));
-    await waitFor(() => expect(isAskedBefore()).toBe(true));
+    await waitFor(() => expect(isAskedByBrowser()).toBe(true));
+    // Its own link leaves nothing. Another one asks.
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.click(screen.getByRole("link", { name: "Import" }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(isAskedByBrowser()).toBe(true);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith("Leave without importing what you chose?");
+    expect(window.location.pathname).toBe("/import");
   });
 
   it("asks once before Reload drops what isn't saved", async () => {
     latest = NEWER;
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    const isAskedByBrowser = () => {
-      const closing = new Event("beforeunload", { cancelable: true });
-      window.dispatchEvent(closing);
-      return closing.defaultPrevented;
-    };
     const user = open("/dives/new");
     await user.type(await screen.findByLabelText("Notes"), "Calm");
     await user.click(await screen.findByRole("button", { name: "Reload" }));

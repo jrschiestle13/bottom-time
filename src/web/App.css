@@ -103,7 +103,6 @@
 /* As wide while it says "Trying…", so that it stays where it is. */
 .log-notice .button {
   min-width: 6.5em;
-  text-align: center;
 }
 
 @media (max-width: 700px) {

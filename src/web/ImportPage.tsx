@@ -161,9 +161,9 @@ export function ImportPage({ setUnsaved }: PageProps) {
   const wouldLose = busy || waiting.some(({ shared }) => !shared);
   useEffect(() => {
     if (!wouldLose) return;
-    setUnsaved("Leave without importing what you chose?");
+    setUnsaved(busy ? "Leave before this is done?" : "Leave without importing what you chose?");
     return () => setUnsaved(undefined);
-  }, [wouldLose, setUnsaved]);
+  }, [wouldLose, busy, setUnsaved]);
 
   const choose = async (files: { file: File; path?: string }[]) => {
     setBusy(true);

@@ -42,7 +42,9 @@ export function App() {
   return (
     <Router
       aroundNav={(navigate, to, options) => {
-        if (!mayLeave()) return;
+        // A link to the page that is open leaves nothing.
+        const isHere = to === window.location.pathname + window.location.search;
+        if (!isHere && !mayLeave()) return;
         navigate(to, options);
         // Going back restores the place by itself, and a filter replaces the address without moving.
         if (!options?.replace) window.scrollTo(0, 0);
