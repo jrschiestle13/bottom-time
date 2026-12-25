@@ -1,6 +1,7 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { SavedDive } from "../core/backup";
 import type { Regroup } from "../core/match";
+import { withoutCount } from "../core/reimport";
 import {
   type Source,
   type SourceFiles,
@@ -158,14 +159,21 @@ function insertParts(db: D1Database, parts: FilePart[]): D1PreparedStatement[] {
  * Puts what a file says now in place of what an import of it said before, all or nothing. What was typed for
  * the dive isn't touched. It gets a new id, because devices keep the readings of the old one, and so that doing this
  * from an old copy of the log finds nothing. Returns false if there is no such import.
+ *
+ * Dives at the same time are told apart by their order in the file. If that changed, the import that has the key now
+ * gets the old one of this import, or neither could ever be updated.
  */
 export async function replaceSource(
   db: D1Database,
   id: string,
   now: Omit<Source, "kind"> & { files: SourceFiles },
 ): Promise<boolean> {
-  const there = await db.prepare("SELECT 1 FROM sources WHERE id = ?").bind(id).first();
+  const there = await db
+    .prepare("SELECT kind, external_id AS key FROM sources WHERE id = ?")
+    .bind(id)
+    .first<{ kind: SourceKind; key: string }>();
   if (!there) return false;
+  const isRenumbered = there.key !== now.key && withoutCount(there.key) === withoutCount(now.key);
   await db.batch([
     // So that an edit made from an old copy is refused.
     db
@@ -178,6 +186,15 @@ export async function replaceSource(
       )
       .bind(id, JSON.stringify(id), JSON.stringify(now.id)),
     db.prepare("DELETE FROM source_files WHERE source_id = ?").bind(id),
+    ...(isRenumbered
+      ? [
+          // Two can't have the same key, not even for a moment.
+          db.prepare("UPDATE sources SET external_id = ? WHERE id = ?").bind(now.id, id),
+          db
+            .prepare("UPDATE sources SET external_id = ? WHERE kind = ? AND external_id = ?")
+            .bind(there.key, there.kind, now.key),
+        ]
+      : []),
     db
       .prepare("UPDATE sources SET id = ?, external_id = ?, data = ? WHERE id = ?")
       .bind(now.id, now.key, JSON.stringify(now.fields), id),
