@@ -1,5 +1,5 @@
-# Sent with every page and file. No other website may show the app in a frame, where it could trick someone into
-# pressing a button. Answers of the API are only data.
+# Sent with every page and file, but not with answers of the API, which are only data. No other website may show the
+# app in a frame, where it could trick someone into pressing a button, and browsers may not guess at the type of a file.
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
