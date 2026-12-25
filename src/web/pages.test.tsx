@@ -1168,6 +1168,24 @@ describe("choosing a file whose dive is in the log", () => {
     await user.click(screen.getByRole("button", { name: /^Put back/ }));
     expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
   });
+
+  it("asks nothing about what was left out by hand while the log was loading", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog({ ...less, visibilityMeters: 20 });
+    let arrive = () => {};
+    instead = () =>
+      new Promise((done) => {
+        arrive = () => done(Response.json(log));
+      });
+    const user = open("/import");
+    await choose();
+    await user.click(await screen.findByRole("button", { name: /^Leave out/ }));
+    instead = undefined;
+    arrive();
+    await screen.findByText(/lacks some of what is there now/);
+    await user.click(screen.getByRole("button", { name: /^Put back/ }));
+    expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+  });
 });
 
 describe("a page that stays open", () => {

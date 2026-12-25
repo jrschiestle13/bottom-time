@@ -27,6 +27,13 @@
   min-height: 2lh;
 }
 
+@media (max-width: 400px) {
+  /* Two lines are enough only for the whole width. */
+  .import-line [role="status"] {
+    flex-basis: 100%;
+  }
+}
+
 .import-rows {
   margin: 0 var(--gutter);
   padding: 0 0 var(--space-5);

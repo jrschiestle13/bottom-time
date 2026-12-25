@@ -128,7 +128,8 @@ export function ImportPage() {
     if (!match) return item;
     /** Only done if asked for, since it may not be what is wanted. */
     const inDoubt = (change: { message: string; replaces?: string }): Item => {
-      const isAsked = item.decidedOn !== change.message;
+      // A no by hand stays a no.
+      const isAsked = state !== "left out" && item.decidedOn !== change.message;
       return { ...item, ...change, isAsked, state: isAsked ? "left out" : state };
     };
     if (match === "unsure") return inDoubt({ message: UNSURE });
@@ -148,8 +149,7 @@ export function ImportPage() {
     if (compared === "failed") return inDoubt({ replaces, message: FAILED + loss });
     if (losesSome) return inDoubt({ replaces, message: LACKING });
     // It was to be added as another dive, which is not a yes to updating this one.
-    if (item.decidedOn === UNSURE || item.decidedOn === OUTDATED)
-      return inDoubt({ replaces, message: OUTDATED });
+    if (item.decidedOn === UNSURE) return inDoubt({ replaces, message: OUTDATED });
     return { ...item, replaces, message: OUTDATED };
   });
   const [next] = toCompare;
@@ -314,17 +314,15 @@ export function ImportPage() {
   // Left out by the app, which says why.
   const asked = shown.filter(({ isAsked }) => isAsked).length;
   const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length - asked;
-  const rest = [asked > 0 && `, ${asked} to decide`, left > 0 && `, ${left} skipped`]
-    .filter(Boolean)
-    .join("");
+  const rest = [asked && `${asked} to decide`, left && `${left} skipped`];
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   let summary = asked > 0 ? "Nothing to add yet. See below." : "Nothing to add.";
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)
-    summary = `${inOneLine(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${toAdd ? toUpdate : countDives(toUpdate)} to update`)}${rest}.`;
+    summary = `${inOneLine(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${toAdd ? toUpdate : countDives(toUpdate)} to update`, ...rest)}.`;
   else if (added + updated > 0)
-    summary = `${inOneLine(added && `${countDives(added)} added`, updated && `${added ? updated : countDives(updated)} updated`)}${rest}.`;
+    summary = `${inOneLine(added && `${countDives(added)} added`, updated && `${added ? updated : countDives(updated)} updated`, ...rest)}.`;
 
   let buttonText = `Add ${toAdd} and update ${countDives(toUpdate)}`;
   if (next) buttonText = LOOKING;
@@ -394,7 +392,8 @@ export function ImportPage() {
       {shown.length > 0 && (
         <>
           <div className="import-line">
-            <p role="status">{summary}</p>
+            {/* A number stays with its word. */}
+            <p role="status">{summary.replace(/(\d) /g, "$1\u00a0")}</p>
             <UnitsSwitch />
           </div>
           {isFailing && (
