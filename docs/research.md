@@ -177,13 +177,13 @@ Few wrecks and artificial reefs off most US states are in it. Where more could c
 
 | Source | What is in it | Verdict |
 | --- | --- | --- |
-| NOAA's list of wrecks (AWOIS), up to 2016 | 6,222 wrecks, 2,382 with a name. 444 of those have a precise position, such as the Andrea Doria and U-853, and only 14 of the 444 share a name with a site we have | **The best one, but withdrawn.** A federal work, so in the public domain in the US. NOAA has [retired it](https://nauticalcharts.noaa.gov/data/wrecks-and-obstructions.html), and its [later edition](https://www.fisheries.noaa.gov/inport/item/70439) is no longer at the address in its record. The counts are from a copy that a company put online, which says nothing about its origin |
-| NOAA's nautical charts, by way of ENC Direct | All charted wrecks | Not looked at. NOAA points there instead of its list |
+| NOAA's list of wrecks (AWOIS), up to 2016 | 6,222 wrecks, 2,382 with a name. 444 of those have a position that the list calls good, such as the Andrea Doria and U-853, and only 14 of the 444 share a name with a site we have | **The best one, but withdrawn.** As a federal work it should be in the public domain in the US, though we found no page that says so. NOAA has [retired it](https://nauticalcharts.noaa.gov/data/wrecks-and-obstructions.html), and marks its [2023 edition](https://www.fisheries.noaa.gov/inport/item/70439) as retired too. We found no official download. The counts are from a copy that a company put online without a word on its origin or terms |
+| [NOAA's nautical charts](https://encdirect.noaa.gov/arcgis/rest/services/encdirect) (ENC Direct) | More than 14,000 wrecks, some on several charts. 179 have a name, many of them fishing boats | Not used: hardly any names. NOAA points there instead of its list |
 | [NOAA's artificial reefs](https://www.fisheries.noaa.gov/inport/item/54191) | Reefs from the states' lists | Not used. It names no licence, only "for coastal and ocean planning", and the lists belong to the states |
-| The states' own lists | Reefs and wrecks with positions | Not used, except Florida's by way of OpenDiving Commons. Those looked at don't say that they may be passed on, so each state would have to be asked |
+| The states' own lists | Reefs and wrecks with positions | Not used, except Florida's by way of OpenDiving Commons. North Carolina's names the state as the owner, and we found no licence to pass it on. The others weren't looked at |
 
-The other names in NOAA's list would do harm: most of their positions are rough, and many are ships that nobody has found.
-If the list is ever used, then only with a precise position, and best in OpenDiving Commons, where others gain from it.
+The other names in NOAA's list would mislead: their positions are marked as less certain, or not at all.
+If the list is ever used, then only with a good position, and best in OpenDiving Commons, where others gain from it.
 
 ## Reference images
 
