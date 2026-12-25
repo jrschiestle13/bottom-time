@@ -15,7 +15,7 @@ const NEW_VERSION = "There is a new version of Bottom Time.";
 /** At the foot of the screen on every page, so that it moves nothing while someone reads or types. */
 export function LogNotice() {
   const { copyFrom, isLoggedOut, reload } = useLog();
-  const { isOutdated, update } = useNewVersion();
+  const { isOutdated, problem, update } = useNewVersion();
   const when = copyFrom?.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   if (isLoggedOut) {
     return (
@@ -34,10 +34,11 @@ export function LogNotice() {
     );
   }
   if (!when) {
+    const news = problem ?? NEW_VERSION;
     // There from the start, since a screen reader only speaks of what changes in it.
     const heard = (
       <p role="status" className="visually-hidden">
-        {isOutdated && NEW_VERSION}
+        {isOutdated && news}
       </p>
     );
     if (!isOutdated) return heard;
@@ -45,13 +46,8 @@ export function LogNotice() {
       <>
         {heard}
         <Bar>
-          <div className="notice">
-            <p>{NEW_VERSION}</p>
-            {/* The dive form and the import page ask first if something would be lost. */}
-            <button type="button" className="button" onClick={update}>
-              Reload
-            </button>
-          </div>
+          {/* The dive form and the import page ask first if something would be lost. */}
+          <TryAgain problem={news} label="Reload" isSaidElsewhere retry={update} next="h1" />
         </Bar>
       </>
     );
@@ -94,10 +90,13 @@ interface Props {
   retry: () => Promise<void>;
   /** A selector of what to go to once it has worked. */
   next: string;
+  label?: string;
+  /** Whether something else already says the problem to a screen reader. */
+  isSaidElsewhere?: boolean;
 }
 
-/** Says what couldn't be loaded, and keeps whoever presses the button where they are. */
-export function TryAgain({ problem, retry, next }: Props) {
+/** Says what is wrong or new, and keeps whoever presses the button where they are. */
+export function TryAgain({ problem, retry, next, label = "Try again", isSaidElsewhere }: Props) {
   const [trying, setTrying] = useState(false);
   const isTrying = useRef(false);
   useEffect(() => {
@@ -119,7 +118,7 @@ export function TryAgain({ problem, retry, next }: Props) {
   );
 
   return (
-    <div role="alert" className="notice">
+    <div role={isSaidElsewhere ? undefined : "alert"} className="notice">
       <p>{problem}</p>
       <button
         type="button"
@@ -132,7 +131,7 @@ export function TryAgain({ problem, retry, next }: Props) {
           setTrying(false);
         }}
       >
-        {trying ? "Trying…" : "Try again"}
+        {trying ? "Trying…" : label}
       </button>
     </div>
   );

@@ -92,7 +92,8 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   device after 3 seconds or without a connection. It never touches `/api` or the login's `/cdn-cgi`. A new version
   takes over once no page uses the old one. `npm run dev` has none, since it would show old code.
 - **A page that stays open** keeps running the version it was opened with, in any browser. So it asks for `/version.txt` when it
-  opens or comes back into view, and every half hour, and offers to reload if that differs from its own (`src/web/version.ts`).
+  opens, comes back into view or gets its connection back, and every half hour, and offers to reload if that differs from its
+  own (`src/web/version.ts`). It waits 10 seconds for an answer.
 - **Waiting for the log** (`src/web/api.ts`), in every browser: loading gives up after 30 seconds in which nothing came, and
   a change after 20 seconds or more, depending on how much is sent.
 - **What a device keeps.** Only an installed app keeps anything: every file of the app, the log as it last was, and the
