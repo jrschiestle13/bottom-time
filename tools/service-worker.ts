@@ -27,7 +27,9 @@ export function serviceWorker(): Plugin {
         for (const file of built) hash.update(file.type === "chunk" ? file.code : file.source);
         const others = readdirSync("public").toSorted();
         for (const name of others) hash.update(readFileSync(`public/${name}`));
-        const files = [...built.map(({ fileName }) => fileName), ...others].map((name) =>
+        // Cloudflare reads `_headers` and doesn't serve it. One missing file would keep all from being kept.
+        const served = others.filter((name) => name !== "_headers");
+        const files = [...built.map(({ fileName }) => fileName), ...served].map((name) =>
           name === "index.html" ? "/" : `/${name}`,
         );
         const version = hash.digest("hex").slice(0, 16);

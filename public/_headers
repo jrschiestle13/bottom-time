@@ -1,0 +1,5 @@
+# Sent with every page and file. No other website may show the app in a frame, where it could trick someone into
+# pressing a button. Answers of the API are only data.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
