@@ -10,6 +10,7 @@
   flex: none;
   /* All of it on the screen at once, also on a phone on its side. */
   width: min(100%, 440px, 80dvh);
+  aspect-ratio: 1;
 }
 
 .code-about {

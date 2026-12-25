@@ -20,7 +20,7 @@ const MOST = 4;
 const NEAR_KM = 1;
 const FAR_KM = 300;
 /** Two of the same name further apart than this are two sites. */
-const SAME_KM = 2;
+export const SAME_KM = 2;
 
 const HEADER = ["name", "place", "country", "latitude", "longitude", "other names"].join("\t");
 

@@ -14,6 +14,7 @@ import {
   toDive,
   typedFrom,
 } from "../core/source";
+import { ssiSiteOf } from "../core/ssi";
 import { keepReadings, readReadings } from "./offline";
 import { unpack } from "./pack";
 
@@ -233,6 +234,12 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
   }
   if (damaged) throw new DamagedReadings("The readings are damaged, or there are too many.");
   return undefined;
+}
+
+/** SSI's number for the dive site of an import from SSI. */
+export async function fetchSsiSite(id: string, signal: AbortSignal): Promise<string | undefined> {
+  const { original } = await send<SourceFiles>("GET", `/sources/${id}`, undefined, signal);
+  return ssiSiteOf(await unpack(original, MOST_CHARACTERS));
 }
 
 /** Puts what a file says now in place of what an import of it said before. */

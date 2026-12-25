@@ -134,8 +134,9 @@ dive;noid;dive_type:0;divetime:42;datetime:202605091435;depth_m:18.3;user_firstn
 An [older code from 2019](https://groups.google.com/g/subsurface-divelog/c/VFrNahh8UAc) also carried
 the dive site and conditions as SSI's own id numbers (`site:3314`, `var_weather_id:1`,
 `var_entry_id:21`, `var_water_body_id:13`). The SSI export above includes site ids, so dives at sites
-already in the owner's SSI log could share the site as well. The first form, without a site, was read by the SSI app in
-December 2026. The older one hasn't been tried with it.
+already in the owner's SSI log can share the site as well. In December 2026 the SSI app read the first form, and also with
+`site:` added at the end, which filled in the dive site. Ours adds it when the dive, or another one at a site of that name nearby,
+came from SSI. The number is read from the original that each import keeps, so it needs no field. The conditions haven't been tried.
 
 - `datetime` is local time at the dive site. The reference tool uses the _viewer's_ time zone, which
   is wrong when a code is made at home after a trip. Ours must use the dive's own.

@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { encode } from "uqr";
 import { Link } from "wouter";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
-import { ssiCode } from "../core/ssi-code";
+import { ssiCode, ssiVisit } from "../core/ssi-code";
 import { format } from "../core/units";
+import { fetchSsiSite } from "./api";
 import "./CodePage.css";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
@@ -25,11 +27,54 @@ export function CodePage({ id }: { id: string }) {
   );
 }
 
+/** How long to look for the site before making do without. Someone may be waiting with a phone in hand. */
+const PATIENCE = 5000;
+
+/**
+ * SSI's number for the site of an import. The code waits for it, because it mustn't change while someone scans it.
+ */
+function useSsiSite(visit: string | undefined) {
+  const [found, setFound] = useState<{ visit: string; site: string | undefined }>();
+  useEffect(() => {
+    if (!visit) return;
+    const stop = new AbortController();
+    let isGone = false;
+    const timer = setTimeout(() => stop.abort(), PATIENCE);
+    fetchSsiSite(visit, stop.signal)
+      .catch(() => undefined)
+      .then((site) => {
+        clearTimeout(timer);
+        if (!isGone) setFound({ visit, site });
+      });
+    return () => {
+      isGone = true;
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [visit]);
+  const isLooking = visit !== undefined && found?.visit !== visit;
+  const site = isLooking ? undefined : found?.site;
+  return { site, isLooking, hasFailed: visit !== undefined && !isLooking && !site };
+}
+
 function Code({ dive }: { dive: Dive }) {
   const [units] = useUnits();
-  const code = ssiCode(dive);
+  const { dives = [] } = useLog();
+  const isPossible = "text" in ssiCode(dive);
+  const { site, isLooking, hasFailed } = useSsiSite(
+    isPossible ? ssiVisit(dive, dives)?.id : undefined,
+  );
+  const code = ssiCode(dive, site);
   const { date, entryTime, durationSeconds, maxDepthMeters } = dive;
   const warm = (dive.minWaterTempCelsius ?? dive.maxWaterTempCelsius) !== undefined;
+  const held = [
+    "date",
+    "time",
+    "dive time",
+    "depth",
+    ...(warm ? ["water temperature"] : []),
+    ...(site ? ["SSI's number for the dive site"] : []),
+  ];
   const back = (
     <Link href={`/dives/${dive.id}`} className="button">
       Back to the dive
@@ -51,7 +96,7 @@ function Code({ dive }: { dive: Dive }) {
   }
   return (
     <div className="code">
-      <QrCode text={code.text} />
+      {isLooking ? <div className="code-qr" /> : <QrCode text={code.text} />}
       <div className="code-about">
         <p className="code-dive">
           {[
@@ -68,12 +113,14 @@ function Code({ dive }: { dive: Dive }) {
           Scan this with the QR scanner in the SSI app, on another phone. It adds the dive to the
           log of whoever scans it.
         </p>
-        <p className="code-small">
-          The code holds the date, time, dive time
-          {warm ? ", depth and water temperature" : " and depth"}. No names, no position and no
-          notes.
-        </p>
         {back}
+        {/* Last, so that nothing moves when the site is found. */}
+        <p className="code-small" role="status">
+          {isLooking
+            ? "Looking up the dive site…"
+            : `The code holds the ${new Intl.ListFormat("en").format(held)}. ${site ? "No names" : "No names, no position"} and no notes.`}
+          {hasFailed && " The dive site isn't in it, because it couldn't be looked up."}
+        </p>
       </div>
     </div>
   );
