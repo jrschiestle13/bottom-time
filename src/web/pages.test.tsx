@@ -866,6 +866,22 @@ describe("without a connection", () => {
     expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
   });
 
+  it("keeps a shared dive that it left out itself until that is answered", async () => {
+    const caches = install(true);
+    const shared = await caches.open("shared");
+    await shared.put("/shared/1", new Response(suuntoFile, { headers: { "X-Name": "one.json" } }));
+    keepsReadings();
+    const known = { ...suuntoSource(), id: "import" };
+    log = [
+      { ...dive("known", {}), sources: [{ ...known, fields: { ...known.fields, notes: "Rays" } }] },
+    ];
+    const user = open("/import?shared");
+    await user.click(await screen.findByRole("button", { name: /^Update anyway/ }));
+    expect(await shared.keys()).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: /^Leave out/ }));
+    await waitFor(async () => expect(await shared.keys()).toEqual([]));
+  });
+
   it("says why adding failed only while there is something to add", async () => {
     const caches = install(true);
     const shared = await caches.open("shared");
@@ -1043,6 +1059,113 @@ describe("choosing a file whose dive is in the log", () => {
     open("/import");
     await choose();
     expect(await screen.findByText(/lacks some of what is there now/)).toBeTruthy();
+  });
+
+  describe("from SSI", () => {
+    const ssiFile = readFileSync("fixtures/ssi/export.json", "utf8");
+    const ssiFound = () => (readFile(ssiFile) as { found: Found[] }).found;
+    const PIER = "Salt Pier";
+    /** All dives of the file but some, which can have an older import instead. */
+    const inLogBut = (names: string[], old?: { key: string; fields: DiveFields }) => {
+      const known = ssiFound().filter(
+        ({ source }) => !names.includes(source.fields.siteName ?? ""),
+      );
+      log = known.map(({ source }) => ({
+        ...dive(`known-${source.key}`, {}),
+        sources: [{ ...source, id: `import-${source.key}` }],
+      }));
+      if (old) {
+        log.push({ ...dive("older", {}), sources: [{ ...old, id: "older-import", kind: "ssi" }] });
+      }
+    };
+    const pier = () => ssiFound().find(({ source }) => source.fields.siteName === PIER) as Found;
+    /** What an earlier version of the app read of it. */
+    const olderPier = () => {
+      const { waterType: _, ...fields } = pier().source.fields;
+      return { key: pier().formerKey ?? "", fields };
+    };
+    const press = async (name: RegExp) =>
+      userEvent.click(await screen.findByRole("button", { name }));
+
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    afterEach(() => {
+      answer.mockImplementation(usual);
+    });
+
+    it("asks about a dive that may be in the log already", async () => {
+      inLogBut([PIER], { key: "2009 ? 12 ?", fields: {} });
+      open("/import");
+      await choose(ssiFile);
+      expect(await screen.findByText(/has an older import from SSI that may be this/)).toBeTruthy();
+      expect(screen.getByText("Nothing to add yet. See below.")).toBeTruthy();
+      await press(/^Add anyway/);
+      expect(screen.getByText("1 dive to add, 12 skipped.")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+    });
+
+    it("asks about a match that is in doubt, and doesn't count it as skipped", async () => {
+      inLogBut([PIER, "Silfra"], { key: olderPier().key, fields: { maxDepthMeters: 5 } });
+      open("/import");
+      await choose(ssiFile);
+      expect(await screen.findByText(/not enough agrees to tell/)).toBeTruthy();
+      expect(screen.getByText("1 dive to add, 1 to decide, 11 skipped.")).toBeTruthy();
+      await press(/^Update anyway/);
+      expect(screen.getByRole("button", { name: "Add 1 and update 1 dive" })).toBeTruthy();
+    });
+
+    it("asks again when what was to be added turns out to be an update", async () => {
+      inLogBut([PIER], { key: "2009 ? 12 ?", fields: {} });
+      open("/import");
+      await choose(ssiFile);
+      await press(/^Add anyway/);
+      answer.mockImplementation(async (address, init) => {
+        if (init?.method !== "POST") return usual(address, init);
+        inLogBut([PIER], olderPier());
+        return Response.json({ error: "Try later." }, { status: 500 });
+      });
+      await press(/^Add 1 dive/);
+      expect(await screen.findByText(/This file has changes/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Update 1 dive/ })).toBeNull();
+      await press(/^Update anyway/);
+      expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
+    });
+
+    it("doesn't take what it has just updated for another dive, while the rest is saved", async () => {
+      inLogBut([PIER, "Silfra"], olderPier());
+      open("/import");
+      await choose(ssiFile);
+      let isAdding = false;
+      answer.mockImplementation((address, init) => {
+        if (init?.method === "PUT") return Promise.resolve(new Response(null, { status: 204 }));
+        if (init?.method !== "POST") return usual(address, init);
+        isAdding = true;
+        return new Promise(() => {});
+      });
+      await press(/^Add 1 and update 1 dive/);
+      await waitFor(() => expect(isAdding).toBe(true));
+      expect(await screen.findByText("Updated.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /anyway/ })).toBeNull();
+    });
+  });
+
+  it("can put back what was left out while the log was loading", async () => {
+    const { latitude: _, longitude: __, ...less } = suuntoSource().fields;
+    inLog(less);
+    let arrive = () => {};
+    instead = () =>
+      new Promise((done) => {
+        arrive = () => done(Response.json(log));
+      });
+    const user = open("/import");
+    await choose();
+    await user.click(await screen.findByRole("button", { name: /^Leave out/ }));
+    instead = undefined;
+    arrive();
+    await screen.findByText(/This file has changes/);
+    await user.click(screen.getByRole("button", { name: /^Put back/ }));
+    expect(screen.getByRole("button", { name: "Update 1 dive" })).toBeTruthy();
   });
 });
 

@@ -22,8 +22,10 @@ interface Item {
   found?: Found;
   /** Waiting to be added, added, brought up to date, not wanted, or not possible to add. */
   state: "new" | "added" | "updated" | "left out" | "skipped";
-  /** What it said when it was left out or put back by hand. Said something else since, it is to be decided anew. */
+  /** What it said when it was left out or put back by hand. If it asks something else since, it is to be decided anew. */
   decidedOn?: string;
+  /** Left out by the app, which asks what to do about it. */
+  isAsked?: boolean;
   /** The import in the log that this file takes the place of. */
   replaces?: string;
   /** Why it isn't going to be added, or what adding it would do. */
@@ -50,7 +52,6 @@ type Comparison = "same" | "other" | "lacking" | "failed";
 /** Whether there is still something to decide about it. */
 const isOpen = (state: Item["state"]) => state === "new" || state === "left out";
 
-const isDecided = ({ decidedOn, message = "" }: Item) => decidedOn === message;
 const hasFailed = ({ message }: Item) => message?.startsWith(FAILED);
 
 const inOneLine = (...parts: (string | 0)[]) => parts.filter(Boolean).join(", ");
@@ -107,7 +108,12 @@ export function ImportPage() {
     };
   }, []);
 
-  const logged = dives?.flatMap(({ stored }) => stored.sources) ?? [];
+  // What was just replaced stays in the log until that is loaded again, and must not be taken for another dive's.
+  const gone = new Set(
+    items.flatMap(({ state, replaces }) => (state === "updated" && replaces) || []),
+  );
+  const logged =
+    dives?.flatMap(({ stored }) => stored.sources.filter(({ id }) => !gone.has(id))) ?? [];
   const matches = matchImports(
     items.flatMap(({ found, state }) => (found && isOpen(state) ? found : [])),
     logged,
@@ -121,11 +127,10 @@ export function ImportPage() {
     const match = found && matches.get(found);
     if (!match) return item;
     /** Only done if asked for, since it may not be what is wanted. */
-    const inDoubt = (change: { message: string; replaces?: string }): Item => ({
-      ...item,
-      ...change,
-      state: item.decidedOn === change.message ? state : "left out",
-    });
+    const inDoubt = (change: { message: string; replaces?: string }): Item => {
+      const isAsked = item.decidedOn !== change.message;
+      return { ...item, ...change, isAsked, state: isAsked ? "left out" : state };
+    };
     if (match === "unsure") return inDoubt({ message: UNSURE });
     const { before, isCurrent, isDoubtful, lacksSome } = match;
     // With the import's id too, since an update gives it another.
@@ -142,6 +147,9 @@ export function ImportPage() {
     if (isDoubtful) return inDoubt({ replaces, message: DOUBTFUL + loss });
     if (compared === "failed") return inDoubt({ replaces, message: FAILED + loss });
     if (losesSome) return inDoubt({ replaces, message: LACKING });
+    // It was to be added as another dive, which is not a yes to updating this one.
+    if (item.decidedOn === UNSURE || item.decidedOn === OUTDATED)
+      return inDoubt({ replaces, message: OUTDATED });
     return { ...item, replaces, message: OUTDATED };
   });
   const [next] = toCompare;
@@ -176,7 +184,7 @@ export function ImportPage() {
     for (const item of shown) {
       const { found, state } = item;
       if (!found) continue;
-      const isWaiting = state === "new" || (state === "left out" && isDecided(item));
+      const isWaiting = state === "new" || (state === "left out" && !item.isAsked);
       const canStay = isWaiting && !hasFailed(item);
       (canStay ? seen : replaceable).add(sourceName(found.source));
     }
@@ -225,9 +233,9 @@ export function ImportPage() {
   useEffect(() => {
     const files = new Set(shown.flatMap(({ shared }) => shared ?? []));
     for (const item of shown) {
-      const { shared, state, message } = item;
+      const { shared, state, message, isAsked } = item;
       // An old copy can't tell what is in the log.
-      const isUnsure = (copyFrom && message === ALREADY) || message === LOOKING || hasFailed(item);
+      const isUnsure = (copyFrom && message === ALREADY) || message === LOOKING || isAsked;
       if (shared && (state === "new" || isUnsure)) files.delete(shared);
     }
     for (const path of files) forgetShared(path);
@@ -279,7 +287,7 @@ export function ImportPage() {
         if (!replaces || !source) continue;
         await replaceImport(replaces, source);
         packed.delete(id);
-        mark(id, { state: "updated" });
+        mark(id, { state: "updated", replaces });
       }
       await addDives([...packed.values()], (sent, added) =>
         setItems((all) =>
@@ -303,18 +311,20 @@ export function ImportPage() {
 
   const added = shown.filter(({ state }) => state === "added").length;
   const updated = shown.filter(({ state }) => state === "updated").length;
-  const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length;
-  const skipped = left > 0 ? `, ${left} skipped` : "";
-  const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   // Left out by the app, which says why.
-  const undecided = shown.some((item) => item.state === "left out" && !isDecided(item));
-  let summary = undecided ? "Nothing to add yet. See below." : "Nothing to add.";
+  const asked = shown.filter(({ isAsked }) => isAsked).length;
+  const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length - asked;
+  const rest = [asked > 0 && `, ${asked} to decide`, left > 0 && `, ${left} skipped`]
+    .filter(Boolean)
+    .join("");
+  const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
+  let summary = asked > 0 ? "Nothing to add yet. See below." : "Nothing to add.";
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)
-    summary = `${inOneLine(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${countDives(toUpdate)} to update`)}${skipped}.`;
+    summary = `${inOneLine(toAdd && `${countDives(toAdd)} to add`, toUpdate && `${toAdd ? toUpdate : countDives(toUpdate)} to update`)}${rest}.`;
   else if (added + updated > 0)
-    summary = `${inOneLine(added && `${countDives(added)} added`, updated && `${countDives(updated)} updated`)}${skipped}.`;
+    summary = `${inOneLine(added && `${countDives(added)} added`, updated && `${added ? updated : countDives(updated)} updated`)}${rest}.`;
 
   let buttonText = `Add ${toAdd} and update ${countDives(toUpdate)}`;
   if (next) buttonText = LOOKING;
@@ -439,7 +449,7 @@ export function ImportPage() {
 }
 
 function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
-  const { id, fileName, found, state, message, replaces } = item;
+  const { id, fileName, found, state, message, replaces, isAsked } = item;
   const [units] = useUnits();
   const fields = found?.source.fields;
   const { date, entryTime, maxDepthMeters: depth, durationSeconds: duration } = fields ?? {};
@@ -454,7 +464,7 @@ function Row({ item, toggle }: { item: Item; toggle?: (id: string) => void }) {
   let label = "Leave out";
   // Nobody answered that yet, so there is nothing to put back.
   if (state === "left out")
-    label = isDecided(item) ? "Put back" : replaces ? "Update anyway" : "Add anyway";
+    label = !isAsked ? "Put back" : replaces ? "Update anyway" : "Add anyway";
   const canLeaveOut = state === "new" || state === "left out";
   const outcome = state === "added" ? "Added." : state === "updated" ? "Updated." : message;
   return (
