@@ -84,7 +84,7 @@ describe("offersOf", () => {
     });
     expect(near({ country: "Belgium", tanks: [{}, {}] }, undefined, source)).toEqual({});
     expect(near({ place: "Kralendijk", tanks: [{ volumeLiters: 12 }] }, undefined, source)).toEqual(
-      { country: true },
+      { country: false },
     );
     expect(near({ tanks: [{ material: "steel" }] }, undefined, source)).toEqual({
       place: true,

@@ -185,7 +185,7 @@ function Details({ dive }: { dive: Dive }) {
         </Section>
         {canAsk && (
           <Section title="The same trip">
-            <Link href={askAround(dive.id, ALL_TRAITS)} className="button">
+            <Link href={askAround(dive.id, ALL_TRAITS)} className="button" replace>
               Fill in the dives around it
             </Link>
           </Section>

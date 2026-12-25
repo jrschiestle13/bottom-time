@@ -4,6 +4,7 @@ import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
 import type { UnitSystem } from "../core/units";
 import "./Around.css";
+import { ApiError } from "./api";
 import { allFacts, purposeOf } from "./facts";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import { useUnits } from "./units";
@@ -30,7 +31,9 @@ export function Around({ dive, traits, onClose }: Props) {
   const [units] = useUnits();
   /** Only what was ticked or unticked by hand, by field and dive. */
   const [picked, setPicked] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState(false);
+  /** The log as it was when saving began, so that the list doesn't shrink and move meanwhile. */
+  const [saving, setSaving] = useState<Dive[]>();
+  const busy = saving !== undefined;
   const [failure, setFailure] = useState<string>();
   useClearOnceBack(setFailure);
   /** Also those of an earlier try that stopped halfway. */
@@ -47,7 +50,7 @@ export function Around({ dive, traits, onClose }: Props) {
   }, []);
 
   const keyOf = (trait: Trait, other: Dive) => `${trait} ${other.id}`;
-  const offers = offersOf(dive, dives, traits).map((offer) => ({
+  const offers = offersOf(dive, saving ?? dives, traits).map((offer) => ({
     ...offer,
     dives: offer.dives.map((one) => ({
       ...one,
@@ -69,11 +72,13 @@ export function Around({ dive, traits, onClose }: Props) {
 
   const fill = async () => {
     if (busy || plan.size === 0) return;
-    setBusy(true);
+    setSaving(dives);
     setFailure(undefined);
     const all = new Set([...done.current, ...[...plan.keys()].map(({ id }) => id)]).size;
+    let current = "";
     try {
       for (const [other, gets] of plan) {
+        current = titleOf(other);
         await update(other, filledIn(other, dive, gets));
         done.current.add(other.id);
       }
@@ -81,9 +86,9 @@ export function Around({ dive, traits, onClose }: Props) {
     } catch (error) {
       const { size } = done.current;
       setFailure(
-        `${size > 0 ? `Filled in ${size} of ${countDives(all)}. ` : ""}${messageOf(error)}`,
+        `${size > 0 ? `Filled in ${size} of ${countDives(all)}. ` : ""}${reasonOf(error, current)}`,
       );
-      setBusy(false);
+      setSaving(undefined);
     }
   };
 
@@ -111,6 +116,10 @@ export function Around({ dive, traits, onClose }: Props) {
                 <input
                   type="checkbox"
                   checked={ticked.length > 0}
+                  ref={(box) => {
+                    if (box) box.indeterminate = ticked.length > 0 && ticked.length < some.length;
+                  }}
+                  disabled={busy}
                   onChange={() =>
                     ticked.length > 0
                       ? tick(
@@ -136,6 +145,7 @@ export function Around({ dive, traits, onClose }: Props) {
                     <input
                       type="checkbox"
                       checked={one.isTicked}
+                      disabled={busy}
                       onChange={(event) => tick(trait, [one.dive], event.target.checked)}
                     />
                     <span>
@@ -171,6 +181,12 @@ export function Around({ dive, traits, onClose }: Props) {
     </section>
   );
 }
+
+/** In words that don't sound as if they were about the dive this page is of. */
+const reasonOf = (error: unknown, title: string) =>
+  error instanceof ApiError && error.status === 409
+    ? `${title}, was changed somewhere else. Look again and try once more.`
+    : messageOf(error);
 
 /** Such as "Weight: 6 kg". */
 function factOf(dive: Dive, trait: Trait, units: UnitSystem) {

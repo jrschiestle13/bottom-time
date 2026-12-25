@@ -37,7 +37,10 @@ const TRAITS = {
 export type Trait = keyof typeof TRAITS;
 export const ALL_TRAITS = Object.keys(TRAITS) as Trait[];
 
-/** Usually the same for a whole trip. The rest often changes from one day to the next. */
+/**
+ * Safe to tick for a whole trip. The rest often changes from one day to the next. `sameTrip` in draft.ts takes more,
+ * because the diver has it all in view there.
+ */
 const HOLDS_FOR_DAYS: Trait[] = ["purpose", "country", "waterType", "buddies", "diveCenter"];
 
 /** Only what the trait is about, for showing it. */
@@ -84,7 +87,8 @@ export function offersOf(from: Dive, dives: Dive[], traits: Trait[]): Offer[] {
     const lacking = trip.flatMap(({ dive, isSameDay }) => {
       if (!missingFrom(dive, from, trait)) return [];
       const isFun = trait === "purpose" && dive.purpose === "fun";
-      const isLikely = !isFun && (isSameDay || HOLDS_FOR_DAYS.includes(trait));
+      const isOtherPlace = trait === "country" && agree(dive, from, "place") === false;
+      const isLikely = !isFun && !isOtherPlace && (isSameDay || HOLDS_FOR_DAYS.includes(trait));
       return [{ dive, isFun, isLikely }];
     });
     return lacking.length > 0 ? [{ trait, dives: lacking }] : [];
