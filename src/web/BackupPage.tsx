@@ -93,10 +93,14 @@ export function BackupPage() {
     } finally {
       await reload();
     }
-    // All was sent by now, so if this fails, only the reason is missing.
-    const log = added < backup.dives.length ? await listDives().catch(() => undefined) : [];
-    const missing = log ? maybeMissing(backup.dives, log) : [];
-    const already = backup.dives.length - added - missing.length;
+    const rest = backup.dives.length - added;
+    if (rest === 0) return `Added ${countDives(added)}.`;
+    const log = await listDives().catch(() => undefined);
+    if (!log) {
+      return `Added ${countDives(added)}. ${rest} not added, and your log can't be loaded right now to see why. Choose the file again later to find out.`;
+    }
+    const missing = maybeMissing(backup.dives, log);
+    const already = rest - missing.length;
     const when = missing.map(({ fields, sources }) => {
       const { date } = shownFields(fields, sources);
       return date ? formatDate(date) : "no date";

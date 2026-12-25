@@ -127,7 +127,7 @@ export function lacks(before: unknown, now: unknown): boolean {
  * the same dive, which must not end up in the log twice.
  */
 export function maybeMissing(dives: SavedDive[], log: StoredDive[]): SavedDive[] {
-  const backedUp = new Set(dives.map(({ id }) => id));
+  const backedUp = new Set(dives.flatMap(({ id, sources }) => (sources.some(isByTime) ? id : [])));
   const here = new Set<string>();
   const holders = new Map<string, { source: Source; isBackedUp: boolean }>();
   for (const dive of log) {
@@ -136,7 +136,7 @@ export function maybeMissing(dives: SavedDive[], log: StoredDive[]): SavedDive[]
     const isBackedUp = [...ids].some((id) => backedUp.has(id));
     for (const source of dive.sources) holders.set(sourceName(source), { source, isBackedUp });
   }
-  // With both of them in the backup, they were two dives, however alike.
+  // If the other one had such an import of its own in the backup, they were two dives, however alike.
   const isTaken = (one: Source) => {
     const holder = holders.get(sourceName(one));
     return isByTime(one) && (holder?.isBackedUp || !same(holder?.source.fields, one.fields));

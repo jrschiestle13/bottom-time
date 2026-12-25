@@ -1190,6 +1190,16 @@ describe("choosing a file whose dive is in the log", () => {
       expect(
         await screen.findByText(/1 already here.* 1 not added.* the same: 1 May 2020\./),
       ).toBeTruthy();
+      // Without the log it can't tell.
+      const refusing = answer.getMockImplementation() as typeof usual;
+      answer.mockImplementation(async (address, init) =>
+        init?.method === "POST" ? refusing(address, init) : new Response("", { status: 500 }),
+      );
+      await choose(backup(deleted));
+      expect(
+        await screen.findByText(/^Added 0 dives. 1 not added, and your log can't/),
+      ).toBeTruthy();
+      answer.mockImplementation(refusing);
       // The same import, only under another dive.
       await choose(backup({ ...deleted, sources: other.sources }));
       expect(await screen.findByText(/^Added 0 dives. 1 already here[^.]*.$/)).toBeTruthy();

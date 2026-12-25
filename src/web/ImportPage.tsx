@@ -331,7 +331,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
   ];
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   let summary = asked > 0 ? "Nothing to add yet. See below." : "Nothing to add.";
-  if (taken > 0) summary = `${countDives(taken)} not added. See below.`;
+  if (taken > 0)
+    summary = `${inOneLine(`${countDives(taken)} not added`, asked && `${asked} to decide`, left && `${left} skipped`)}. See below.`;
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)

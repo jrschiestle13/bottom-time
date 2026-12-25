@@ -192,6 +192,9 @@ describe("maybeMissing", () => {
     const part = { id: "a", fields: {}, sources: ["a1"], filled: [] };
     const whole = { ...logged("whole", old("a1", FORMER, shallow)), fields: { combined: [part] } };
     expect(missing(backup, [whole])).toEqual([]);
+    // Typed by hand, and combined with it since then.
+    const byHand = logged("hand", old("n1", FORMER, deep));
+    expect(missing([saved("hand"), ...backup], [byHand])).toEqual([]);
     // With SSI's id there is no doubt.
     expect(missing([saved("a", old("a1", "76", deep))], [logged("b", old("b1", "76"))])).toEqual(
       [],
