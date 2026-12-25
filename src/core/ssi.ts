@@ -107,6 +107,12 @@ function oddOnes(list: unknown): unknown {
   return odd.length > 0 ? odd : undefined;
 }
 
+/** SSI's own number for where a dive was, from what an import of it kept. */
+export function ssiSiteOf(original: string): string | undefined {
+  const site = idOf(told(object(object(JSON.parse(original))?.dive)?.odin_user_log_dive_sites_id));
+  return /^\d{1,12}$/.test(site) ? site : undefined;
+}
+
 type Lists = Record<"sites" | "animals" | "buddies", Map<string, Loose>>;
 
 function readDive(dive: Loose, { sites, animals, buddies }: Lists): Found {

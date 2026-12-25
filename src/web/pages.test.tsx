@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
@@ -1326,6 +1327,86 @@ describe("the dives around one", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("names one that was deleted somewhere else", async () => {
+    const user = await markAsTraining();
+    log.splice(1, 1);
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText(/^Karpata, .* deleted somewhere else\.$/)).toBeTruthy();
+    // Nothing is left to ask about.
+    const close = await screen.findByRole("button", { name: "Close" });
+    expect(document.activeElement).toBe(close);
+    expect(screen.queryByText("The same for the dives around it?")).toBeNull();
+    await user.click(close);
+    expect(screen.queryByText(/deleted somewhere else/)).toBeNull();
+  });
+
+  it("can be filled in after one of them was deleted somewhere else", async () => {
+    log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
+    const user = await markAsTraining();
+    log.splice(1, 1);
+    await user.click(screen.getByRole("button", { name: "Fill in 2 dives" }));
+    expect(await screen.findByText(/^Karpata, .* Try again for the rest\.$/)).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText("Filled in 1 dive.")).toBeTruthy();
+  });
+
+  it("counts one whose answer was lost as filled in once it is tried again", async () => {
+    const user = await markAsTraining();
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    answer.mockImplementation(async (address, init) => {
+      const response = await usual(address, init);
+      if (init?.method === "PUT") throw new TypeError("The connection is gone.");
+      return response;
+    });
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    await screen.findByText(/Can't reach the log/);
+    answer.mockImplementation(usual);
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText("Filled in 1 dive.")).toBeTruthy();
+    expect(log[1]).toMatchObject({ version: 2, fields: { purpose: "training" } });
+  });
+
+  it("are left alone once the page is left halfway, which it asks about", async () => {
+    log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
+    const user = await markAsTraining();
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.click(screen.getByRole("button", { name: "Fill in 2 dives" }));
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/being filled in/));
+    expect(window.location.pathname).toBe("/dives/one");
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    release();
+    await screen.findByText("4 dives");
+    await waitFor(() => expect(log[1]?.fields.purpose).toBe("training"));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(log[2]?.fields.purpose).toBeUndefined();
+  });
+
+  it("don't stop the next page from asking about what it has unsaved", async () => {
+    const user = await markAsTraining();
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    await user.click(screen.getByRole("link", { name: "Add dive" }));
+    await user.type(await screen.findByLabelText("Notes"), "Calm");
+    release();
+    await waitFor(() => expect(log[1]?.fields.purpose).toBe("training"));
+    await new Promise((done) => setTimeout(done, 20));
+    confirm.mockClear();
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith("Leave without saving this dive?");
+  });
+
   it("says how far it came when the log can't be reached halfway", async () => {
     log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
     const user = await markAsTraining();
@@ -1343,5 +1424,61 @@ describe("the dives around one", () => {
     await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
     await screen.findByText("Filled in 2 dives.");
     expect(log.filter(({ fields }) => fields.purpose === "training")).toHaveLength(3);
+  });
+});
+
+describe("the code for SSI", () => {
+  const fields = { siteName: "Salt Pier", place: "Bonaire" };
+  const told = {
+    ...fields,
+    date: "2024-03-04",
+    entryTime: "09:10",
+    durationSeconds: 2700,
+    maxDepthMeters: 18,
+  };
+  beforeEach(() => {
+    const source = { id: "ssi-1", kind: "ssi", key: "1", fields: told } as const;
+    log = [{ id: "pier", version: 1, fields: {}, sources: [source] }];
+  });
+
+  it("has SSI's number for the site, and says so", async () => {
+    vi.spyOn(packing, "unpack").mockResolvedValue(
+      JSON.stringify({ dive: { odin_user_log_dive_sites_id: 3314 } }),
+    );
+    let release = () => {};
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    const sources = new Promise<void>((done) => {
+      release = done;
+    });
+    answer.mockImplementation(async (address, init) => {
+      if (address.includes("/sources/")) await sources;
+      return usual(address, init);
+    });
+    open("/dives/pier/code");
+    await screen.findByText(/45 min/);
+    // It must not change while someone is scanning it.
+    expect(screen.queryByRole("img", { name: /QR code/ })).toBeNull();
+    expect(screen.getByText("Looking up the dive site…")).toBeTruthy();
+    release();
+    const drawn = (await screen.findByRole("img", { name: /QR code/ })).querySelector("path");
+    const { data } = encode(
+      "dive;noid;dive_type:0;divetime:45;datetime:202403040910;depth_m:18.0;user_firstname:;user_lastname:;site:3314",
+      { ecc: "M", border: 4 },
+    );
+    const squares = data.flatMap((row, y) =>
+      row.flatMap((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : [])),
+    );
+    expect(drawn?.getAttribute("d")).toBe(squares.join(""));
+    expect(screen.getByText(/SSI's number for the dive site/)).toBeTruthy();
+    answer.mockImplementation(usual);
+  });
+
+  it("comes without the site if that can't be looked up", async () => {
+    vi.spyOn(packing, "unpack").mockRejectedValue(new Error("Damaged"));
+    open("/dives/pier/code");
+    expect(await screen.findByRole("img", { name: /QR code/ })).toBeTruthy();
+    expect(screen.getByText(/couldn't be looked up/)).toBeTruthy();
   });
 });
