@@ -1,5 +1,7 @@
+import type { SavedDive } from "./backup";
 import type { DiveFields } from "./dive";
-import { type Found, type Source, same, sourceName } from "./source";
+import { answersOf } from "./match";
+import { type Found, type Source, type StoredDive, same, sourceName } from "./source";
 
 // What a file means for the dives that are in the log already.
 
@@ -117,4 +119,27 @@ export function lacks(before: unknown, now: unknown): boolean {
   if (typeof now !== "object" || !now) return true;
   const after = now as Record<string, unknown>;
   return Object.entries(before).some(([key, value]) => lacks(value, after[key]));
+}
+
+/**
+ * The dives of a backup that count as being in the log only because another import has their key. Without SSI's id it says
+ * only when a dive was, so that can be a different one. Not added by themselves, since it can also be another reading of
+ * the same dive, which must not end up in the log twice.
+ */
+export function maybeMissing(dives: SavedDive[], log: StoredDive[]): SavedDive[] {
+  const backedUp = new Set(dives.map(({ id }) => id));
+  const here = new Set<string>();
+  const holders = new Map<string, { source: Source; isBackedUp: boolean }>();
+  for (const dive of log) {
+    const { ids } = answersOf(dive);
+    for (const id of ids) here.add(id);
+    const isBackedUp = [...ids].some((id) => backedUp.has(id));
+    for (const source of dive.sources) holders.set(sourceName(source), { source, isBackedUp });
+  }
+  // With both of them in the backup, they were two dives, however alike.
+  const isTaken = (one: Source) => {
+    const holder = holders.get(sourceName(one));
+    return isByTime(one) && (holder?.isBackedUp || !same(holder?.source.fields, one.fields));
+  };
+  return dives.filter(({ id, sources }) => !here.has(id) && sources.some(isTaken));
 }

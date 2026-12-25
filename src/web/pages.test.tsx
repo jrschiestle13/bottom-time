@@ -1146,15 +1146,30 @@ describe("choosing a file whose dive is in the log", () => {
       open("/import");
       await choose(withoutIds);
       await press(/^Add 13/);
-      expect((await screen.findAllByText(/a dive at the same time in your log/)).length).toBe(13);
+      expect((await screen.findAllByText(/^Not added. Your log has a dive/)).length).toBe(13);
       expect(screen.queryByText("Already in your log.")).toBeNull();
+      expect(screen.getByText("13 dives not added. See below.")).toBeTruthy();
+    });
+
+    it("says that a dive is in the log when only the answer to adding it was lost", async () => {
+      answer.mockImplementation(async (address, init) => {
+        const sent = await usual(address, init);
+        return init?.method === "POST" ? Response.json({ added: [] }) : sent;
+      });
+      open("/import");
+      await choose(ssiFile.replaceAll("odin_user_log_id", "unknown_id"));
+      await press(/^Add 13/);
+      expect(await screen.findAllByText("Already in your log.")).toHaveLength(13);
+      expect(screen.queryByText(/^Not added/)).toBeNull();
     });
 
     it("says so when a backup's dive isn't restored because another one has its place", async () => {
       const key = "2020-05-01 10:00";
       const at = (id: string, maxDepthMeters: number): StoredDive => ({
         ...dive(id, {}),
-        sources: [{ id: `${id}-import`, kind: "ssi", key, fields: { maxDepthMeters } }],
+        sources: [
+          { id: `${id}-import`, kind: "ssi", key, fields: { date: "2020-05-01", maxDepthMeters } },
+        ],
       });
       const [deleted, other] = [at("deleted", 10), at("other", 20)];
       const backup = (...dives: StoredDive[]) =>
@@ -1168,11 +1183,12 @@ describe("choosing a file whose dive is in the log", () => {
       answer.mockImplementation(async (address, init) =>
         init?.method === "POST" ? Response.json({ added: [] }) : usual(address, init),
       );
-      log = [other];
+      // Its id is in the log, but only as a dive that this one is not.
+      log = [{ ...other, fields: { differentFrom: [deleted.id] } }];
       open("/backup");
       await choose(backup(deleted, other));
       expect(
-        await screen.findByText(/1 already here.* 1 not added, because there is a dive/),
+        await screen.findByText(/1 already here.* 1 not added.* the same: 1 May 2020\./),
       ).toBeTruthy();
       // The same import, only under another dive.
       await choose(backup({ ...deleted, sources: other.sources }));

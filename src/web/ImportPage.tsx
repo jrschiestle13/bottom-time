@@ -39,7 +39,7 @@ interface Item {
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
 const TAKEN =
-  "Not added, because a dive at the same time in your log has its place. If this is another one, choose the file again, and update that one too.";
+  "Not added. Your log has a dive that may be this one. If it is a different one, add it by hand.";
 const LOOKING = "Looking in your log…";
 const OUTDATED = "Already in your log. This file has changes. What you typed stays.";
 const LOSS = "This file lacks some of what is there now, and updating would lose that.";
@@ -127,6 +127,9 @@ export function ImportPage({ setUnsaved }: PageProps) {
   // Checked while showing, because the log may arrive after the files.
   const shown = items.map((item): Item => {
     const { id, found, state } = item;
+    // It got there, and only the answer was lost.
+    if (item.message === TAKEN && dives?.some(({ stored }) => stored.id === id))
+      return { ...item, message: ALREADY };
     const match = found && matches.get(found);
     if (!match) return item;
     /** Only done if asked for, since it may not be what is wanted. */
@@ -318,10 +321,17 @@ export function ImportPage({ setUnsaved }: PageProps) {
   const updated = shown.filter(({ state }) => state === "updated").length;
   // Left out by the app, which says why.
   const asked = shown.filter(({ isAsked }) => isAsked).length;
-  const left = shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length - asked;
-  const rest = [asked && `${asked} to decide`, left && `${left} skipped`];
+  const taken = shown.filter(({ message }) => message === TAKEN).length;
+  const left =
+    shown.filter(({ state }) => ["left out", "skipped"].includes(state)).length - asked - taken;
+  const rest = [
+    asked && `${asked} to decide`,
+    taken && `${taken} not added`,
+    left && `${left} skipped`,
+  ];
   const isFailing = failure && waiting.length > 0 && (!problem || isLoggedOut);
   let summary = asked > 0 ? "Nothing to add yet. See below." : "Nothing to add.";
+  if (taken > 0) summary = `${countDives(taken)} not added. See below.`;
   if (busy) summary = "Working…";
   else if ((waiting.length > 0 && !dives && !problem) || next) summary = LOOKING;
   else if (waiting.length > 0)

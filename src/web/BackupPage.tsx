@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { readBackup, type SavedDive, writeBackup } from "../core/backup";
+import { readBackup, writeBackup } from "../core/backup";
+import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
-import { isByTime } from "../core/reimport";
-import { type StoredDive, same, sourceName, toDive } from "../core/source";
+import { maybeMissing } from "../core/reimport";
+import { shownFields, toDive } from "../core/source";
 import { UddfWriter } from "../core/uddf";
 import { addDives, DamagedReadings, fetchEverything, fetchSeries, listDives } from "./api";
 import "./BackupPage.css";
@@ -86,24 +87,29 @@ export function BackupPage() {
       await addDives(backup.dives, (_, ids) => {
         added += ids.length;
       });
-      const missing =
-        added < backup.dives.length ? maybeMissing(backup.dives, await listDives()) : 0;
-      const already = backup.dives.length - added - missing;
-      return [
-        `Added ${countDives(added)}.`,
-        already > 0 &&
-          `${already} already here and not changed, even if the backup says something else.`,
-        missing > 0 &&
-          `${missing} not added, because there is a dive at the same time already. Check whether you miss any.`,
-      ]
-        .filter(Boolean)
-        .join(" ");
     } catch (error) {
       if (added === 0) throw error;
       return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
     } finally {
       await reload();
     }
+    // All was sent by now, so if this fails, only the reason is missing.
+    const log = added < backup.dives.length ? await listDives().catch(() => undefined) : [];
+    const missing = log ? maybeMissing(backup.dives, log) : [];
+    const already = backup.dives.length - added - missing.length;
+    const when = missing.map(({ fields, sources }) => {
+      const { date } = shownFields(fields, sources);
+      return date ? formatDate(date) : "no date";
+    });
+    return [
+      `Added ${countDives(added)}.`,
+      already > 0 &&
+        `${already} already here and not changed, even if the backup says something else.`,
+      missing.length > 0 &&
+        `${missing.length} not added, because your log has a dive that may be the same: ${[...new Set(when)].join(", ")}. If one is missing, add it by hand.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
 
   return (
@@ -182,19 +188,4 @@ function download(content: string[], ending: "json" | "uddf", now: Date) {
   link.click();
   // The browser needs a moment to start reading it.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-/**
- * Counts the dives that count as here only because another import has their key. That can be a different dive, since
- * a key without SSI's id says only when it was.
- */
-function maybeMissing(dives: SavedDive[], log: StoredDive[]): number {
-  // Also finds those that are part of another dive now.
-  const text = JSON.stringify(log);
-  const here = new Map(log.flatMap(({ sources }) => sources.map((one) => [sourceName(one), one])));
-  return dives.filter(
-    ({ id, sources }) =>
-      !text.includes(JSON.stringify(id)) &&
-      sources.some((one) => isByTime(one) && !same(here.get(sourceName(one))?.fields, one.fields)),
-  ).length;
 }

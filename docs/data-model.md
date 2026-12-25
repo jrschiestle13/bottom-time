@@ -115,7 +115,8 @@ One JSON file, made and read by `src/core/backup.ts`:
 
 Restoring adds the dives that aren't in the log yet and never changes one that is, so it can be repeated
 safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if
-all its imports are. **Whatever a feature adds to
+all its imports are. An SSI dive without an id can count so because of another dive at the same time. The page then names
+its date instead of adding it, since it can also be the same dive, read differently. **Whatever a feature adds to
 the database, it adds to this file in the same PR.** That also raises `version`, now that the app is in use,
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
