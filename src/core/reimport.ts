@@ -8,7 +8,7 @@ const AGAIN = " again ";
 /** Tells dives with the same key apart, by their order in the file. */
 export const countedKey = (key: string, count: number) =>
   count > 1 ? `${key}${AGAIN}${count}` : key;
-const withoutCount = (key: string) => key.split(AGAIN)[0] ?? key;
+export const withoutCount = (key: string) => key.split(AGAIN)[0] ?? key;
 
 /** The import of the same dive. "Unsure" if it could be any of several, or of none. */
 export type Match =

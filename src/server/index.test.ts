@@ -164,6 +164,31 @@ describe("dive API", () => {
     expect(await (await call("GET", "/api/sources/newer")).json()).toEqual(files);
   });
 
+  it("updates dives at the same time that swapped their order in the file", async () => {
+    const [first, second] = ["2020-05-01 10:00", "2020-05-01 10:00 again 2"];
+    await add(saved("a", source("a1", first)), saved("b", source("b1", second)));
+    const now = (id: string, key: string, maxDepthMeters: number) => ({
+      id,
+      key,
+      fields: { maxDepthMeters },
+      files: source("any").files,
+    });
+    const keys = async () => (await list()).map(({ sources }) => sources.map(({ key }) => key));
+
+    expect((await call("PUT", "/api/sources/a1", now("a2", second, 10))).status).toBe(204);
+    expect(await keys()).toEqual([[second], [first]]);
+    expect((await call("PUT", "/api/sources/b1", now("b2", first, 20))).status).toBe(204);
+    expect(await keys()).toEqual([[second], [first]]);
+    expect((await list()).map(({ sources }) => sources[0]?.fields)).toEqual([
+      { maxDepthMeters: 10 },
+      { maxDepthMeters: 20 },
+    ]);
+    // A dive at another time keeps its key.
+    await add(saved("c", source("c1", "2020-05-02 10:00")));
+    expect((await call("PUT", "/api/sources/c1", now("c2", first, 5))).ok).toBe(false);
+    expect(await keys()).toEqual([[second], [first], ["2020-05-02 10:00"]]);
+  });
+
   it("puts a file together again that is too large for one row", async () => {
     const files = { original: "abcdefgh".repeat(400_000), series: "x".repeat(900_000) };
     expect(await add(saved("large", { ...source("large"), files }))).toEqual({ added: ["large"] });
