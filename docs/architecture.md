@@ -129,7 +129,8 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused
 too, so nothing is dropped silently. Writes must be sent as JSON, which stops another website from
-changing dives through the owner's login.
+changing dives through the owner's login. `public/_headers` keeps other websites from showing the app in a frame, where they
+could trick someone into pressing a button.
 
 The app loads every dive once and keeps them in memory, since a whole log without its time series is small.
 
