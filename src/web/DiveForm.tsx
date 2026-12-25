@@ -1,6 +1,7 @@
 import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { animalsIn, finishLast, knownAnimals } from "../core/animals";
+import { changedTraits, neighboursOf } from "../core/around";
 import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
@@ -27,6 +28,7 @@ import {
 import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
+import { askAround } from "./Around";
 import "./DiveForm.css";
 import { Unreachable } from "./api";
 import { LoadProblem } from "./LoadProblem";
@@ -35,6 +37,14 @@ import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
 import { UnitsSwitch, useUnits } from "./units";
+
+/** Where to go after saving: to the dive, with a question if what was entered may go for others too. */
+function pageAfter(saved: Dive, before: DiveFields, dives: Dive[] = []) {
+  const traits = changedTraits(before, saved);
+  return neighboursOf(saved, dives, traits).length > 0
+    ? askAround(saved.id, traits)
+    : `/dives/${saved.id}`;
+}
 
 interface PageProps {
   setUnsaved: (unsaved: boolean) => void;
@@ -66,9 +76,9 @@ export function AddDivePage({ setUnsaved }: PageProps) {
           const { id } = start;
           const before = sent.current;
           sent.current = [...before, fields];
-          await add(id, fields, before);
+          const saved = await add(id, fields, before);
           return () => {
-            if (!another) return navigate(`/dives/${id}`);
+            if (!another) return navigate(pageAfter(saved, {}, dives));
             sent.current = [];
             setStart({
               id: crypto.randomUUID(),
@@ -105,8 +115,8 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
           initial={fieldsOf(dive)}
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
-            await update(dive, fields);
-            return () => navigate(`/dives/${id}`);
+            const saved = await update(dive, fields);
+            return () => navigate(pageAfter(saved, dive, dives));
           }}
           onDelete={async () => {
             await remove(dive);

@@ -138,6 +138,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - Nothing is marked "optional", because everything is. The page says so once, at the top.
 - The unit is in the label. A hint or an error sits under the field; the rule of a field with an error is
   thicker.
+- Several to pick from a list: the browser's own checkboxes, ticked in `--signal`, each row at least `--touch` high.
 
 ## The instruments
 

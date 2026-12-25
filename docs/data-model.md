@@ -61,6 +61,11 @@ order. No import fills it again, even after taking the dives apart and combining
 typed. The list goes with the typed tanks it is about, so it ends when nothing typed is left and the import
 leaves.
 
+**Filling in the dives around one** (`src/core/around.ts`) saves each of them as an edit would. They are at most three days
+away and within 50 km, or at a place or site of the same name if a position is missing. Only what is empty is
+filled in, and never what was emptied on purpose. One exception: training may replace a "fun" that only comes from an
+import, because SSI says that of every dive by default. It starts out unticked.
+
 In a combined dive every field that is emptied goes on the `cleared` list, also without an import that has it, because
 another part may have a value for it.
 
