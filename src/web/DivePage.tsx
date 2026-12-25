@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation, useSearch } from "wouter";
-import { ALL_TRAITS, neighboursOf } from "../core/around";
+import { ALL_TRAITS, offersOf } from "../core/around";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
 import { positionOf } from "../core/places";
@@ -49,13 +50,12 @@ function Details({ dive }: { dive: Dive }) {
   const { dives = [] } = useLog();
   const [, navigate] = useLocation();
   const asked = traitsIn(useSearch());
+  const canAsk =
+    offersOf(dive, dives, asked).length === 0 && offersOf(dive, dives, ALL_TRAITS).length > 0;
   /** What was filled in elsewhere, in words. */
   const [done, setDone] = useState<string>();
   const status = useRef<HTMLParagraphElement>(null);
-  // The button that was pressed is gone.
-  useEffect(() => {
-    if (done) status.current?.focus();
-  }, [done]);
+  const heading = useRef<HTMLHeadingElement>(null);
   const { maxDepthMeters, durationSeconds, minWaterTempCelsius, notes, wildlife = [] } = dive;
   const [tank, ...otherTanks] = dive.tanks ?? [];
   const { startBar, endBar } = tank ?? {};
@@ -85,7 +85,9 @@ function Details({ dive }: { dive: Dive }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
-      <h1 className={`title ${titleClass(name)}`}>{name}</h1>
+      <h1 className={`title ${titleClass(name)}`} ref={heading} tabIndex={-1}>
+        {name}
+      </h1>
       <div className="dive-line">
         {dive.diveNumber !== undefined && <span>Dive {dive.diveNumber}</span>}
         {(dive.place || dive.country) && (
@@ -114,8 +116,12 @@ function Details({ dive }: { dive: Dive }) {
           dive={dive}
           traits={asked}
           onClose={(message) => {
-            setDone(message);
-            navigate(`/dives/${dive.id}`, { replace: true });
+            flushSync(() => {
+              setDone(message);
+              navigate(`/dives/${dive.id}`, { replace: true });
+            });
+            // The button that was pressed is gone.
+            (status.current ?? heading.current)?.focus();
           }}
         />
       )}
@@ -177,7 +183,7 @@ function Details({ dive }: { dive: Dive }) {
             </Link>
           </div>
         </Section>
-        {asked.length === 0 && neighboursOf(dive, dives, ALL_TRAITS).length > 0 && (
+        {canAsk && (
           <Section title="The same trip">
             <Link href={askAround(dive.id, ALL_TRAITS)} className="button">
               Fill in the dives around it

@@ -1,7 +1,7 @@
 import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { animalsIn, finishLast, knownAnimals } from "../core/animals";
-import { changedTraits, neighboursOf } from "../core/around";
+import { changedTraits, offersOf } from "../core/around";
 import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
@@ -41,7 +41,7 @@ import { UnitsSwitch, useUnits } from "./units";
 /** Where to go after saving: to the dive, with a question if what was entered may go for others too. */
 function pageAfter(saved: Dive, before: DiveFields, dives: Dive[] = []) {
   const traits = changedTraits(before, saved);
-  return neighboursOf(saved, dives, traits).length > 0
+  return offersOf(saved, dives, traits).length > 0
     ? askAround(saved.id, traits)
     : `/dives/${saved.id}`;
 }

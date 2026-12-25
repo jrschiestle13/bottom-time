@@ -108,7 +108,7 @@ function meet(a: Set<string>, b: Set<string>): boolean {
 type Shown = Pick<DiveFields, "date" | "entryTime" | "durationSeconds" | "maxDepthMeters">;
 
 /** Days since 1970. A year or a month is not enough to go on. */
-const dayOf = ({ date }: Shown) =>
+export const dayOf = ({ date }: Pick<DiveFields, "date">) =>
   date?.length === 10 ? Date.parse(date) / 86_400_000 : undefined;
 
 /** The start in seconds, by the clock at the dive site. That is all that SSI has. */

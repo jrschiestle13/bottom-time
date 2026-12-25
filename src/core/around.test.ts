@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALL_TRAITS, changedTraits, filledIn, isLikely, neighboursOf } from "./around";
+import { ALL_TRAITS, changedTraits, filledIn, offersOf } from "./around";
 import type { DiveFields } from "./dive";
-import { fieldsOf } from "./draft";
 import { type Source, type Typed, toDive } from "./source";
 
 const dive = (id: string, fields: Typed, imported?: DiveFields) => {
@@ -11,29 +10,29 @@ const dive = (id: string, fields: Typed, imported?: DiveFields) => {
 const reef: DiveFields = { date: "2024-03-04", latitude: 12.08, longitude: -68.28 };
 const training: DiveFields = { purpose: "training", course: "Rescue Diver" };
 const from = dive("from", { ...reef, ...training });
+/** What another dive is offered, and whether that is likely. */
 const near = (fields: Typed, imported?: DiveFields, source = from) =>
-  neighboursOf(source, [source, dive("other", { ...reef, ...fields }, imported)], ALL_TRAITS)[0];
+  Object.fromEntries(
+    offersOf(source, [source, dive("other", { ...reef, ...fields }, imported)], ALL_TRAITS).map(
+      ({ trait, dives }) => [trait, dives[0]?.isLikely],
+    ),
+  );
 
-const likely = (fields: Typed, imported?: DiveFields, source = from) => {
-  const found = near(fields, imported, source);
-  return found && isLikely(found, found.traits);
-};
-
-describe("neighboursOf", () => {
+describe("offersOf", () => {
   it("finds dives up to three days away, also in another month", () => {
     const source = dive("from", { ...reef, ...training, date: "2024-02-28" });
-    expect(near({ date: "2024-03-02" }, undefined, source)).toBeDefined();
-    expect(near({ date: "2024-03-03" }, undefined, source)).toBeUndefined();
-    expect(near({ date: "2024-03" }, undefined, source)).toBeUndefined();
-    expect(near({}, undefined, dive("from", training))).toBeUndefined();
+    expect(near({ date: "2024-03-02" }, undefined, source)).toEqual({ purpose: true });
+    expect(near({ date: "2024-03-03" }, undefined, source)).toEqual({});
+    expect(near({ date: "2024-03" }, undefined, source)).toEqual({});
+    expect(near({}, undefined, dive("from", training))).toEqual({});
   });
 
   it("goes by position, and by name if one is missing", () => {
-    expect(near({ latitude: 12.3 })).toBeDefined();
-    expect(near({ latitude: 13 })).toBeUndefined();
+    expect(near({ latitude: 12.3 })).toEqual({ purpose: true });
+    expect(near({ latitude: 13 })).toEqual({});
     const named = (fields: DiveFields, other: DiveFields) => {
       const source = dive("from", { date: "2024-03-04", ...training, ...fields });
-      return neighboursOf(source, [dive("other", { date: "2024-03-04", ...other })], ["purpose"]);
+      return offersOf(source, [dive("other", { date: "2024-03-04", ...other })], ["purpose"]);
     };
     expect(named({ place: "Curaçao" }, { place: "curacao" })).toHaveLength(1);
     expect(named({ place: "Bonaire" }, { place: "Curaçao" })).toHaveLength(0);
@@ -45,28 +44,35 @@ describe("neighboursOf", () => {
   });
 
   it("leaves out what a dive says already, and what was emptied on purpose", () => {
-    expect(near({ purpose: "fun" })).toBeUndefined();
-    expect(near(training)).toBeUndefined();
-    expect(near({ cleared: ["purpose"] }, { purpose: "fun" })).toBeUndefined();
-    expect(near({ purpose: "training" })?.traits).toEqual(["purpose"]);
-    expect(near({ purpose: "training", course: "Nitrox" })).toBeUndefined();
+    expect(near({ purpose: "fun" })).toEqual({});
+    expect(near(training)).toEqual({});
+    expect(near({ cleared: ["purpose"] }, { purpose: "fun" })).toEqual({});
+    expect(near({ purpose: "training" })).toEqual({ purpose: true });
+    expect(near({ purpose: "training", course: "Nitrox" })).toEqual({});
   });
 
   it("offers training for a dive that is fun only by its import, but doesn't take it for likely", () => {
-    const other = near({}, { purpose: "fun" });
-    expect(other).toMatchObject({ traits: ["purpose"], isFun: true });
-    expect(likely({}, { purpose: "fun" })).toBe(false);
-    expect(near({ purpose: "fun" }, { purpose: "fun" })).toBeUndefined();
+    expect(near({}, { purpose: "fun" })).toEqual({ purpose: false });
+    expect(near({ purpose: "fun" }, { purpose: "fun" })).toEqual({});
     const typed = { id: "part", fields: { purpose: "fun" as const }, sources: [], filled: [] };
-    expect(near({ combined: [typed] }, { purpose: "fun" })).toBeUndefined();
-    expect(near({}, { ...training }, dive("from", { ...reef, purpose: "fun" }))).toBeUndefined();
+    expect(near({ combined: [typed] }, { purpose: "fun" })).toEqual({});
   });
 
-  it("takes weights for likely only on the same day", () => {
-    const heavy = dive("from", { ...reef, weightKilograms: 6 });
-    expect(likely({}, undefined, heavy)).toBe(true);
-    expect(likely({ date: "2024-03-05" }, undefined, heavy)).toBe(false);
-    expect(likely({ date: "2024-03-05" })).toBe(true);
+  it("passes on fun only when the diver said so", () => {
+    const imported = dive("from", reef, { purpose: "fun" });
+    expect(near({}, undefined, imported)).toEqual({});
+    expect(near({}, undefined, dive("from", { ...reef, purpose: "fun" }))).toEqual({
+      purpose: true,
+    });
+  });
+
+  it("takes weights for likely only on the same day, whatever comes with them", () => {
+    const heavy = dive("from", { ...reef, ...training, weightKilograms: 6 });
+    expect(near({}, undefined, heavy)).toEqual({ purpose: true, weightKilograms: true });
+    expect(near({ date: "2024-03-05" }, undefined, heavy)).toEqual({
+      purpose: true,
+      weightKilograms: false,
+    });
   });
 
   it("never puts an island in another country, nor guesses which tank", () => {
@@ -74,16 +80,17 @@ describe("neighboursOf", () => {
       ...reef,
       place: "Bonaire",
       country: "Netherlands",
-      tanks: [{ volumeLiters: 11.1, material: "aluminium", startBar: 200 }],
+      tanks: [{ volumeLiters: 11.1, startBar: 200 }],
     });
-    expect(near({ country: "Belgium", tanks: [{}, {}] }, undefined, source)).toBeUndefined();
-    expect(near({ country: "Netherlands" }, undefined, source)?.traits).toEqual([
-      "location",
-      "tank",
-    ]);
-    expect(
-      near({ place: "Bonaire", tanks: [{ volumeLiters: 12 }] }, undefined, source)?.traits,
-    ).toEqual(["location"]);
+    expect(near({ country: "Belgium", tanks: [{}, {}] }, undefined, source)).toEqual({});
+    expect(near({ place: "Kralendijk", tanks: [{ volumeLiters: 12 }] }, undefined, source)).toEqual(
+      { country: true },
+    );
+    expect(near({ tanks: [{ material: "steel" }] }, undefined, source)).toEqual({
+      place: true,
+      country: true,
+      tank: true,
+    });
   });
 });
 
@@ -102,7 +109,7 @@ describe("filledIn", () => {
       notes: "Windy",
       tanks: [{ volumeLiters: 11.1, startBar: 180 }],
     });
-    expect(filledIn(other, source, [])).toEqual(fieldsOf(other));
+    expect(filledIn(dive("bare", reef), from, ["tank"])).toEqual(reef);
   });
 });
 

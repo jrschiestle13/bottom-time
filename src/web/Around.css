@@ -10,29 +10,28 @@
   font-weight: 600;
 }
 
-.around fieldset {
-  min-width: 0;
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  border: 0;
+.around .around-offers {
+  margin: var(--space-3) 0 var(--space-4);
 }
 
-.around legend {
-  padding: 0;
-  color: var(--muted);
+.around-offers li {
+  padding: var(--space-1) 0;
 }
 
-.around label {
+.around label,
+.around summary {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   min-height: var(--touch);
-  padding: var(--space-1) 0;
   overflow-wrap: anywhere;
 }
 
-.around fieldset:last-of-type label {
-  border-bottom: 1px solid var(--line);
+.around label {
+  gap: var(--space-2);
+}
+
+.around label span {
+  min-width: 0;
 }
 
 .around input {
@@ -43,12 +42,32 @@
   accent-color: var(--signal);
 }
 
-.around-gets {
+/* Under the name of the field, clear of its box. */
+.around details {
+  padding-left: calc(1.25em + var(--space-2));
+}
+
+.around summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.around summary::before {
+  content: "+";
+  width: var(--space-3);
+}
+
+.around details[open] summary::before {
+  content: "–";
+}
+
+.around-now {
+  display: block;
   color: var(--muted);
 }
 
-.around .dive-buttons {
-  margin-top: var(--space-4);
+.around [role="alert"] {
+  margin-bottom: var(--space-3);
 }
 
 .around-done {

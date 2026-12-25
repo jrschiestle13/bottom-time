@@ -63,8 +63,10 @@ leaves.
 
 **Filling in the dives around one** (`src/core/around.ts`) saves each of them as an edit would. They are at most three days
 away and within 50 km, or at a place or site of the same name if a position is missing. Only what is empty is
-filled in, and never what was emptied on purpose. One exception: training may replace a "fun" that only comes from an
-import, because SSI says that of every dive by default. It starts out unticked.
+filled in, and nothing on the `cleared` list. A typed value that
+was emptied leaves no trace there, so it can be offered again. One exception: training may replace a "fun" that only comes from an
+import, because SSI says that of every dive by default. It starts out unticked. A "fun" like
+that is never passed on either.
 
 In a combined dive every field that is emptied goes on the `cleared` list, also without an import that has it, because
 another part may have a value for it.

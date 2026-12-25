@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ALL_TRAITS,
-  filledIn,
-  isLikely,
-  neighboursOf,
-  onlyTrait,
-  type Trait,
-} from "../core/around";
+import { ALL_TRAITS, filledIn, offersOf, onlyTrait, type Trait } from "../core/around";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
+import type { UnitSystem } from "../core/units";
 import "./Around.css";
 import { allFacts, purposeOf } from "./facts";
 import { messageOf, useClearOnceBack, useLog } from "./log";
@@ -34,11 +28,13 @@ interface Props {
 export function Around({ dive, traits, onClose }: Props) {
   const { dives = [], update } = useLog();
   const [units] = useUnits();
-  /** Only what was ticked or unticked by hand. */
+  /** Only what was ticked or unticked by hand, by field and dive. */
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   useClearOnceBack(setFailure);
+  /** Also those of an earlier try that stopped halfway. */
+  const done = useRef(new Set<string>());
   const heading = useRef<HTMLHeadingElement>(null);
   /** The page may be left while the rest is still being filled in. */
   const isHere = useRef(true);
@@ -50,107 +46,138 @@ export function Around({ dive, traits, onClose }: Props) {
     };
   }, []);
 
-  const all = neighboursOf(dive, dives, traits);
-  const offered = traits.filter((trait) => all.some((one) => one.traits.includes(trait)));
-  const chosen = offered.filter((trait) => picked[trait] ?? true);
-  const rows = all
-    .map((one) => ({ ...one, gets: one.traits.filter((trait) => chosen.includes(trait)) }))
-    .filter(({ gets }) => gets.length > 0);
-  const ticked = rows.filter((one) => picked[one.dive.id] ?? isLikely(one, one.gets));
+  const keyOf = (trait: Trait, other: Dive) => `${trait} ${other.id}`;
+  const offers = offersOf(dive, dives, traits).map((offer) => ({
+    ...offer,
+    dives: offer.dives.map((one) => ({
+      ...one,
+      isTicked: picked[keyOf(offer.trait, one.dive)] ?? one.isLikely,
+    })),
+  }));
+  /** What each dive gets. */
+  const plan = new Map<Dive, Trait[]>();
+  for (const { trait, dives: some } of offers) {
+    for (const one of some) {
+      if (one.isTicked) plan.set(one.dive, [...(plan.get(one.dive) ?? []), trait]);
+    }
+  }
 
-  /** Such as "Weight" and "6 kg". */
-  const factOf = (trait: Trait) => allFacts(onlyTrait(dive, trait), units, false)[0] ?? ["", ""];
-  const nameOf = (trait: Trait, isFun: boolean) =>
-    trait !== "purpose"
-      ? factOf(trait)[0]
-      : `${purposeOf(dive)}${isFun ? " instead of Fun, as the import has it" : ""}`;
+  const tick = (trait: Trait, some: Dive[], isTicked: boolean) => {
+    const entries = some.map((other) => [keyOf(trait, other), isTicked]);
+    setPicked((now) => ({ ...now, ...Object.fromEntries(entries) }));
+  };
 
   const fill = async () => {
-    if (busy || ticked.length === 0) return;
+    if (busy || plan.size === 0) return;
     setBusy(true);
     setFailure(undefined);
-    let done = 0;
+    const all = new Set([...done.current, ...[...plan.keys()].map(({ id }) => id)]).size;
     try {
-      for (const { dive: other, gets } of ticked) {
+      for (const [other, gets] of plan) {
         await update(other, filledIn(other, dive, gets));
-        done++;
+        done.current.add(other.id);
       }
-      if (isHere.current) onClose(`Filled in ${countDives(done)}.`);
+      if (isHere.current) onClose(`Filled in ${countDives(all)}.`);
     } catch (error) {
-      const before = done > 0 ? `Filled in ${done} of ${countDives(ticked.length)}. ` : "";
-      setFailure(before + messageOf(error));
+      const { size } = done.current;
+      setFailure(
+        `${size > 0 ? `Filled in ${size} of ${countDives(all)}. ` : ""}${messageOf(error)}`,
+      );
       setBusy(false);
     }
   };
 
-  const tick = (key: string, value: boolean) => setPicked((now) => ({ ...now, [key]: value }));
-
-  if (all.length === 0) return null;
+  // What was lacking may have been filled in elsewhere, but why saving failed still has to be said.
+  if (offers.length === 0 && !failure) return null;
   return (
     <section className="around" aria-labelledby="around">
       <h2 id="around" ref={heading} tabIndex={-1}>
         The same for the dives around it?
       </h2>
-      <p>
-        These are close by, within three days, and don't have it yet. Nothing you typed for them
-        changes.
-      </p>
-      <fieldset>
-        <legend>What to fill in</legend>
-        {offered.map((trait) => (
-          <label key={trait}>
-            <input
-              type="checkbox"
-              checked={chosen.includes(trait)}
-              onChange={(event) => tick(trait, event.target.checked)}
-            />
-            {trait === "purpose" ? purposeOf(dive) : factOf(trait).join(": ")}
-          </label>
-        ))}
-      </fieldset>
-      <fieldset>
-        <legend>For which dives</legend>
-        {rows.some((one) => !isLikely(one, one.gets)) && (
-          <p>Tick the others yourself if it's the same there.</p>
-        )}
-        {rows.map(({ dive: other, gets, isFun }) => (
-          <label key={other.id}>
-            <input
-              type="checkbox"
-              checked={ticked.some(({ dive: { id } }) => id === other.id)}
-              onChange={(event) => tick(other.id, event.target.checked)}
-            />
-            <span>
-              {[
-                other.siteName ?? "Site not recorded",
-                other.date && formatDate(other.date),
-                other.entryTime,
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              <br />
-              <span className="around-gets">
-                {gets.map((trait) => nameOf(trait, isFun)).join(", ")}
-              </span>
-            </span>
-          </label>
-        ))}
-        {rows.length === 0 && <p>Tick something to fill in first.</p>}
-      </fieldset>
+      {offers.length > 0 && (
+        <p>
+          Dives close by, up to three days before or after, lack some of this. Nothing you typed for
+          them changes.
+        </p>
+      )}
+      <ul className="plain-list around-offers">
+        {offers.map(({ trait, dives: some }) => {
+          const ticked = some.filter(({ isTicked }) => isTicked);
+          const likely = some.filter(({ isLikely }) => isLikely);
+          const name = factOf(dive, trait, units);
+          return (
+            <li key={trait}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={ticked.length > 0}
+                  onChange={() =>
+                    ticked.length > 0
+                      ? tick(
+                          trait,
+                          ticked.map((one) => one.dive),
+                          false,
+                        )
+                      : tick(
+                          trait,
+                          (likely.length > 0 ? likely : some).map((one) => one.dive),
+                          true,
+                        )
+                  }
+                />
+                {name}
+              </label>
+              <details open={offers.length === 1 || undefined}>
+                <summary aria-label={`${name}, ${ticked.length} of ${countDives(some.length)}`}>
+                  {ticked.length} of {countDives(some.length)}
+                </summary>
+                {some.map((one) => (
+                  <label key={one.dive.id}>
+                    <input
+                      type="checkbox"
+                      checked={one.isTicked}
+                      onChange={(event) => tick(trait, [one.dive], event.target.checked)}
+                    />
+                    <span>
+                      {titleOf(one.dive)}
+                      {one.isFun && <span className="around-now">Fun, says its import</span>}
+                    </span>
+                  </label>
+                ))}
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+      {failure && <p role="alert">{failure}</p>}
       <div className="dive-buttons">
         <button
           type="button"
           className="button"
-          aria-disabled={busy || ticked.length === 0}
+          aria-disabled={busy || plan.size === 0}
           onClick={fill}
         >
-          {busy ? "Filling in" : `Fill in ${countDives(ticked.length)}`}
+          {busy ? "Filling in" : plan.size > 0 ? `Fill in ${countDives(plan.size)}` : "Fill in"}
         </button>
-        <button type="button" className="button" onClick={() => !busy && onClose()}>
+        <button
+          type="button"
+          className="button"
+          aria-disabled={busy}
+          onClick={() => !busy && onClose()}
+        >
           Not now
         </button>
       </div>
-      {failure && <p role="alert">{failure}</p>}
     </section>
   );
 }
+
+/** Such as "Weight: 6 kg". */
+function factOf(dive: Dive, trait: Trait, units: UnitSystem) {
+  if (trait === "purpose") return purposeOf(dive);
+  if (trait === "country") return `Country: ${dive.country}`;
+  return allFacts(onlyTrait(dive, trait), units, false)[0]?.join(": ");
+}
+
+const titleOf = ({ siteName = "Site not recorded", date, entryTime }: Dive) =>
+  [siteName, date && formatDate(date), entryTime].filter(Boolean).join(", ");
