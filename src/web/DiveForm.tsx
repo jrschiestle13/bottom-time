@@ -46,8 +46,9 @@ function pageAfter(saved: Dive, before: DiveFields, dives: Dive[] = []) {
     : `/dives/${saved.id}`;
 }
 
-interface PageProps {
-  setUnsaved: (unsaved: boolean) => void;
+export interface PageProps {
+  /** Takes the question to ask before leaving, or nothing once all is saved. */
+  setUnsaved: (question: string | undefined) => void;
 }
 
 export function AddDivePage({ setUnsaved }: PageProps) {
@@ -207,13 +208,13 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     return () => {
       shown.current = false;
       // However the form is left, including with the browser's back button.
-      setUnsaved(false);
+      setUnsaved(undefined);
     };
   }, [setUnsaved]);
 
   const change = (next: Draft, key: FieldKey) => {
     setDraft(next);
-    setUnsaved(true);
+    setUnsaved("Leave without saving this dive?");
     setNaming(key === "siteName");
     setErrors(({ [key]: _fixed, ...others }) => others);
   };
@@ -266,7 +267,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     try {
       const next = await work();
       if (!shown.current) return;
-      setUnsaved(false);
+      setUnsaved(undefined);
       next();
     } catch (error) {
       setProblem(

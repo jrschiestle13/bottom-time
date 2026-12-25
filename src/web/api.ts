@@ -14,6 +14,7 @@ import {
   toDive,
   typedFrom,
 } from "../core/source";
+import { ssiSiteOf } from "../core/ssi";
 import { keepReadings, readReadings } from "./offline";
 import { unpack } from "./pack";
 
@@ -143,12 +144,25 @@ export async function createDive(
   return same(stored.fields, fields) ? stored : updateDive(toDive(stored), fields);
 }
 
-/** Sends only what differs from the dive's imports, which an edit never changes. */
+/**
+ * Sends only what differs from the dive's imports, which an edit never changes. If an earlier try did arrive and only
+ * its answer was lost, trying again finds the dive as it should be.
+ */
 export async function updateDive({ stored }: Dive, fields: DiveFields): Promise<StoredDive> {
   const { id, version } = stored;
   const typed = typedFrom(fields, stored);
-  const saved = await send<{ version: number }>("PUT", `/dives/${id}`, { version, fields: typed });
-  return { ...stored, version: saved.version, fields: typed };
+  try {
+    const saved = await send<{ version: number }>("PUT", `/dives/${id}`, {
+      version,
+      fields: typed,
+    });
+    return { ...stored, version: saved.version, fields: typed };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const now = (await listDives()).find((other) => other.id === id);
+    if (now && same(now.fields, typed)) return now;
+    throw error;
+  }
 }
 
 /** Remembers that two dives that look alike are not the same. */
@@ -220,6 +234,12 @@ export async function fetchSeries(dive: StoredDive): Promise<Series | undefined>
   }
   if (damaged) throw new DamagedReadings("The readings are damaged, or there are too many.");
   return undefined;
+}
+
+/** SSI's number for the dive site of an import from SSI. */
+export async function fetchSsiSite(id: string, signal: AbortSignal): Promise<string | undefined> {
+  const { original } = await send<SourceFiles>("GET", `/sources/${id}`, undefined, signal);
+  return ssiSiteOf(await unpack(original, MOST_CHARACTERS));
 }
 
 /** Puts what a file says now in place of what an import of it said before. */

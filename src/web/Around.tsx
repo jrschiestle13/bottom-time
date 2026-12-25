@@ -5,6 +5,7 @@ import { countDives, type Dive } from "../core/dive";
 import type { UnitSystem } from "../core/units";
 import "./Around.css";
 import { ApiError } from "./api";
+import type { PageProps } from "./DiveForm";
 import { allFacts, purposeOf } from "./facts";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import { useUnits } from "./units";
@@ -18,7 +19,7 @@ export const traitsIn = (search: string): Trait[] => {
   return ALL_TRAITS.filter((trait) => names.includes(trait));
 };
 
-interface Props {
+interface Props extends PageProps {
   dive: Dive;
   traits: Trait[];
   /** With what was done, if anything. */
@@ -26,7 +27,7 @@ interface Props {
 }
 
 /** Asks whether what one dive has goes for the others of its trip too. */
-export function Around({ dive, traits, onClose }: Props) {
+export function Around({ dive, traits, setUnsaved, onClose }: Props) {
   const { dives = [], update } = useLog();
   const [units] = useUnits();
   /** Only what was ticked or unticked by hand, by field and dive. */
@@ -39,15 +40,16 @@ export function Around({ dive, traits, onClose }: Props) {
   /** Also those of an earlier try that stopped halfway. */
   const done = useRef(new Set<string>());
   const heading = useRef<HTMLHeadingElement>(null);
-  /** The page may be left while the rest is still being filled in. */
+  /** Leaving the page stops the rest, since nobody would see it fail. */
   const isHere = useRef(true);
   useEffect(() => {
     isHere.current = true;
     heading.current?.focus({ preventScroll: true });
     return () => {
       isHere.current = false;
+      setUnsaved(undefined);
     };
-  }, []);
+  }, [setUnsaved]);
 
   const keyOf = (trait: Trait, other: Dive) => `${trait} ${other.id}`;
   const offers = offersOf(dive, saving ?? dives, traits).map((offer) => ({
@@ -73,33 +75,41 @@ export function Around({ dive, traits, onClose }: Props) {
   const fill = async () => {
     if (busy || plan.size === 0) return;
     setSaving(dives);
+    setUnsaved("Leave while dives are being filled in? Those not reached yet stay as they are.");
     setFailure(undefined);
     const all = new Set([...done.current, ...[...plan.keys()].map(({ id }) => id)]).size;
     let current = "";
     try {
       for (const [other, gets] of plan) {
+        if (!isHere.current) return;
         current = titleOf(other);
         await update(other, filledIn(other, dive, gets));
         done.current.add(other.id);
       }
-      if (isHere.current) onClose(`Filled in ${countDives(all)}.`);
+      // The page that is open by now may have something unsaved of its own.
+      if (!isHere.current) return;
+      setUnsaved(undefined);
+      onClose(`Filled in ${countDives(all)}.`);
     } catch (error) {
+      if (!isHere.current) return;
+      setUnsaved(undefined);
       const { size } = done.current;
       setFailure(
-        `${size > 0 ? `Filled in ${size} of ${countDives(all)}. ` : ""}${reasonOf(error, current)}`,
+        `${size > 0 ? `Filled in ${size} of ${countDives(all)}. ` : ""}${reasonOf(error, current, all > size + 1)}`,
       );
       setSaving(undefined);
     }
   };
 
   // What was lacking may have been filled in elsewhere, but why saving failed still has to be said.
-  if (offers.length === 0 && !failure) return null;
+  const isAnyLeft = offers.length > 0;
+  if (!isAnyLeft && !failure) return null;
   return (
     <section className="around" aria-labelledby="around">
       <h2 id="around" ref={heading} tabIndex={-1}>
-        The same for the dives around it?
+        {isAnyLeft ? "The same for the dives around it?" : "The dives around it"}
       </h2>
-      {offers.length > 0 && (
+      {isAnyLeft && (
         <p>
           Dives close by, up to three days before or after, lack some of this. Nothing you typed for
           them changes.
@@ -164,29 +174,42 @@ export function Around({ dive, traits, onClose }: Props) {
         <button
           type="button"
           className="button"
-          aria-disabled={busy || plan.size === 0}
-          onClick={fill}
+          aria-disabled={isAnyLeft && (busy || plan.size === 0)}
+          onClick={isAnyLeft ? fill : () => onClose()}
         >
-          {busy ? "Filling in" : plan.size > 0 ? `Fill in ${countDives(plan.size)}` : "Fill in"}
+          {/* One button for both, so that the keyboard focus stays on it. */}
+          {!isAnyLeft
+            ? "Close"
+            : busy
+              ? "Filling in"
+              : plan.size > 0
+                ? `Fill in ${countDives(plan.size)}`
+                : "Fill in"}
         </button>
-        <button
-          type="button"
-          className="button"
-          aria-disabled={busy}
-          onClick={() => !busy && onClose()}
-        >
-          Not now
-        </button>
+        {isAnyLeft && (
+          <button
+            type="button"
+            className="button"
+            aria-disabled={busy}
+            onClick={() => !busy && onClose()}
+          >
+            Not now
+          </button>
+        )}
       </div>
     </section>
   );
 }
 
 /** In words that don't sound as if they were about the dive this page is of. */
-const reasonOf = (error: unknown, title: string) =>
-  error instanceof ApiError && error.status === 409
-    ? `${title}, was changed somewhere else. Look again and try once more.`
-    : messageOf(error);
+function reasonOf(error: unknown, title: string, isMoreLeft: boolean) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (status === 409) return `${title}, was changed somewhere else. Look again and try once more.`;
+  if (status === 404) {
+    return `${title}, was deleted somewhere else.${isMoreLeft ? " Try again for the rest." : ""}`;
+  }
+  return messageOf(error);
+}
 
 /** Such as "Weight: 6 kg". */
 function factOf(dive: Dive, trait: Trait, units: UnitSystem) {
