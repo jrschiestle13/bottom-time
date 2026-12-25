@@ -1262,6 +1262,52 @@ describe("the dives around one", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("names one that was deleted somewhere else", async () => {
+    const user = await markAsTraining();
+    log.splice(1, 1);
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText(/^Karpata, .* deleted somewhere else/)).toBeTruthy();
+  });
+
+  it("counts one whose answer was lost as filled in once it is tried again", async () => {
+    const user = await markAsTraining();
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    answer.mockImplementation(async (address, init) => {
+      const response = await usual(address, init);
+      if (init?.method === "PUT") throw new TypeError("The connection is gone.");
+      return response;
+    });
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    await screen.findByText(/Can't reach the log/);
+    answer.mockImplementation(usual);
+    await user.click(screen.getByRole("button", { name: "Fill in 1 dive" }));
+    expect(await screen.findByText("Filled in 1 dive.")).toBeTruthy();
+    expect(log[1]).toMatchObject({ version: 2, fields: { purpose: "training" } });
+  });
+
+  it("are left alone once the page is left halfway, which it asks about", async () => {
+    log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
+    const user = await markAsTraining();
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.click(screen.getByRole("button", { name: "Fill in 2 dives" }));
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/being filled in/));
+    expect(window.location.pathname).toBe("/dives/one");
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    release();
+    await screen.findByText("4 dives");
+    await waitFor(() => expect(log[1]?.fields.purpose).toBe("training"));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(log[2]?.fields.purpose).toBeUndefined();
+  });
+
   it("says how far it came when the log can't be reached halfway", async () => {
     log[2] = dive("said", { ...trip, siteName: "Oil Slick", date: "2024-03-05" });
     const user = await markAsTraining();
