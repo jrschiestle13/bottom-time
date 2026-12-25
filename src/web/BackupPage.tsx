@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
+import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
-import { toDive } from "../core/source";
+import { maybeMissing } from "../core/reimport";
+import { shownFields, toDive } from "../core/source";
 import { UddfWriter } from "../core/uddf";
 import { addDives, DamagedReadings, fetchEverything, fetchSeries, listDives } from "./api";
 import "./BackupPage.css";
@@ -85,14 +87,33 @@ export function BackupPage() {
       await addDives(backup.dives, (_, ids) => {
         added += ids.length;
       });
-      const already = backup.dives.length - added;
-      return `Added ${countDives(added)}.${already ? ` ${already} already here and not changed, even if the backup says something else.` : ""}`;
     } catch (error) {
       if (added === 0) throw error;
       return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
     } finally {
       await reload();
     }
+    const rest = backup.dives.length - added;
+    if (rest === 0) return `Added ${countDives(added)}.`;
+    const log = await listDives().catch(() => undefined);
+    if (!log) {
+      return `Added ${countDives(added)}. ${rest} not added, and your log can't be loaded right now to see why. Choose the file again later to find out.`;
+    }
+    const missing = maybeMissing(backup.dives, log);
+    const already = rest - missing.length;
+    const when = missing.map(({ fields, sources }) => {
+      const { date } = shownFields(fields, sources);
+      return date ? formatDate(date) : "no date";
+    });
+    return [
+      `Added ${countDives(added)}.`,
+      already > 0 &&
+        `${already} already here and not changed, even if the backup says something else.`,
+      missing.length > 0 &&
+        `${missing.length} not added, because your log has a dive that may be the same: ${[...new Set(when)].join(", ")}. If one is missing, add it by hand.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
 
   return (

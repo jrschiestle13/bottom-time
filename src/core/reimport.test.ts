@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiveFields } from "./dive";
-import { countedKey, lacks, matchImports } from "./reimport";
+import { countedKey, lacks, matchImports, maybeMissing } from "./reimport";
 import type { Found, Source } from "./source";
 
 const FORMER = "2009-07-01 09:15";
@@ -163,5 +163,41 @@ describe("finding the import of a dive in a file", () => {
     );
     expect(lacks({ tanks: [{ startBar: 200 }] }, { tanks: [{ endBar: 50 }] })).toBe(true);
     expect(lacks({ buddies: ["Ann", "Bo"] }, { buddies: ["Ann"] })).toBe(true);
+  });
+});
+
+describe("maybeMissing", () => {
+  const saved = (id: string, ...sources: Source[]) => ({
+    id,
+    version: 1,
+    fields: {},
+    sources: sources.map((source) => ({ ...source, files: { original: "H4sI" } })),
+  });
+  const logged = (id: string, ...sources: Source[]) => ({ id, version: 1, fields: {}, sources });
+  const missing = (dives: ReturnType<typeof saved>[], log: ReturnType<typeof logged>[]) =>
+    maybeMissing(dives, log).map(({ id }) => id);
+  const second = countedKey(FORMER, 2);
+
+  it("finds a deleted dive whose key another one has now", () => {
+    const backup = [saved("a", old("a1", FORMER, deep)), saved("b", old("b1", second, shallow))];
+    expect(missing(backup, [logged("b", old("b2", FORMER, shallow))])).toEqual(["a"]);
+    // Also if the two can't be told apart.
+    const alike = [saved("a", old("a1", FORMER)), saved("b", old("b1", second))];
+    expect(missing(alike, [logged("b", old("b2", FORMER))])).toEqual(["a"]);
+  });
+
+  it("leaves out what is in the log under another id, or part of another dive", () => {
+    const backup = [saved("a", old("a1", FORMER, deep))];
+    expect(missing(backup, [logged("new", old("n1", FORMER, deep))])).toEqual([]);
+    const part = { id: "a", fields: {}, sources: ["a1"], filled: [] };
+    const whole = { ...logged("whole", old("a1", FORMER, shallow)), fields: { combined: [part] } };
+    expect(missing(backup, [whole])).toEqual([]);
+    // Typed by hand, and combined with it since then.
+    const byHand = logged("hand", old("n1", FORMER, deep));
+    expect(missing([saved("hand"), ...backup], [byHand])).toEqual([]);
+    // With SSI's id there is no doubt.
+    expect(missing([saved("a", old("a1", "76", deep))], [logged("b", old("b1", "76"))])).toEqual(
+      [],
+    );
   });
 });

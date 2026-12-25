@@ -85,7 +85,7 @@ interface Answers {
   differentFrom: Set<string>;
 }
 
-function answersOf(
+export function answersOf(
   { id, fields }: Pick<StoredDive, "id" | "fields">,
   into: Answers = { ids: new Set(), differentFrom: new Set() },
 ): Answers {

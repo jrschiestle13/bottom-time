@@ -5,6 +5,7 @@ import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing
 import userEvent from "@testing-library/user-event";
 import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeBackup } from "../core/backup";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
@@ -1135,6 +1136,73 @@ describe("choosing a file whose dive is in the log", () => {
       await press(/^Add anyway/);
       expect(screen.getByText("1 dive to add, 12 skipped.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+    });
+
+    it("doesn't say that a dive is in the log when another one only has its place", async () => {
+      const withoutIds = ssiFile.replaceAll("odin_user_log_id", "unknown_id");
+      answer.mockImplementation(async (address, init) =>
+        init?.method === "POST" ? Response.json({ added: [] }) : usual(address, init),
+      );
+      open("/import");
+      await choose(withoutIds);
+      await press(/^Add 13/);
+      expect((await screen.findAllByText(/^Not added. Your log has a dive/)).length).toBe(13);
+      expect(screen.queryByText("Already in your log.")).toBeNull();
+      expect(screen.getByText("13 dives not added. See below.")).toBeTruthy();
+    });
+
+    it("says that a dive is in the log when only the answer to adding it was lost", async () => {
+      answer.mockImplementation(async (address, init) => {
+        const sent = await usual(address, init);
+        return init?.method === "POST" ? Response.json({ added: [] }) : sent;
+      });
+      open("/import");
+      await choose(ssiFile.replaceAll("odin_user_log_id", "unknown_id"));
+      await press(/^Add 13/);
+      expect(await screen.findAllByText("Already in your log.")).toHaveLength(13);
+      expect(screen.queryByText(/^Not added/)).toBeNull();
+    });
+
+    it("says so when a backup's dive isn't restored because another one has its place", async () => {
+      const key = "2020-05-01 10:00";
+      const at = (id: string, maxDepthMeters: number): StoredDive => ({
+        ...dive(id, {}),
+        sources: [
+          { id: `${id}-import`, kind: "ssi", key, fields: { date: "2020-05-01", maxDepthMeters } },
+        ],
+      });
+      const [deleted, other] = [at("deleted", 10), at("other", 20)];
+      const backup = (...dives: StoredDive[]) =>
+        writeBackup(
+          dives.map((one) => ({
+            ...one,
+            sources: one.sources.map((source) => ({ ...source, files: { original: "H4sI" } })),
+          })),
+          new Date(),
+        );
+      answer.mockImplementation(async (address, init) =>
+        init?.method === "POST" ? Response.json({ added: [] }) : usual(address, init),
+      );
+      // Its id is in the log, but only as a dive that this one is not.
+      log = [{ ...other, fields: { differentFrom: [deleted.id] } }];
+      open("/backup");
+      await choose(backup(deleted, other));
+      expect(
+        await screen.findByText(/1 already here.* 1 not added.* the same: 1 May 2020\./),
+      ).toBeTruthy();
+      // Without the log it can't tell.
+      const refusing = answer.getMockImplementation() as typeof usual;
+      answer.mockImplementation(async (address, init) =>
+        init?.method === "POST" ? refusing(address, init) : new Response("", { status: 500 }),
+      );
+      await choose(backup(deleted));
+      expect(
+        await screen.findByText(/^Added 0 dives. 1 not added, and your log can't/),
+      ).toBeTruthy();
+      answer.mockImplementation(refusing);
+      // The same import, only under another dive.
+      await choose(backup({ ...deleted, sources: other.sources }));
+      expect(await screen.findByText(/^Added 0 dives. 1 already here[^.]*.$/)).toBeTruthy();
     });
 
     it("asks about a match that is in doubt, and doesn't count it as skipped", async () => {
