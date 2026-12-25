@@ -159,11 +159,12 @@ an import can be previewed before anything is saved.
 
 ### Dive sites
 
-- **The database of dive sites ships with the app**, as one table of 240 KB that loads the first
-  time the form or "Place them" needs it. It is searched in the browser, so nobody hears what is typed.
+- **The database of dive sites ships with the app**, as a table of 240 KB and a small one of wrecks, that load the first
+  time the form or "Place them" needs them. They are searched in the browser, so nobody hears what is typed.
 - **It only suggests.** Choosing a site copies its name, place, country and position into the dive, which then
   stands on its own: a newer table never changes a dive.
-- Where it comes from, its licence and how to renew it: [data/dive-sites](../data/dive-sites/README.md).
+- Where it comes from, its licence and how it is renewed, if it can be: [data/dive-sites](../data/dive-sites/README.md)
+  and [data/noaa-wrecks](../data/noaa-wrecks/README.md).
 
 ### Searching for a place
 

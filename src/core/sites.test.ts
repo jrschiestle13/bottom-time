@@ -6,7 +6,9 @@ import type { Unplaced } from "./places";
 import {
   isAmong,
   isElsewhere,
+  type KnownSite,
   labelsFor,
+  positionIn,
   readSites,
   searchSites,
   sitesNear,
@@ -169,5 +171,37 @@ describe("sites near a dive", () => {
       true,
     );
     expect(isAmong(pier, [{ siteName: "Salt Pier" }])).toBe(false);
+  });
+});
+
+describe("the wrecks from NOAA", () => {
+  const wrecks = readSites(readFileSync("data/noaa-wrecks/wrecks.tsv", "utf8"));
+  const sites = readSites(readFileSync("data/dive-sites/sites.tsv", "utf8"));
+
+  it("are as many as their description says, each with where it is", () => {
+    const about = readFileSync("data/noaa-wrecks/README.md", "utf8");
+    expect(about).toContain(` ${wrecks.length} wrecks `);
+    for (const { siteName, place, country, latitude, longitude } of wrecks) {
+      expect(siteName).not.toBe("");
+      // The territories count as countries, as in a dive from SSI.
+      const isTerritory = country === "Puerto Rico" || country === "U.S. Virgin Islands";
+      expect(isTerritory || (country === "United States" && place)).toBeTruthy();
+      expect(latitude).toBeGreaterThan(17);
+      expect(latitude).toBeLessThan(72);
+      expect(longitude).toBeGreaterThan(-180);
+      expect(longitude).toBeLessThan(-64);
+    }
+  });
+
+  it("come up next to the dive sites, once each", () => {
+    const labels = (typed: string) => {
+      const found = searchSites([...sites, ...wrecks], typed, {});
+      return labelsFor(found, typed);
+    };
+    expect(labels("andrea doria")).toEqual(["Andrea Doria, Massachusetts, United States"]);
+    expect(labels("sugar boat")).toEqual(["Thames (Sugar Boat), Connecticut, United States"]);
+    expect(labels("u-352")).toHaveLength(1);
+    const papoose = searchSites(wrecks, "papoose", {})[0];
+    expect(sitesNear([...sites, ...wrecks], positionIn(papoose as KnownSite))).toEqual([papoose]);
   });
 });

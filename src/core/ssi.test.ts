@@ -460,7 +460,9 @@ describe("reading an SSI export", () => {
   it("gives each country the name it has in the database of dive sites", () => {
     const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
     const names = letters.flatMap((one) => letters.map((two) => countryOf(one + two)));
-    const sites = readSites(readFileSync("data/dive-sites/sites.tsv", "utf8"));
+    const sites = ["dive-sites/sites.tsv", "noaa-wrecks/wrecks.tsv"].flatMap((name) =>
+      readSites(readFileSync(`data/${name}`, "utf8")),
+    );
     const countries = new Set(sites.flatMap(({ country }) => country ?? []));
     expect(countries.size).toBeGreaterThan(80);
     expect([...countries].filter((country) => !names.includes(country))).toEqual([]);
