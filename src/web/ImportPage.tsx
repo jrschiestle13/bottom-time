@@ -4,7 +4,7 @@ import { type SavedDive, savedDiveSchema } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { readFile } from "../core/read";
-import { matchImports } from "../core/reimport";
+import { isByTime, matchImports } from "../core/reimport";
 import { carriersOf, type Found, type Source, sourceName, withOthers } from "../core/source";
 import { format } from "../core/units";
 import { addDives, compareReadings, hasReadings, replaceImport } from "./api";
@@ -38,6 +38,8 @@ interface Item {
 /** Many times the longest dive. Reading something larger could freeze the page. */
 const MAX_FILE_BYTES = 50_000_000;
 const ALREADY = "Already in your log.";
+const TAKEN =
+  "Not added, because a dive at the same time in your log has its place. If this is another one, choose the file again, and update that one too.";
 const LOOKING = "Looking in your log…";
 const OUTDATED = "Already in your log. This file has changes. What you typed stays.";
 const LOSS = "This file lacks some of what is there now, and updating would lose that.";
@@ -295,8 +297,9 @@ export function ImportPage({ setUnsaved }: PageProps) {
         setItems((all) =>
           all.map((item) => {
             if (added.includes(item.id)) return { ...item, state: "added" };
-            if (sent.includes(item.id)) return { ...item, state: "skipped", message: ALREADY };
-            return item;
+            if (!sent.includes(item.id)) return item;
+            const isTaken = item.found && isByTime(item.found.source);
+            return { ...item, state: "skipped", message: isTaken ? TAKEN : ALREADY };
           }),
         ),
       );

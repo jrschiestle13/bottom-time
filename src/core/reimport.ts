@@ -91,7 +91,8 @@ export function matchImports<T extends Found>(files: T[], imports: Source[]): Ma
 }
 
 /** Whether its key says when the dive was, for want of SSI's id. Only those have a space in them. */
-const isByTime = ({ kind, key }: Source) => kind === "ssi" && key.includes(" ");
+export const isByTime = ({ kind, key }: Pick<Source, "kind" | "key">) =>
+  kind === "ssi" && key.includes(" ");
 
 /** What tells dives at the same time apart, if anything is known. */
 function traits({ siteName, maxDepthMeters, durationSeconds }: DiveFields): string | undefined {

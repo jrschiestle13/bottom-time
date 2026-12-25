@@ -5,6 +5,7 @@ import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing
 import userEvent from "@testing-library/user-event";
 import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { writeBackup } from "../core/backup";
 import type { DiveFields } from "../core/dive";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
@@ -1135,6 +1136,47 @@ describe("choosing a file whose dive is in the log", () => {
       await press(/^Add anyway/);
       expect(screen.getByText("1 dive to add, 12 skipped.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
+    });
+
+    it("doesn't say that a dive is in the log when another one only has its place", async () => {
+      const withoutIds = ssiFile.replaceAll("odin_user_log_id", "unknown_id");
+      answer.mockImplementation(async (address, init) =>
+        init?.method === "POST" ? Response.json({ added: [] }) : usual(address, init),
+      );
+      open("/import");
+      await choose(withoutIds);
+      await press(/^Add 13/);
+      expect((await screen.findAllByText(/a dive at the same time in your log/)).length).toBe(13);
+      expect(screen.queryByText("Already in your log.")).toBeNull();
+    });
+
+    it("says so when a backup's dive isn't restored because another one has its place", async () => {
+      const key = "2020-05-01 10:00";
+      const at = (id: string, maxDepthMeters: number): StoredDive => ({
+        ...dive(id, {}),
+        sources: [{ id: `${id}-import`, kind: "ssi", key, fields: { maxDepthMeters } }],
+      });
+      const [deleted, other] = [at("deleted", 10), at("other", 20)];
+      const backup = (...dives: StoredDive[]) =>
+        writeBackup(
+          dives.map((one) => ({
+            ...one,
+            sources: one.sources.map((source) => ({ ...source, files: { original: "H4sI" } })),
+          })),
+          new Date(),
+        );
+      answer.mockImplementation(async (address, init) =>
+        init?.method === "POST" ? Response.json({ added: [] }) : usual(address, init),
+      );
+      log = [other];
+      open("/backup");
+      await choose(backup(deleted, other));
+      expect(
+        await screen.findByText(/1 already here.* 1 not added, because there is a dive/),
+      ).toBeTruthy();
+      // The same import, only under another dive.
+      await choose(backup({ ...deleted, sources: other.sources }));
+      expect(await screen.findByText(/^Added 0 dives. 1 already here[^.]*.$/)).toBeTruthy();
     });
 
     it("asks about a match that is in doubt, and doesn't count it as skipped", async () => {
