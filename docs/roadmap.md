@@ -6,7 +6,7 @@ Each milestone leaves something usable. Issues hold the detail; this holds the o
 2. **Log**: add, edit and browse dives by hand. Full export and backup.
 3. **Import**: Suunto JSON, SSI, and matching the two.
 4. **See**: globe, depth charts, 3D route.
-5. **Share and enrich**: SSI QR codes, photos and videos, reference images.
+5. **Share and enrich**: SSI QR codes, photos, reference images.
 6. **Phone**: install on Android and share dives straight from the Suunto app.
 
 Import comes before the globe so the globe has real dives on it. The QR code needs only a date,
