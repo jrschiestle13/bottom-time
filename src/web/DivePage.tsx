@@ -14,6 +14,7 @@ import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { Origins } from "./Origins";
+import { PlaceSuggestion } from "./PlaceSuggestion";
 import { Dial } from "./profile/Dial";
 import { Instruments, useSeries } from "./profile/Instruments";
 import { Section } from "./Section";
@@ -132,6 +133,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
           {done}
         </p>
       )}
+      <PlaceSuggestion of={[dive.id]} />
       {nothing && loading.series === null && (
         <p className="dive-nothing">Nothing else recorded. Edit it if more comes back to you.</p>
       )}

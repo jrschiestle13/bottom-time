@@ -1,0 +1,56 @@
+.place-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+
+.place-edit h2 {
+  font-size: inherit;
+  font-weight: 600;
+  outline: none;
+  scroll-margin-top: var(--space-3);
+}
+
+.place-edit fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.place-edit legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.place-edit li label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+
+.place-edit li span {
+  min-width: 0;
+}
+
+.place-edit [type="checkbox"] {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+  accent-color: var(--signal);
+}
+
+/* A long list of places mustn't hide how to save. */
+.place-edit-buttons {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  background: var(--bg);
+}

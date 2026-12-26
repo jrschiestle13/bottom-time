@@ -49,6 +49,7 @@ afterAll(() => runtime?.dispose());
 
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM dives").run();
+  await env.DB.prepare("DELETE FROM documents").run();
 });
 
 const call = (method: string, path: string, body?: unknown) =>
@@ -336,5 +337,49 @@ describe("dive API", () => {
     const huge = JSON.stringify({ notes: "x".repeat(300_000) });
     expect((await post(huge, "application/json")).status).toBe(413);
     expect(await list()).toEqual([]);
+  });
+});
+
+describe("the diver's own names for places", () => {
+  const nobody = { places: [], dives: [] };
+  const group = (id: string, name: string) => ({
+    ...nobody,
+    id,
+    name,
+    places: [{ name: "Unguja", country: "Tanzania" }],
+    apart: nobody,
+  });
+  const read = async () => (await call("GET", "/api/places")).json();
+
+  it("keeps them, and refuses a change made from an old copy", async () => {
+    expect(await read()).toEqual({ version: 0, groups: [] });
+    const first = await call("PUT", "/api/places", {
+      version: 0,
+      groups: [group("a", "Zanzibar")],
+    });
+    expect(await first.json()).toEqual({ version: 1 });
+    expect(await read()).toEqual({ version: 1, groups: [group("a", "Zanzibar")] });
+
+    for (const version of [0, 2]) {
+      const old = await call("PUT", "/api/places", { version, groups: [] });
+      expect(old.status).toBe(409);
+    }
+    const second = await call("PUT", "/api/places", { version: 1, groups: [group("a", "Spice")] });
+    expect(await second.json()).toEqual({ version: 2 });
+    expect(await read()).toEqual({ version: 2, groups: [group("a", "Spice")] });
+  });
+
+  it.each([
+    ["no name", [group("a", " ")]],
+    ["the same id twice", [group("a", "One"), group("a", "Two")]],
+    ["something it doesn't know", [{ ...group("a", "One"), colour: "red" }]],
+    ["too much", Array.from({ length: 3000 }, (_, index) => group(`g${index}`, "x".repeat(90)))],
+  ])("refuses %s", async (_, groups) => {
+    const { status } = await call("PUT", "/api/places", { version: 0, groups });
+    expect([400, 413]).toContain(status);
+  });
+
+  it("only reads and replaces them", async () => {
+    expect((await call("DELETE", "/api/places", {})).status).toBe(405);
   });
 });

@@ -11,6 +11,7 @@ import type { Position } from "../core/places";
 import { readFile } from "../core/read";
 import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
 import { App } from "./App";
+import type { Places } from "./api";
 import { fakeCaches } from "./fake-caches";
 import * as packing from "./pack";
 
@@ -30,6 +31,7 @@ const keepsReadings = () => {
 };
 const suuntoSource = () => (readFile(suuntoFile) as { found: [Found] }).found[0].source;
 let log: StoredDive[];
+let places: Places;
 let calls: string[];
 const siteTable = [
   "name\tplace\tcountry\tlatitude\tlongitude\tother names",
@@ -54,9 +56,18 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   calls.push(`${method} ${address}`);
   if (address.endsWith(".tsv")) return new Response(siteTable);
   await hold;
+  // Loaded together with the dives, so what these tests answer instead is about the dives.
+  if (method === "GET" && address === "/api/places") return Response.json(places);
   if (instead) return instead();
   const sent = body ? JSON.parse(String(body)) : undefined;
   if (address.includes("/sources/")) return Response.json(stored);
+  if (address === "/api/places") {
+    if (sent.version !== places.version) {
+      return Response.json({ error: "The places were changed somewhere else." }, { status: 409 });
+    }
+    places = { version: places.version + 1, groups: sent.groups };
+    return Response.json({ version: places.version });
+  }
   if (method === "GET") return Response.json(log);
   if (method === "POST") {
     const added = sent.dives.filter((one: StoredDive) => !log.some(({ id }) => id === one.id));
@@ -96,6 +107,7 @@ beforeEach(() => {
     },
   );
   log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
+  places = { version: 0, groups: [] };
   calls = [];
   stored = { original: "" };
   instead = undefined;
@@ -216,6 +228,8 @@ describe("adding a dive", () => {
 });
 
 // The map needs a graphics card. This one only knows where it was sent.
+/** Needs a real map. */
+vi.mock("./globe/Globe", () => ({ default: () => null }));
 vi.mock("./globe/map", () => ({
   STILL: "",
   createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
@@ -1132,7 +1146,7 @@ describe("choosing a file whose dive is in the log", () => {
       open("/import");
       await choose(ssiFile);
       expect(await screen.findByText(/has an older import from SSI that may be this/)).toBeTruthy();
-      expect(screen.getByText("Nothing to add yet. See below.")).toBeTruthy();
+      expect(await screen.findByText("Nothing to add yet. See below.")).toBeTruthy();
       await press(/^Add anyway/);
       expect(screen.getByText("1 dive to add, 12 skipped.")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Add 1 dive" })).toBeTruthy();
@@ -1178,6 +1192,7 @@ describe("choosing a file whose dive is in the log", () => {
             ...one,
             sources: one.sources.map((source) => ({ ...source, files: { original: "H4sI" } })),
           })),
+          [],
           new Date(),
         );
       answer.mockImplementation(async (address, init) =>
@@ -1458,6 +1473,7 @@ describe("a dive from a watch", () => {
     ];
     const packed = gzipSync(JSON.stringify(series)).toString("base64");
     answer.mockImplementationOnce(async () => Response.json(log));
+    answer.mockImplementationOnce(async () => Response.json(places));
     answer.mockImplementationOnce(async () => Response.json({ series: packed }));
     // Unpacking starts with this.
     answer.mockImplementationOnce(async (address) => realFetch(address));
@@ -1745,5 +1761,137 @@ describe("the code for SSI", () => {
     open("/dives/pier/code");
     expect(await screen.findByRole("img", { name: /QR code/ })).toBeTruthy();
     expect(screen.getByText(/couldn't be looked up/)).toBeTruthy();
+  });
+});
+
+describe("places with names of the diver's own", () => {
+  const at = (longitude: number, latitude: number) => ({ longitude, latitude });
+  const fields = {
+    gozo: { place: "Għawdex", country: "Malta", date: "2020-05-01", ...at(14.25, 36.05) },
+    comino: { place: "Comino", country: "Malta", date: "2021-06-01", ...at(14.33, 36.01) },
+    silfra: { place: "Silfra", country: "Iceland", date: "2022-01-01", ...at(-21, 64) },
+  };
+  beforeEach(() => {
+    // Not in jsdom.
+    Element.prototype.checkVisibility = () => true;
+    log = Object.entries(fields).map(([id, one]) => dive(id, one));
+  });
+  const rows = () =>
+    screen
+      .getAllByRole("listitem")
+      .map((row) => /^\D+/.exec(row.textContent ?? "")?.[0])
+      .filter(Boolean);
+
+  const combine = async () => {
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    const name = screen.getByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Gozo");
+    await user.click(screen.getByRole("checkbox", { name: /^Comino.*km away/ }));
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    await screen.findByRole("heading", { name: "Gozo" });
+    return user;
+  };
+
+  it("combines two under one name, and puts them back, without touching a dive", async () => {
+    const before = JSON.stringify(log);
+    const user = await combine();
+    await user.click(screen.getByRole("button", { name: "All places" }));
+    expect(rows()).toEqual(["Silfra", "Gozo"]);
+    expect(JSON.stringify(log)).toBe(before);
+    expect(calls.filter((call) => !call.startsWith("GET"))).toEqual(["PUT /api/places"]);
+
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    await user.click(await screen.findByRole("button", { name: "Gozo" }));
+    expect(screen.getByRole("heading", { name: "2 dives" })).toBeTruthy();
+
+    await user.click(screen.getByRole("link", { name: "Globe" }));
+    await user.click(await screen.findByRole("button", { name: /^Gozo/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.click(screen.getByRole("button", { name: "Show as recorded" }));
+    await screen.findByRole("button", { name: /^Comino/ });
+    expect(places.groups).toEqual([]);
+  });
+
+  it("doesn't make two places of one name, or one of nothing", async () => {
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    const name = screen.getByLabelText("Name");
+    await user.clear(name);
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    expect(screen.getByRole("alert").textContent).toBe("Give it a name.");
+    await user.type(name, "comino");
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    expect(screen.getByRole("alert").textContent).toContain("There is another Comino");
+    await user.clear(name);
+    await user.type(name, "Gozo");
+    await user.click(screen.getByRole("checkbox", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    expect(screen.getByRole("alert").textContent).toBe("Tick at least one place.");
+    expect(sent("PUT")).toEqual([]);
+  });
+
+  it("keeps what was typed when saving fails", async () => {
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.type(screen.getByLabelText("Name"), "!");
+    answer.mockImplementationOnce(() => Promise.reject(new TypeError("offline")));
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the log");
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Għawdex!");
+  });
+
+  it("suggests a new dive close by for it, on its own page and on the globe page", async () => {
+    await combine();
+    cleanup();
+    log.push(dive("fresh", { place: "Xlendi", date: "2024-01-01", ...at(14.21, 36.03) }));
+    open("/dives/silfra");
+    await screen.findByRole("heading", { name: "Site not recorded" });
+    expect(screen.queryByRole("button", { name: "Keep apart" })).toBeNull();
+    cleanup();
+    const user = open("/dives/fresh");
+    await user.click(await screen.findByRole("button", { name: "Add to Gozo" }));
+    await screen.findByText("Added to Gozo.");
+    cleanup();
+    open("/");
+    await screen.findByRole("button", { name: /^Gozo3 dives/ });
+    expect(screen.queryByRole("button", { name: "Keep apart" })).toBeNull();
+  });
+
+  it("remembers a no", async () => {
+    await combine();
+    cleanup();
+    log.push(dive("fresh", { place: "Xlendi", date: "2024-01-01", ...at(14.21, 36.03) }));
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: "Keep apart" }));
+    await screen.findByText("Kept apart from Gozo.");
+    cleanup();
+    open("/");
+    await screen.findByRole("button", { name: /^Xlendi/ });
+    expect(screen.queryByRole("button", { name: "Keep apart" })).toBeNull();
+  });
+
+  it("are put back from a backup, and say so when that fails", async () => {
+    const recorded = [{ name: "Għawdex", country: "Malta" }];
+    const nobody = { places: [], dives: [] };
+    const group = { ...nobody, id: "group", name: "Gozo", places: recorded, apart: nobody };
+    const file = new File([writeBackup([], [group], new Date())], "backup.json");
+    open("/backup");
+    const choose = () => {
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+      fireEvent.change(input as HTMLInputElement, { target: { files: [file] } });
+    };
+    await waitFor(() => expect(calls).toContain("GET /api/places"));
+    answer.mockImplementationOnce(async () => new Response("", { status: 500 }));
+    choose();
+    expect(await screen.findByText(/names for places weren't put back/)).toBeTruthy();
+    expect(places.groups).toEqual([]);
+    choose();
+    expect(await screen.findByText(/Put back your name for a place/)).toBeTruthy();
+    expect(places.groups).toEqual([group]);
   });
 });

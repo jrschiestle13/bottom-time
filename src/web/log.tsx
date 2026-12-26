@@ -13,6 +13,7 @@ import {
 import type { Dive, DiveFields } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
 import { type Regroup, regroup } from "../core/match";
+import type { PlaceGroup } from "../core/place-groups";
 import { type StoredDive, toDive } from "../core/source";
 import * as api from "./api";
 import { isInstalled, keepLog, readLog } from "./offline";
@@ -22,6 +23,8 @@ interface Log {
   dives: Dive[] | undefined;
   /** Why loading failed, in words. */
   problem: string | undefined;
+  /** The diver's own names for places. */
+  groups: PlaceGroup[];
   /** Whether the login has run out. */
   isLoggedOut: boolean;
   /** When these dives were loaded, if they are the copy on this device because the log can't be reached. */
@@ -38,6 +41,7 @@ interface Log {
   regroup: (change: Regroup) => Promise<void>;
   /** Remembers that two dives that look alike are not the same. */
   markDifferent: (dive: StoredDive, other: StoredDive) => Promise<void>;
+  saveGroups: (groups: PlaceGroup[]) => Promise<void>;
 }
 
 /** How many of the newest dives can be opened without a connection, readings and all, before they were looked at. */
@@ -48,11 +52,14 @@ const PATIENCE = 3000;
 /** Why nothing can be changed while a copy is shown. */
 const ONLY_COPY = "Can't reach the log, so nothing can be saved. Try again once it's back.";
 
+const NO_PLACES: api.Places = { version: 0, groups: [] };
+
 const LogContext = createContext<Log | undefined>(undefined);
 
 /** Loads the whole log once. Even thousands of dives without their profiles are small. */
 export function LogProvider({ children }: { children: ReactNode }) {
   const [dives, setDives] = useState<Dive[]>();
+  const [places, setPlaces] = useState(NO_PLACES);
   const [problem, setProblem] = useState<string>();
   const [isLoggedOut, setIsLoggedOut] = useState(false);
   const [copyFrom, setCopyFrom] = useState<Date>();
@@ -79,21 +86,27 @@ export function LogProvider({ children }: { children: ReactNode }) {
       if (!copy || have.current !== "nothing" || !isLatest() || wasRefused) return;
       have.current = "copy";
       setDives(copy.dives.map(toDive));
+      setPlaces(copy.places ?? NO_PLACES);
       setCopyFrom(new Date(copy.at));
       setProblem(undefined);
     };
     const waited = setTimeout(showCopy, PATIENCE);
     try {
       let all: StoredDive[];
+      let named: api.Places;
       let before: number;
       do {
         before = changes.current;
-        all = await api.listDives(mine.signal);
+        [all, named] = await Promise.all([
+          api.listDives(mine.signal),
+          api.fetchPlaces(mine.signal),
+        ]);
       } while (isLatest() && before !== changes.current);
       if (!isLatest()) return;
       have.current = "log";
       loadedAt.current = new Date();
       setDives(all.map(toDive));
+      setPlaces(named);
       setCopyFrom(undefined);
       setProblem(undefined);
       loggedOut.current = false;
@@ -146,6 +159,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     const keep = async () => {
       await keepLog(
         dives.map(({ stored }) => stored),
+        places,
         loadedAt.current,
       );
       // So that the browser doesn't clear it to make room.
@@ -160,7 +174,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     return () => {
       isOutdated = true;
     };
-  }, [dives]);
+  }, [dives, places]);
 
   const ready = useCallback(async () => {
     const isCopy = () => have.current === "copy";
@@ -196,6 +210,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const log = useMemo<Log>(
     () => ({
       dives,
+      groups: places.groups,
       problem,
       isLoggedOut,
       copyFrom,
@@ -236,8 +251,11 @@ export function LogProvider({ children }: { children: ReactNode }) {
         const dive = toDive(await change(() => api.markDifferent(one, two)));
         setDives((all) => all?.map((other) => (other.id === dive.id ? dive : other)));
       },
+      saveGroups: async (groups) => {
+        setPlaces(await change(() => api.savePlaces(places, groups)));
+      },
     }),
-    [dives, problem, isLoggedOut, copyFrom, reload, ready, change],
+    [dives, places, problem, isLoggedOut, copyFrom, reload, ready, change],
   );
 
   return <LogContext value={log}>{children}</LogContext>;

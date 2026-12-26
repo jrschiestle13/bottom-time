@@ -1,5 +1,6 @@
 import type { Dive, DiveFields } from "./dive";
 import { oldestFirst, placeOf, plain } from "./logbook";
+import type { Members, PlaceGroup } from "./place-groups";
 
 /** Longitude first, as map libraries want it. */
 export type Position = [longitude: number, latitude: number];
@@ -15,10 +16,25 @@ export interface Site {
   dives: Dive[];
 }
 
+/** Dives at one place as they are recorded. */
+export interface Part {
+  key: string;
+  name: string | undefined;
+  /** What the dives call it. Undefined if none of them does. */
+  recorded: Recorded | undefined;
+  /** Newest first. */
+  dives: Dive[];
+}
+type Recorded = Members["places"][number];
+
 /** An area that was dived, such as an island. */
 export interface Place {
   key: string;
   name: string | undefined;
+  /** The id of the group it is, if the diver gave it a name of their own. */
+  group: string | undefined;
+  /** What a group puts together. Otherwise only itself. */
+  parts: Part[];
   /** That of its most central dive. Undefined if none has a position. */
   position: Position | undefined;
   /** Newest first. */
@@ -73,10 +89,30 @@ function isNear(dive: Dive, dives: Dive[]): boolean {
   );
 }
 
-/** Every dive under its place, the most recently dived place first. */
-export function groupByPlace(dives: Dive[]): Place[] {
+/** Whether these dives are at a recorded place. A country that one side doesn't give doesn't count against it. */
+export function isRecordedAs(
+  { recorded, dives }: Pick<Part, "recorded" | "dives">,
+  { name, country }: Recorded,
+): boolean {
+  if (!recorded || plain(recorded.name) !== plain(name)) return false;
+  const countries = dives.flatMap((dive) => dive.country ?? []);
+  return (
+    !country || countries.length === 0 || countries.some((other) => plain(other) === plain(country))
+  );
+}
+
+/** Every dive under its place, or the group that place is in, the most recently dived place first. */
+export function groupByPlace(dives: Dive[], named: PlaceGroup[] = []): Place[] {
   const newest = oldestFirst(dives).toReversed();
-  const groups: { key: string; name: string | undefined; plainName?: string; dives: Dive[] }[] = [];
+  const groups: {
+    key: string;
+    name: string | undefined;
+    plainName?: string;
+    recorded?: Recorded;
+    dives: Dive[];
+    /** The group these dives are in one by one. */
+    of?: PlaceGroup;
+  }[] = [];
   for (const dive of newest) {
     const name = placeOf(dive);
     if (name === undefined) continue;
@@ -98,16 +134,29 @@ export function groupByPlace(dives: Dive[]): Place[] {
   for (const { plainName } of groups) times.set(plainName, (times.get(plainName) ?? 0) + 1);
   for (const group of groups) {
     const country = group.dives.find((dive) => dive.country)?.country;
+    if (group.name) group.recorded = { name: group.name, ...(country && { country }) };
     if (country && (times.get(group.plainName) ?? 0) > 1) {
       group.name = `${group.name}, ${country}`;
     }
+  }
+
+  // A dive that names no place can be in a group by itself. That comes before the places around it.
+  const inGroup = new Map(named.flatMap((group) => group.dives.map((id) => [id, group] as const)));
+  const isLeft = (dive: Dive) => placeOf(dive) === undefined && !inGroup.has(dive.id);
+  for (const group of named) {
+    const own = newest.filter(
+      (dive) => placeOf(dive) === undefined && inGroup.get(dive.id) === group,
+    );
+    if (own.length === 0) continue;
+    const name = own.find((dive) => dive.siteName)?.siteName;
+    groups.push({ key: `in ${group.id}`, name, dives: own, of: group });
   }
 
   // A watch gives a position but no name.
   const nowhere: Dive[] = [];
   const spots = groups.map((group) => ({ group, positions: positionsOf(group.dives) }));
   for (const dive of newest) {
-    if (placeOf(dive) !== undefined) continue;
+    if (!isLeft(dive)) continue;
     const position = positionOf(dive);
     if (!position) {
       nowhere.push(dive);
@@ -130,23 +179,41 @@ export function groupByPlace(dives: Dive[]): Place[] {
 
   const order = new Map(newest.map((dive, index) => [dive.id, index]));
   const rank = (dive: Dive | undefined) => (dive && order.get(dive.id)) ?? 0;
-  const places = groups
-    .map(({ key, name, dives }): Place => {
-      const sorted = dives.toSorted((a, b) => rank(a) - rank(b));
-      const sites = sitesOf(sorted);
-      return { key, name, position: mostCentral(positionsOf(dives)), dives: sorted, sites };
+  const sorted = (dives: Dive[]) => dives.toSorted((a, b) => rank(a) - rank(b));
+  const placed = new Map<string, Omit<Place, "position" | "sites" | "dives">>();
+  for (const { key, name, recorded, dives, of } of groups) {
+    const part: Part = { key, name, recorded, dives: sorted(dives) };
+    const group = of ?? groupOf(part, named);
+    const id = group?.id ?? key;
+    const place = placed.get(id) ?? {
+      key: id,
+      name: group?.name ?? name,
+      group: group?.id,
+      parts: [],
+    };
+    place.parts.push(part);
+    placed.set(id, place);
+  }
+  const places = [...placed.values()]
+    .map((place): Place => {
+      const all = sorted(place.parts.flatMap(({ dives }) => dives));
+      return { ...place, position: mostCentral(positionsOf(all)), dives: all, sites: sitesOf(all) };
     })
     .sort((a, b) => rank(a.dives[0]) - rank(b.dives[0]));
   if (nowhere.length > 0) {
-    places.push({
-      key: "nowhere",
-      name: undefined,
-      position: undefined,
-      dives: nowhere,
-      sites: [],
-    });
+    const part = { key: "nowhere", name: undefined, recorded: undefined, dives: nowhere };
+    places.push({ ...part, group: undefined, parts: [part], position: undefined, sites: [] });
   }
   return places;
+}
+
+/** The group that a recorded place is in. One that says the country goes first. */
+function groupOf(part: Part, groups: PlaceGroup[]): PlaceGroup | undefined {
+  const fits = groups.flatMap((group) => {
+    const place = group.places.find((one) => isRecordedAs(part, one));
+    return place ? [{ group, place }] : [];
+  });
+  return (fits.find(({ place }) => place.country) ?? fits[0])?.group;
 }
 
 /** Not the middle itself: that of a place as large as a country can be where nobody dived. */

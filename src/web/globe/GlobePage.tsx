@@ -8,9 +8,11 @@ import { format } from "../../core/units";
 import { fetchSeries, mayHaveSeries } from "../api";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
+import { PlaceSuggestion } from "../PlaceSuggestion";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
 import { NoMap } from "./NoMap";
+import { PlaceEditor } from "./PlaceEditor";
 import "./GlobePage.css";
 
 const Globe = lazy(() => import("./Globe"));
@@ -19,10 +21,12 @@ const nameOf = ({ name, position }: Place) =>
   name ?? (position ? "Unnamed place" : "Place not recorded");
 
 export function GlobePage() {
-  const { dives, problem, isLoggedOut } = useLog();
+  const { dives, groups, problem, isLoggedOut } = useLog();
   const [params, setParams] = useSearchParams();
   const [large, setLarge] = useState(false);
-  const places = useMemo(() => groupByPlace(dives ?? []), [dives]);
+  const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
+  /** The key of the place that is being named. */
+  const [editing, setEditing] = useState<string>();
   // Opened from a dive, this shows where it was.
   const wanted = params.get("dive");
   const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
@@ -58,11 +62,13 @@ export function GlobePage() {
     shown.current?.focus({ preventScroll: true });
   });
 
-  const choose = (placeKey?: string, siteKey?: string) =>
+  const choose = (placeKey?: string, siteKey?: string) => {
+    setEditing(undefined);
     setParams(
       { ...(placeKey && { place: placeKey }), ...(siteKey && { site: siteKey }) },
       { replace: true },
     );
+  };
   const chooseInList = (placeKey?: string) => {
     moveFocus.current = true;
     choose(placeKey);
@@ -99,7 +105,14 @@ export function GlobePage() {
           </p>
         )}
         <div ref={list} tabIndex={-1} className="globe-list">
-          {place ? (
+          {place && editing === place.key ? (
+            <PlaceEditor
+              key={place.key}
+              place={place}
+              places={places}
+              onClose={(key) => chooseInList(key)}
+            />
+          ) : place ? (
             <Chosen
               name={site ? (site.name ?? "Unnamed site") : nameOf(place)}
               dives={(site ?? place).dives}
@@ -112,6 +125,11 @@ export function GlobePage() {
               }
               back={site ? `Back to ${nameOf(place)}` : "All places"}
               onBack={() => chooseInList(site && place.key)}
+              onEdit={
+                site || (!place.position && place.name === undefined)
+                  ? undefined
+                  : () => setEditing(place.key)
+              }
             />
           ) : (
             <>
@@ -123,6 +141,7 @@ export function GlobePage() {
                   </Link>
                 </p>
               )}
+              <PlaceSuggestion />
               <ul className="globe-rows">
                 {places.map((one) => (
                   <Row key={one.key} place={one} onChoose={() => chooseInList(one.key)} />
@@ -226,18 +245,25 @@ function Chosen({
   dives,
   back,
   onBack,
+  onEdit,
 }: {
   name: string;
   about?: string | undefined;
   dives: Dive[];
   back: string;
   onBack: () => void;
+  onEdit: (() => void) | undefined;
 }) {
   return (
     <section className="globe-chosen">
       <button type="button" className="button" onClick={onBack}>
         {back}
       </button>
+      {onEdit && (
+        <button type="button" className="button" onClick={onEdit}>
+          Rename or combine
+        </button>
+      )}
       <h2>{name}</h2>
       {about && <p className="globe-about">{about}</p>}
       <ul className="globe-rows">

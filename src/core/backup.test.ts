@@ -30,7 +30,7 @@ describe("backup", () => {
   it.each([101, 3000])("refuses dives combined with each other %i deep", (depth) => {
     const [before, after] = ['{"combined":[{"id":"a","fields":', ',"sources":[],"filled":[]}]}'];
     const fields = `${before.repeat(depth)}{}${after.repeat(depth)}`;
-    const file = writeBackup([], new Date(0)).replace(
+    const file = writeBackup([], [], new Date(0)).replace(
       '"dives": []',
       `"dives": [{"id":"a","version":1,"fields":${fields},"sources":[]}]`,
     );
@@ -40,21 +40,32 @@ describe("backup", () => {
   it("reads back exactly what it wrote", () => {
     const covered = new Set(dives.flatMap(({ fields }) => Object.keys(fields)));
     expect(FIELD_KEYS.filter((key) => !covered.has(key))).toEqual([]);
-    expect(readBackup(writeBackup(dives, new Date(0)))).toEqual({ dives });
-    expect(readBackup(writeBackup([], new Date(0)))).toEqual({ dives: [] });
+    const members = { places: [{ name: "Unguja", country: "Tanzania" }], dives: ["dive-1"] };
+    const placeGroups = [
+      { id: "group", name: "Zanzibar", ...members, apart: { places: [], dives: ["dive-2"] } },
+    ];
+    expect(readBackup(writeBackup(dives, placeGroups, new Date(0)))).toEqual({
+      dives,
+      placeGroups,
+    });
+    expect(readBackup(writeBackup([], [], new Date(0)))).toEqual({ dives: [], placeGroups: [] });
   });
 
-  it.each([1, 2, 3])("still reads version %i", (version) => {
-    const old = writeBackup(dives, new Date(0)).replace('"version": 4', `"version": ${version}`);
-    expect(JSON.parse(old).version).toBe(version);
-    expect(readBackup(old)).toEqual({ dives });
+  it.each([1, 2, 3, 4])("still reads version %i", (version) => {
+    const old = writeBackup(dives, [], new Date(0)).replace(
+      '"version": 5',
+      `"version": ${version}`,
+    );
+    const { placeGroups: _, ...before } = JSON.parse(old);
+    expect(before.version).toBe(version);
+    expect(readBackup(JSON.stringify(before))).toEqual({ dives, placeGroups: [] });
   });
 
   it.each([
     ["something else", "hello", "isn't a Bottom Time backup"],
     ["other JSON", "[1]", "isn't a Bottom Time backup"],
     ["nothing", "null", "isn't a Bottom Time backup"],
-    ["a cut-off file", writeBackup(dives, new Date(0)).slice(0, -20), "damaged"],
+    ["a cut-off file", writeBackup(dives, [], new Date(0)).slice(0, -20), "damaged"],
     ["no version", '{"format":"bottom-time-backup"}', "damaged"],
     [
       "something it doesn't know",
@@ -63,15 +74,15 @@ describe("backup", () => {
     ],
     [
       "a dive that would hide a page",
-      writeBackup([{ id: "new", version: 1, fields: {}, sources: [] }], new Date(0)),
+      writeBackup([{ id: "new", version: 1, fields: {}, sources: [] }], [], new Date(0)),
       "dive 1",
     ],
     [
       "a dive that couldn't be edited",
-      writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], new Date(0)),
+      writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], [], new Date(0)),
       "dive 1",
     ],
-    ["a later version", '{"format":"bottom-time-backup","version":5}', "newer"],
+    ["a later version", '{"format":"bottom-time-backup","version":6}', "newer"],
     [
       "a dive that can't be right",
       writeBackup(
@@ -79,6 +90,7 @@ describe("backup", () => {
           { id: "a", version: 1, fields: {}, sources: [] },
           { id: "b", version: 1, fields: { maxDepthMeters: -1 }, sources: [] },
         ],
+        [],
         new Date(0),
       ),
       "dive 2 can't be read",

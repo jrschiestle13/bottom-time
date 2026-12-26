@@ -14,6 +14,7 @@ import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import { forgetShared, readOnce, readShared } from "./offline";
+import { PlaceSuggestion } from "./PlaceSuggestion";
 import { UnitsSwitch, useUnits } from "./units";
 
 interface Item {
@@ -452,6 +453,11 @@ export function ImportPage({ setUnsaved }: PageProps) {
               </Link>
             )}
           </div>
+          {!busy && waiting.length === 0 && added > 0 && (
+            <PlaceSuggestion
+              of={shown.flatMap((item) => (item.state === "added" ? item.id : []))}
+            />
+          )}
           <ul className="import-rows">
             {shown.map((item) => (
               <Row key={item.id} item={item} toggle={busy ? undefined : toggle} />
