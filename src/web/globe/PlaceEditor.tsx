@@ -50,11 +50,17 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
     dives: other.dives.length,
     km,
   }));
+  /** By part, because places can be combined or taken apart meanwhile. */
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [opened] = useState(place);
+  // Without its name, only one of its parts is still this place.
+  const had = opened.group && !place.group ? opened.parts : [];
   const isTicked = ({ key, parts }: Option) =>
-    changed.get(key) ??
-    // One that was ticked may have become part of another place meanwhile.
-    (own.some((one) => one.key === key) || parts.some((part) => changed.get(part.key)));
+    parts.some(
+      (part) =>
+        changed.get(part.key) ??
+        (own.some((one) => one.key === key) || had.some((one) => one.key === part.key)),
+    );
   const [problem, setProblem] = useState<{ at: "name" | "list" | "saving"; text: string }>();
   const [failure, setFailure] = useState<string>();
   useClearOnceBack(setFailure);
@@ -62,14 +68,14 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
-  const isHere = useRef(true);
+  const isShown = useRef(true);
   useEffect(() => {
-    isHere.current = true;
+    isShown.current = true;
     heading.current?.focus({ preventScroll: true });
     // On a phone it is below the map.
     heading.current?.scrollIntoView({ block: narrow() ? "start" : "nearest" });
     return () => {
-      isHere.current = false;
+      isShown.current = false;
     };
   }, []);
 
@@ -91,7 +97,7 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
     try {
       const key = await work();
       // Another page may be open by now, with something unsaved of its own.
-      if (isHere.current) close(key);
+      if (isShown.current) close(key);
     } catch (error) {
       setFailure(messageOf(error));
       setBusy(false);
@@ -146,7 +152,10 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
             checked={isTicked(option)}
             disabled={busy}
             onChange={(event) => {
-              setChanged(new Map(changed).set(key, event.target.checked));
+              const { checked } = event.target;
+              setChanged(
+                new Map([...changed, ...option.parts.map((part) => [part.key, checked] as const)]),
+              );
               setProblem(undefined);
             }}
           />

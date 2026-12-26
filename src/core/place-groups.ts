@@ -21,11 +21,13 @@ import { idSchema } from "./source";
 /** The server reads at most 256 KB at a time. */
 const MOST_CHARACTERS = 250_000;
 
+const MOST_PLACES = 500;
+
 /** Recorded places by their name, and dives without one by their id. */
 const membersSchema = z.strictObject({
   places: z
     .array(z.strictObject({ name: z.string().min(1), country: z.string().min(1).optional() }))
-    .max(500),
+    .max(MOST_PLACES),
   dives: z.array(idSchema).max(5000),
 });
 export type Members = z.infer<typeof membersSchema>;
@@ -284,6 +286,8 @@ export function restoreGroups(here: PlaceGroup[], backup: PlaceGroup[]): PlaceGr
     }
     const all = together([mine, missing(left, [mine.apart])]);
     const apart = together([mine.apart, missing(group.apart, [all])]);
+    // More would be refused as a whole.
+    apart.places = apart.places.slice(0, MOST_PLACES);
     result[twin] = { ...mine, ...all, apart };
   }
   return result;

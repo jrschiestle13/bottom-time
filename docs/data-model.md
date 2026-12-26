@@ -119,7 +119,8 @@ give them another name. That is kept apart from the dives, which never change by
 - **A suggestion is never applied by itself.** One is made for a place within 50 km of a dive in the group, for one that is recorded
   under the group's own name, or for dives within 3 days of one there, unless both have a position and are over 300 km apart.
 - Restoring a backup adds the groups that aren't here, without what is in another one already: recorded places and single dives. One
-  with a name that is here already adds to that, except what was kept out of it.
+  with a name that is here already adds to that, except what was kept out of it, and brings along what was kept out there.
+- A place that becomes wholly part of another brings along what was kept out of it, and its dives that aren't in the log.
 - A no holds for that recorded place or that dive, not for the spot: another dive there without a place can still be listed with it.
 - Whatever shows one dive, or sends it elsewhere, uses what is recorded: its page, the code for SSI, UDDF.
 

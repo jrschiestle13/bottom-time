@@ -1955,7 +1955,25 @@ describe("places with names of the diver's own", () => {
       expect(screen.queryByRole("button", { name: "Show as recorded" })).toBeNull(),
     );
     expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Elsewhere!");
+    for (const name of [/^Għawdex/, /^Comino/, /^Silfra/]) {
+      expect(screen.getByRole<HTMLInputElement>("checkbox", { name }).checked).toBe(true);
+    }
     expect(screen.getByRole("alert").textContent).toContain("changed somewhere else");
+  });
+
+  it("keeps the tick on a place whose name another device took away", async () => {
+    const user = await combine();
+    await user.click(screen.getByRole("button", { name: "All places" }));
+    await user.click(await screen.findByRole("button", { name: /^Silfra/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.click(screen.getByRole("checkbox", { name: /^Gozo/ }));
+    places = { version: 5, groups: [] };
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    const parts = [
+      await screen.findByRole<HTMLInputElement>("checkbox", { name: /^Għawdex/ }),
+      screen.getByRole<HTMLInputElement>("checkbox", { name: /^Comino/ }),
+    ];
+    expect(parts.map(({ checked }) => checked)).toEqual([true, true]);
   });
 
   it("suggests a new dive close by for it, on its own page and on the globe page", async () => {
