@@ -1,5 +1,8 @@
 /* Each item stays on one line. With larger text they take more lines together. */
 .header {
+  /* Above the number of dives, whose box is taller than what is seen of it. */
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
