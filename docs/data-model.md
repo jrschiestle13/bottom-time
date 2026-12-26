@@ -178,7 +178,7 @@ All optional except the id.
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes, tags                                                                     |
 | Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
-| Media        | photos and videos, or credited reference images                                         |
+| Media        | photos, or credited reference images                                                    |
 | Time series  | depth, temperature, tank pressure, no-deco time, and when safety stops began and ended  |
 | Route        | points in metres east and north of an origin position, and its length from the watch    |
 

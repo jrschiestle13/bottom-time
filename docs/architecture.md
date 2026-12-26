@@ -41,8 +41,8 @@ The files of the app itself are public anyway, being in this repository.
 
 One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
 in front of everything. Original import files are compressed and kept in D1 too, split across rows if
-one passes the 2 MB row limit. Photos and videos will need R2, which is **not turned on**: it needs a
-payment card, and the owner has put that off.
+one passes the 2 MB row limit. Photos will need R2, which is **not turned on** and not used yet:
+see [Photos](#photos-planned).
 
 A server is worth having because the log must be reachable from both a computer and a phone, and
 must survive a cleared browser.
@@ -64,8 +64,19 @@ From Cloudflare's documentation, December 2026:
 | R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
 | Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
-R2 bills beyond its free amount, with no hard cap, and reportedly needs a payment card even to use the
-free part. So when it's turned on, the app keeps its own running total and refuses uploads past a limit set below 10 GB.
+### Photos (planned)
+
+The owner chose this in December 2026. It waits until they have turned on R2, and until then nothing in the app may
+depend on it, since a Worker can't be deployed with storage that isn't there. The steps are in issue #18.
+
+- **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and a small one
+  for lists. The originals stay where they are, such as on the phone. No video.
+- **What the camera wrote into the file isn't kept**, such as its position. Only the time it was taken is kept, in the database.
+- **Only through the Worker**, so behind the login. The storage itself is never public.
+- **A limit of our own.** R2 bills beyond its free amount, with no hard cap; Cloudflare's alerts only send a message.
+  So the Worker adds up what is stored, and refuses uploads that would go past 9 GB. Writing costs money too, beyond a million
+  a month, which only a fault could reach. So it also limits how many photos can be sent in a day, and how large each is.
+- **Backups** must hold the photos as well. That needs a design of its own first, because one JSON file is too small for them.
 
 ### Deploying
 

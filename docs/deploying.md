@@ -124,7 +124,7 @@ for yours, **fork the repository** and give your fork credentials for your accou
 1. Do steps 2 to 4 above. Without a computer at hand, you can make the database in the dashboard too: **D1 SQL
    database → Create Database**, with the name `bottom-time`. Its page shows the ID.
 2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, for only your account.
-   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. Nothing else: the app doesn't use R2, for
+   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. Nothing else: the app doesn't use R2 yet, for
    example, which can cost money.
    According to Cloudflare, only Admin can make a Worker that isn't there yet. Once the app is online, change it to
    **Editor** for the Worker `bottom-time` alone, which should be enough from then on.
