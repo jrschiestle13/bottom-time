@@ -47,8 +47,6 @@ export const placeGroupsSchema = z
     "Two places have the same id.",
   );
 
-const NOBODY: Members = { places: [], dives: [] };
-
 /** What names this part of a place in a group. A combined dive counts as all of its own, since it can be split again. */
 const membersOf = ({ recorded, dives }: Part): Members =>
   recorded ? { places: [recorded], dives: [] } : { places: [], dives: dives.flatMap(idsOf) };
@@ -83,23 +81,32 @@ export function savePlace(
   { id, name, parts }: { id: string; name: string; parts: Part[] },
   dives: Dive[],
 ): PlaceGroup[] {
+  const places = groupByPlace(dives, groups);
+  const partsOf = (group: PlaceGroup | undefined) =>
+    (group && places.find((place) => place.group === group.id)?.parts) ?? [];
   const old = groups.find((group) => group.id === id);
-  // What it has of dives that aren't in the log, since they may come back with a backup.
-  const shown = groupByPlace(dives, groups).find((place) => place.group === id)?.parts ?? [];
-  const absent = old ? without(old, shown) : NOBODY;
+  const shown = partsOf(old);
   const taken = new Set(parts.map(({ key }) => key));
   const removed = shown.filter(({ key }) => !taken.has(key)).map(membersOf);
-  const others = groups.filter((group) => group !== old);
-  // A no to one that is now a part of this still holds.
-  const swallowed = others.filter((group) => !hasMembers(leave(group, parts)));
-  const refused = together([...swallowed, ...(old ? [old] : [])].map(({ apart }) => apart));
+  // Those that are wholly part of this one now. What was said no to there still holds.
+  const swallowed = groups.filter((group) => {
+    const all = partsOf(group);
+    return group !== old && all.length > 0 && all.every(({ key }) => taken.has(key));
+  });
+  const joined = old ? [old, ...swallowed] : swallowed;
+  // What they have of dives that aren't in the log, since those may come back with a backup.
+  const absent = joined.map((group) => without(group, partsOf(group)));
+  const refused = together(joined.map(({ apart }) => apart));
   const now: PlaceGroup = {
     id,
     name: name.trim(),
-    ...together([absent, ...parts.map(membersOf)]),
+    ...together([...absent, ...parts.map(membersOf)]),
     apart: together([without(refused, parts), ...removed]),
   };
-  const all = [...others.map((group) => leave(group, parts)).filter(hasMembers), now];
+  const others = groups
+    .filter((group) => !joined.includes(group))
+    .map((group) => leave(group, parts));
+  const all = [...others.filter(hasMembers), now];
   // Only another name.
   if (removed.length === 0 && parts.length === shown.length) return all;
   // What could have been chosen and wasn't is a no. Dives that don't say where they were aren't offered there.
@@ -269,11 +276,10 @@ export function restoreGroups(here: PlaceGroup[], backup: PlaceGroup[]): PlaceGr
   for (const group of backup) {
     if (result.some(({ id }) => id === group.id)) continue;
     const left = missing(group, result);
-    if (!hasMembers(left)) continue;
     const twin = result.findIndex(({ name }) => plain(name) === plain(group.name));
     const mine = result[twin];
     if (!mine) {
-      result.push({ ...group, ...left });
+      if (hasMembers(left)) result.push({ ...group, ...left });
       continue;
     }
     const all = together([mine, missing(left, [mine.apart])]);
@@ -285,15 +291,18 @@ export function restoreGroups(here: PlaceGroup[], backup: PlaceGroup[]): PlaceGr
 
 /** What none of the others has. As everywhere, a country that one side doesn't give doesn't count against it. */
 function missing({ places, dives }: Members, others: Members[]): Members {
-  const sameName = finder(others.flatMap((other) => other.places));
+  /** The countries that each name is known with, "" for none. */
+  const countries = new Map<string, Set<string>>();
+  for (const { name, country = "" } of others.flatMap((other) => other.places)) {
+    const known = countries.get(plain(name)) ?? new Set();
+    countries.set(plain(name), known.add(plain(country)));
+  }
   const known = new Set(others.flatMap((other) => other.dives));
   return {
-    places: places.filter(
-      (place) =>
-        !sameName(place).some(
-          ({ country }) => !country || !place.country || plain(country) === plain(place.country),
-        ),
-    ),
+    places: places.filter(({ name, country }) => {
+      const same = countries.get(plain(name));
+      return !same || (country !== undefined && !same.has("") && !same.has(plain(country)));
+    }),
     dives: dives.filter((id) => !known.has(id)),
   };
 }
