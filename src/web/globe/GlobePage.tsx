@@ -28,6 +28,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
   const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
   /** Whether the place is being named. In the address, so that leaving it is asked about like leaving a page. */
   const isEditing = params.has("edit");
+  const edited = useRef<string[]>([]);
   // Opened from a dive, this shows where it was.
   const wanted = params.get("dive");
   const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
@@ -35,7 +36,14 @@ export function GlobePage({ setUnsaved }: PageProps) {
   const place =
     places.find((one) => (wanted ? has(one) : one.key === placeKey)) ??
     // Named in the meantime, also on another device.
-    places.find(({ parts }) => parts.some(({ key }) => key === placeKey));
+    places.find(({ parts }) => parts.some(({ key }) => key === placeKey)) ??
+    // Or its name was taken away while it was being changed here.
+    (isEditing
+      ? places.find(({ parts }) => parts.some(({ key }) => edited.current.includes(key)))
+      : undefined);
+  useEffect(() => {
+    if (place) edited.current = place.parts.map(({ key }) => key);
+  }, [place]);
   const site = place?.sites.find((one) => (wanted ? has(one) : one.key === params.get("site")));
   const tracks = useTracks(site?.dives, wanted);
 

@@ -222,6 +222,16 @@ describe("suggestions", () => {
     expect(suggested(dives, all)).toEqual([]);
   });
 
+  it("still holds it if that place also had a dive that isn't here", () => {
+    const [group] = GOZO;
+    if (!group) throw new Error("no group");
+    const dives = [...DIVES, dive("m", { date: "2020-05-02" })];
+    const had = [{ ...group, dives: ["deleted"], apart: { places: [], dives: ["m"] } }];
+    const all = named(dives, had, "Malta's islands", ["Gozo", "Comino"], "new");
+    expect(all.map(({ id, dives }) => [id, dives])).toEqual([["new", ["deleted"]]]);
+    expect(suggested(dives, all)).toEqual([]);
+  });
+
   it("still holds an answer about a combined dive once that is split", () => {
     const parts = [dive("k", { date: "2020-05-02" }), dive("m", { date: "2020-05-02" })];
     const both = dive("k", { date: "2020-05-02" });
@@ -319,6 +329,32 @@ describe("restoring", () => {
     const less = savePlace(GOZO, { id: "one", name: "Gozo", parts }, DIVES);
     const other = GOZO.map((group) => ({ ...group, id: "two" }));
     expect(restoreGroups(less, other)).toEqual(less);
+  });
+
+  it("also adds what was said no to", () => {
+    const [group] = GOZO;
+    if (!group) throw new Error("no group");
+    const apart = { places: [{ name: "Comino" }], dives: ["m"] };
+    const [result] = restoreGroups([group], [{ ...group, id: "two", apart }]);
+    expect(result).toMatchObject({ id: "one", places: group.places, apart: { dives: ["m"] } });
+  });
+
+  it("restores a file with one name in very many countries at once", () => {
+    const [group] = GOZO;
+    if (!group) throw new Error("no group");
+    const many = (from: number): PlaceGroup => ({
+      ...group,
+      id: `g${from}`,
+      name: `Place ${from}`,
+      places: Array.from({ length: 500 }, (_, index) => ({
+        name: "A",
+        country: `${from + index}`,
+      })),
+    });
+    const groups = Array.from({ length: 14 }, (_, index) => many(index * 500));
+    const start = performance.now();
+    expect(restoreGroups([], groups)).toHaveLength(14);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 
   it("doesn't move a place that is here without its country", () => {

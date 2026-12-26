@@ -1913,6 +1913,69 @@ describe("places with names of the diver's own", () => {
     ]);
   });
 
+  it("doesn't close a dive form that was opened while it was saving", async () => {
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.type(screen.getByLabelText("Name"), "!");
+    let release = () => {};
+    hold = new Promise((done) => {
+      release = done;
+    });
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    vi.stubGlobal("confirm", () => true);
+    await user.click(screen.getByRole("link", { name: "Add dive" }));
+    await user.type(await screen.findByLabelText("Dive site"), "Karpata");
+    release();
+    await waitFor(() => expect(places.groups).toHaveLength(1));
+    // Long enough for the answer to arrive.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(window.location.pathname).toBe("/dives/new");
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith("Leave without saving this dive?");
+  });
+
+  it("stays open when another device took the name away, and doesn't undo a new one", async () => {
+    const user = await combine();
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.click(screen.getByRole("checkbox", { name: /^Silfra/ }));
+    places = {
+      version: 5,
+      groups: places.groups.map((group) => ({ ...group, name: "Elsewhere" })),
+    };
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    await screen.findByDisplayValue("Elsewhere");
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: /^Silfra/ }).checked).toBe(true);
+    await user.type(screen.getByLabelText("Name"), "!");
+    places = { version: 9, groups: [] };
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Show as recorded" })).toBeNull(),
+    );
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Elsewhere!");
+    for (const name of [/^Għawdex/, /^Comino/, /^Silfra/]) {
+      expect(screen.getByRole<HTMLInputElement>("checkbox", { name }).checked).toBe(true);
+    }
+    expect(screen.getByRole("alert").textContent).toContain("changed somewhere else");
+  });
+
+  it("keeps the tick on a place whose name another device took away", async () => {
+    const user = await combine();
+    await user.click(screen.getByRole("button", { name: "All places" }));
+    await user.click(await screen.findByRole("button", { name: /^Silfra/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.click(screen.getByRole("checkbox", { name: /^Gozo/ }));
+    places = { version: 5, groups: [] };
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    const parts = [
+      await screen.findByRole<HTMLInputElement>("checkbox", { name: /^Għawdex/ }),
+      screen.getByRole<HTMLInputElement>("checkbox", { name: /^Comino/ }),
+    ];
+    expect(parts.map(({ checked }) => checked)).toEqual([true, true]);
+  });
+
   it("suggests a new dive close by for it, on its own page and on the globe page", async () => {
     await combine();
     cleanup();

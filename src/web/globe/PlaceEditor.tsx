@@ -33,8 +33,10 @@ interface Option {
 export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
   const { dives = [], groups, saveGroups } = useLog();
   const [units] = useUnits();
-  const [original] = useState((place.name ?? "").slice(0, 100));
-  const [name, setName] = useState(original);
+  /** Only what the diver changed, here and below, since the rest can change on another device meanwhile. */
+  const [typed, setTyped] = useState<string>();
+  const original = (place.name ?? "").slice(0, 100);
+  const name = typed ?? original;
   const own: Option[] = place.parts.map((part) => ({
     key: part.key,
     name: nameOf(part, part.dives.some(positionOf)),
@@ -48,9 +50,17 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
     dives: other.dives.length,
     km,
   }));
-  /** Only what the diver changed, since what belongs to it can change on another device meanwhile. */
+  /** By part, because places can be combined or taken apart meanwhile. */
   const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const isTicked = ({ key }: Option) => changed.get(key) ?? own.some((one) => one.key === key);
+  const [opened] = useState(place);
+  // Without its name, only one of its parts is still this place.
+  const had = opened.group && !place.group ? opened.parts : [];
+  const isTicked = ({ key, parts }: Option) =>
+    parts.some(
+      (part) =>
+        changed.get(part.key) ??
+        (own.some((one) => one.key === key) || had.some((one) => one.key === part.key)),
+    );
   const [problem, setProblem] = useState<{ at: "name" | "list" | "saving"; text: string }>();
   const [failure, setFailure] = useState<string>();
   useClearOnceBack(setFailure);
@@ -58,10 +68,15 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  const isShown = useRef(true);
   useEffect(() => {
+    isShown.current = true;
     heading.current?.focus({ preventScroll: true });
     // On a phone it is below the map.
     heading.current?.scrollIntoView({ block: narrow() ? "start" : "nearest" });
+    return () => {
+      isShown.current = false;
+    };
   }, []);
 
   const wouldLose = name !== original || changed.size > 0;
@@ -80,7 +95,9 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
     setBusy(true);
     setFailure(undefined);
     try {
-      close(await work());
+      const key = await work();
+      // Another page may be open by now, with something unsaved of its own.
+      if (isShown.current) close(key);
     } catch (error) {
       setFailure(messageOf(error));
       setBusy(false);
@@ -135,7 +152,10 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
             checked={isTicked(option)}
             disabled={busy}
             onChange={(event) => {
-              setChanged(new Map(changed).set(key, event.target.checked));
+              const { checked } = event.target;
+              setChanged(
+                new Map([...changed, ...option.parts.map((part) => [part.key, checked] as const)]),
+              );
               setProblem(undefined);
             }}
           />
@@ -177,7 +197,7 @@ export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
           aria-invalid={problem?.at === "name"}
           aria-describedby={problem?.at === "name" ? `${id}-problem` : undefined}
           onChange={(event) => {
-            setName(event.target.value.replace(/\s*\n\s*/g, " "));
+            setTyped(event.target.value.replace(/\s*\n\s*/g, " "));
             setProblem(undefined);
           }}
           onKeyDown={(event) => {
