@@ -14,11 +14,11 @@ export function oldestFirst(dives: Dive[]): Dive[] {
 export const placeOf = ({ place, country }: Dive) => place ?? country;
 
 /** The places dived, most recent first. Expects dives oldest first. */
-export const placesOf = (dives: Dive[]): string[] => [
+export const placesOf = (dives: Dive[], nameOf = placeOf): string[] => [
   ...new Set(
     dives
       .toReversed()
-      .map(placeOf)
+      .map(nameOf)
       .filter((place) => place !== undefined),
   ),
 ];
@@ -31,7 +31,7 @@ export const plain = (text: string) =>
     .toLowerCase();
 
 /** Dives that mention every word, anywhere. */
-export function search(dives: Dive[], query: string): Dive[] {
+export function search(dives: Dive[], query: string, nameOf = placeOf): Dive[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return dives;
   return dives.filter((dive) => {
@@ -40,6 +40,7 @@ export function search(dives: Dive[], query: string): Dive[] {
     const text = plain(
       [
         siteName,
+        nameOf(dive),
         place,
         country,
         date,

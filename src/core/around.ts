@@ -2,13 +2,10 @@ import type { Dive, DiveFields } from "./dive";
 import { fieldsOf } from "./draft";
 import { oldestFirst, plain } from "./logbook";
 import { dayOf } from "./match";
-import { distanceKm, positionOf, SAME_PLACE_KM } from "./places";
+import { distanceKm, positionOf, SAME_PLACE_KM, TRIP_DAYS } from "./places";
 import { importedFields, PURPOSE, same, type Typed } from "./source";
 
 // What was entered for one dive is often true of the dives around it. This finds which, and what they lack.
-
-/** How many days before or after still count as the same trip. */
-const DAYS = 3;
 
 type Values = Record<string, unknown>;
 
@@ -80,7 +77,8 @@ export interface Offer {
 export function offersOf(from: Dive, dives: Dive[], traits: Trait[]): Offer[] {
   const trip = oldestFirst(dives).flatMap((dive) => {
     const days = daysBetween(from, dive);
-    const isIn = dive.id !== from.id && days !== undefined && days <= DAYS && isNear(from, dive);
+    const isIn =
+      dive.id !== from.id && days !== undefined && days <= TRIP_DAYS && isNear(from, dive);
     return isIn ? [{ dive, isSameDay: days === 0 }] : [];
   });
   return traits.flatMap((trait) => {

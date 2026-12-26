@@ -1,6 +1,7 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
+import type { PlaceGroup } from "../core/place-groups";
 import { hasLine } from "../core/profile";
 import { lacks } from "../core/reimport";
 import {
@@ -120,6 +121,28 @@ function parse(text: string) {
 
 export const listDives = (signal?: AbortSignal) =>
   send<StoredDive[]>("GET", "/dives", undefined, signal);
+
+/** The diver's own names for places. They are saved together. */
+export interface Places {
+  version: number;
+  groups: PlaceGroup[];
+}
+
+export const fetchPlaces = (signal?: AbortSignal) =>
+  send<Places>("GET", "/places", undefined, signal);
+
+/** If an earlier try did arrive and only its answer was lost, trying again finds them as they should be. */
+export async function savePlaces({ version }: Places, groups: PlaceGroup[]): Promise<Places> {
+  try {
+    const saved = await send<{ version: number }>("PUT", "/places", { version, groups });
+    return { version: saved.version, groups };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const now = await fetchPlaces();
+    if (same(now.groups, JSON.parse(JSON.stringify(groups)))) return now;
+    throw error;
+  }
+}
 
 /**
  * Saves a new dive. After a lost answer it may be there already, so trying again with the same id saves what was

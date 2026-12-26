@@ -2,12 +2,35 @@ import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
+import { type PlaceGroup, restoreGroups } from "../core/place-groups";
 import { maybeMissing } from "../core/reimport";
 import { shownFields, toDive } from "../core/source";
 import { UddfWriter } from "../core/uddf";
-import { addDives, DamagedReadings, fetchEverything, fetchSeries, listDives } from "./api";
+import {
+  addDives,
+  DamagedReadings,
+  fetchEverything,
+  fetchPlaces,
+  fetchSeries,
+  listDives,
+  savePlaces,
+} from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
+
+/** Adds the names of places in a backup, and says so. The dives are in the log by then, whatever happens here. */
+async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
+  if (groups.length === 0) return undefined;
+  try {
+    const here = await fetchPlaces();
+    const all = restoreGroups(here.groups, groups);
+    if (JSON.stringify(all) === JSON.stringify(here.groups)) return undefined;
+    await savePlaces(here, all);
+    return "Put back your names for places.";
+  } catch (error) {
+    return `Your names for places weren't put back. ${messageOf(error)} Choose the file again to try once more.`;
+  }
+}
 
 export function BackupPage() {
   const { reload } = useLog();
@@ -36,8 +59,9 @@ export function BackupPage() {
   const save = async () => {
     // Asked for again, in case another device has added something since this page was opened.
     const dives = await fetchEverything();
+    const { groups } = await fetchPlaces();
     const now = new Date();
-    const content = writeBackup(dives, now);
+    const content = writeBackup(dives, groups, now);
     download([content], "json", now);
     // Better to hear it now than on the day it is needed.
     if ("problem" in readBackup(content)) {
@@ -83,10 +107,12 @@ export function BackupPage() {
     const backup = readBackup(await file.text());
     if ("problem" in backup) return backup.problem;
     let added = 0;
+    let names: string | undefined;
     try {
       await addDives(backup.dives, (_, ids) => {
         added += ids.length;
       });
+      names = await restoreNames(backup.placeGroups);
     } catch (error) {
       if (added === 0) throw error;
       return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
@@ -94,10 +120,11 @@ export function BackupPage() {
       await reload();
     }
     const rest = backup.dives.length - added;
-    if (rest === 0) return `Added ${countDives(added)}.`;
+    if (rest === 0) return [`Added ${countDives(added)}.`, names].filter(Boolean).join(" ");
     const log = await listDives().catch(() => undefined);
     if (!log) {
-      return `Added ${countDives(added)}. ${rest} not added, and your log can't be loaded right now to see why. Choose the file again later to find out.`;
+      const unsure = `${rest} not added, and your log can't be loaded right now to see why. Choose the file again later to find out.`;
+      return [`Added ${countDives(added)}.`, unsure, names].filter(Boolean).join(" ");
     }
     const missing = maybeMissing(backup.dives, log);
     const already = rest - missing.length;
@@ -107,6 +134,7 @@ export function BackupPage() {
     });
     return [
       `Added ${countDives(added)}.`,
+      names,
       already > 0 &&
         `${already} already here and not changed, even if the backup says something else.`,
       missing.length > 0 &&

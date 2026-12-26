@@ -34,6 +34,17 @@ On a phone, the same pages are one column:
   <img src="guide/phone-dive.webp" alt="One dive on a phone, with its depth over time" width="32%" />
 </p>
 
+### Give places your own names
+
+Places are named after what is recorded for the dives, so one trip can be listed as several, or under a name that few
+people know. Choose a place and press **Rename or combine**. Type the name you want, and tick the places that belong to it:
+
+![A place with a new name, and the places that belong to it](guide/place-names.webp)
+
+This only changes how places are listed. What is recorded for each dive stays as it is, and **Show as recorded** takes your
+name away again. Later dives with the same recorded place join by themselves. When a new dive is close to a place that you named, or from
+the same days, the app asks whether to list it there. It asks once: with **Keep apart** it doesn't come up again.
+
 ## Your dives
 
 Each column is a dive, as deep as you went. The list below has them all, newest first. Search looks through sites, places,
@@ -162,7 +173,7 @@ It works with the SSI app of December 2026.
 
 ## Backup
 
-**Download everything** saves all dives and everything recorded about them in one file. **Choose a backup file** puts back what is
+**Download everything** saves all dives, everything recorded about them and your names for places in one file. **Choose a backup file** puts back what is
 missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a full date, a time, a dive
 time or a depth altogether.
 

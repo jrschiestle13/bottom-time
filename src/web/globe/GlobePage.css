@@ -100,7 +100,9 @@
   display: none;
 }
 
-.globe-chosen .button {
+.globe-chosen > .button {
+  margin-right: var(--space-2);
+  margin-bottom: var(--space-1);
   max-width: 100%;
   overflow-wrap: anywhere;
 }

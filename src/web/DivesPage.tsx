@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
-import { oldestFirst, placeOf, placesOf, search, totalsOf } from "../core/logbook";
+import { oldestFirst, placesOf, search, totalsOf } from "../core/logbook";
 import { likelyPairs } from "../core/match";
+import { placeNamer } from "../core/place-groups";
 import { format, formatDuration, formatValue } from "../core/units";
 import "./DivesPage.css";
 import { purposeOf } from "./facts";
@@ -19,17 +20,18 @@ const PURPOSES = [
 ] as const;
 
 export function DivesPage() {
-  const { dives, problem } = useLog();
+  const { dives, groups, problem } = useLog();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const place = params.get("place") ?? undefined;
   const purpose = params.get("for") ?? undefined;
 
+  const nameOf = useMemo(() => placeNamer(dives ?? [], groups), [dives, groups]);
   const all = oldestFirst(dives ?? []);
-  const shown = search(all, query).filter(
-    (dive) => (!place || placeOf(dive) === place) && (!purpose || dive.purpose === purpose),
+  const shown = search(all, query, nameOf).filter(
+    (dive) => (!place || nameOf(dive) === place) && (!purpose || dive.purpose === purpose),
   );
-  const places = placesOf(all);
+  const places = placesOf(all, nameOf);
   const pairs = useMemo(
     () => likelyPairs((dives ?? []).map(({ stored }) => stored)).length,
     [dives],
@@ -137,7 +139,7 @@ export function DivesPage() {
           <TotalsLine dives={shown} />
           <ul className="rows">
             {shown.toReversed().map((dive) => (
-              <Row key={dive.id} dive={dive} />
+              <Row key={dive.id} dive={dive} place={nameOf(dive)} />
             ))}
           </ul>
         </>
@@ -224,7 +226,7 @@ function TotalsLine({ dives }: { dives: Dive[] }) {
   );
 }
 
-function Row({ dive }: { dive: Dive }) {
+function Row({ dive, place }: { dive: Dive; place: string | undefined }) {
   const { diveNumber, siteName, date, maxDepthMeters, durationSeconds, minWaterTempCelsius } = dive;
   return (
     <li>
@@ -234,7 +236,7 @@ function Row({ dive }: { dive: Dive }) {
           <span className="row-site">{siteName ?? "Site not recorded"}</span>
           {dive.purpose === "training" && <span className="row-training">{purposeOf(dive)}</span>}
         </span>
-        <span className="row-place">{placeOf(dive)}</span>
+        <span className="row-place">{place}</span>
         <span className="row-date">{date ? formatDate(date) : "No date"}</span>
         <Value name="Deepest" value={maxDepthMeters} measure="depth" />
         <Value name="Dive time" value={durationSeconds} measure="duration" />

@@ -134,6 +134,8 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `POST /api/dives/regroup` | Makes one dive of two, or two of one, moving their imports along. Body: `{ from, to }` |
 | `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
 | `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
+| `GET /api/places` | The names that the diver gave places, and their version |
+| `PUT /api/places` | Replaces all of those. Body: `{ version, groups }`, where `0` stands for none saved yet |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
 | `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ id, key, fields, files }`, with a new id, so that no device takes readings that it kept for the new ones, and an old copy of the log finds nothing to change. If another dive at the same time has the key, because their order in the file changed, the two swap keys |
 
@@ -156,7 +158,8 @@ an import can be previewed before anything is saved.
 ### The globe page
 
 - **Where dives are** comes from `src/core/places.ts`: dives at one place are one pin, and each site gets its
-  own from zoom 7, or when its place is chosen. A dive without a position counts for its place, but has no
+  own from zoom 7, or when its place is chosen. The diver's own names for places
+  ([data model](data-model.md#places-with-names-of-the-divers-own)) go on top of that. A dive without a position counts for its place, but has no
   pin of its own.
 - **The map is extra.** Its code is by far the largest part of the app, so it loads after the page, and
   everything can be reached from the list beside it when it can't be drawn.

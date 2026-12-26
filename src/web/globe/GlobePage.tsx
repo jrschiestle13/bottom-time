@@ -6,27 +6,36 @@ import { groupByPlace, type Place, type Position, positionOf } from "../../core/
 import { trackOf } from "../../core/route";
 import { format } from "../../core/units";
 import { fetchSeries, mayHaveSeries } from "../api";
+import type { PageProps } from "../DiveForm";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
+import { PlaceSuggestion } from "../PlaceSuggestion";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
 import { NoMap } from "./NoMap";
+import { nameOf } from "./names";
+import { PlaceEditor } from "./PlaceEditor";
 import "./GlobePage.css";
 
 const Globe = lazy(() => import("./Globe"));
 
-const nameOf = ({ name, position }: Place) =>
-  name ?? (position ? "Unnamed place" : "Place not recorded");
+const titleOf = (place: Place) => nameOf(place, place.position !== undefined);
 
-export function GlobePage() {
-  const { dives, problem, isLoggedOut } = useLog();
+export function GlobePage({ setUnsaved }: PageProps) {
+  const { dives, groups, problem, isLoggedOut } = useLog();
   const [params, setParams] = useSearchParams();
   const [large, setLarge] = useState(false);
-  const places = useMemo(() => groupByPlace(dives ?? []), [dives]);
+  const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
+  /** Whether the place is being named. In the address, so that leaving it is asked about like leaving a page. */
+  const isEditing = params.has("edit");
   // Opened from a dive, this shows where it was.
   const wanted = params.get("dive");
   const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
-  const place = places.find((one) => (wanted ? has(one) : one.key === params.get("place")));
+  const placeKey = params.get("place");
+  const place =
+    places.find((one) => (wanted ? has(one) : one.key === placeKey)) ??
+    // Named in the meantime, also on another device.
+    places.find(({ parts }) => parts.some(({ key }) => key === placeKey));
   const site = place?.sites.find((one) => (wanted ? has(one) : one.key === params.get("site")));
   const tracks = useTracks(site?.dives, wanted);
 
@@ -99,9 +108,17 @@ export function GlobePage() {
           </p>
         )}
         <div ref={list} tabIndex={-1} className="globe-list">
-          {place ? (
+          {place && isEditing ? (
+            <PlaceEditor
+              key={placeKey}
+              setUnsaved={setUnsaved}
+              place={place}
+              places={places}
+              onClose={(key) => chooseInList(key)}
+            />
+          ) : place ? (
             <Chosen
-              name={site ? (site.name ?? "Unnamed site") : nameOf(place)}
+              name={site ? (site.name ?? "Unnamed site") : titleOf(place)}
               dives={(site ?? place).dives}
               about={
                 tracks.length > 0
@@ -110,8 +127,13 @@ export function GlobePage() {
                     : "Lines are the routes of your latest dives here, as the watch estimated them. They can be well off."
                   : undefined
               }
-              back={site ? `Back to ${nameOf(place)}` : "All places"}
+              back={site ? `Back to ${titleOf(place)}` : "All places"}
               onBack={() => chooseInList(site && place.key)}
+              onEdit={
+                site || (!place.position && place.name === undefined)
+                  ? undefined
+                  : () => setParams({ place: place.key, edit: "1" }, { replace: true })
+              }
             />
           ) : (
             <>
@@ -123,6 +145,7 @@ export function GlobePage() {
                   </Link>
                 </p>
               )}
+              <PlaceSuggestion />
               <ul className="globe-rows">
                 {places.map((one) => (
                   <Row key={one.key} place={one} onChoose={() => chooseInList(one.key)} />
@@ -205,7 +228,7 @@ function Row({ place, onChoose }: { place: Place; onChoose: () => void }) {
     <li>
       <button type="button" className="globe-row" onClick={onChoose}>
         <span>
-          {nameOf(place)}
+          {titleOf(place)}
           {missing > 0 && (
             <small>{place.position ? `${missing} not on the map yet` : "Not on the map yet"}</small>
           )}
@@ -226,18 +249,25 @@ function Chosen({
   dives,
   back,
   onBack,
+  onEdit,
 }: {
   name: string;
   about?: string | undefined;
   dives: Dive[];
   back: string;
   onBack: () => void;
+  onEdit: (() => void) | undefined;
 }) {
   return (
     <section className="globe-chosen">
       <button type="button" className="button" onClick={onBack}>
         {back}
       </button>
+      {onEdit && (
+        <button type="button" className="button" onClick={onEdit}>
+          Rename or combine
+        </button>
+      )}
       <h2>{name}</h2>
       {about && <p className="globe-about">{about}</p>}
       <ul className="globe-rows">

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { versionSchema } from "./dive";
+import { type PlaceGroup, placeGroupsSchema } from "./place-groups";
 import { idSchema, shorterThan, sourceFilesSchema, sourceSchema, typedSchema } from "./source";
 
 /** A dive with everything the database holds about it. The format is described in docs/data-model.md. */
@@ -15,28 +16,36 @@ export const savedDiveSchema = z.strictObject({
 export type SavedDive = z.infer<typeof savedDiveSchema>;
 
 const FORMAT = "bottom-time-backup";
-/** 2 since `removedFromTanks`, 3 since safety stops, 4 since training. Everything in the earlier ones still reads as it is. */
-const VERSION = 4;
+/** 2 since `removedFromTanks`, 3 since safety stops, 4 since training, 5 since places with names of
+ * the diver's own. Everything in the earlier ones still reads as it is. */
+const VERSION = 5;
 
 const backupSchema = z.strictObject({
   format: z.literal(FORMAT),
-  version: z.literal([1, 2, 3, VERSION]),
+  version: z.literal([1, 2, 3, 4, VERSION]),
   exportedAt: z.string(),
   dives: z.array(savedDiveSchema),
+  placeGroups: placeGroupsSchema.optional(),
 });
 
-export function writeBackup(dives: SavedDive[], now: Date): string {
+export function writeBackup(dives: SavedDive[], placeGroups: PlaceGroup[], now: Date): string {
   const backup: z.infer<typeof backupSchema> = {
     format: FORMAT,
     version: VERSION,
     exportedAt: now.toISOString(),
     dives,
+    placeGroups,
   };
   return `${JSON.stringify(backup, null, 1)}\n`;
 }
 
+export interface Backup {
+  dives: SavedDive[];
+  placeGroups: PlaceGroup[];
+}
+
 /** Reads a backup, or says in words why it can't. Refuses the whole file if any of it is wrong. */
-export function readBackup(text: string): { dives: SavedDive[] } | { problem: string } {
+export function readBackup(text: string): Backup | { problem: string } {
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -62,7 +71,8 @@ export function readBackup(text: string): { dives: SavedDive[] } | { problem: st
       problem: `The file is damaged${dive ? `: dive ${dive} can't be read` : ""}. Nothing was restored.`,
     };
   }
-  return { dives: result.data.dives };
+  const { dives, placeGroups = [] } = result.data;
+  return { dives, placeGroups };
 }
 
 /**

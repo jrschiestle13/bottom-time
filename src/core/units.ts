@@ -98,3 +98,9 @@ export function formatDuration(seconds: number): string {
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
+
+/** How far apart two places are. Not in the table above, whose distances are along a dive and in metres or feet. */
+export function formatFar(km: number, system: UnitSystem): string {
+  const far = Math.round(system === "metric" ? km : km / 1.609344);
+  return `${far < 1 ? "under 1" : far.toLocaleString("en")} ${system === "metric" ? "km" : "mi"}`;
+}

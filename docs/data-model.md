@@ -79,7 +79,7 @@ turned down ones the oldest makes room.
 
 ## In the database
 
-Four tables: `dives`, `sources`, `source_files` and `sites`. The descriptive fields of the others are one JSON
+Five tables: `dives`, `sources`, `source_files`, `sites` and `documents`. The descriptive fields of the others are one JSON
 column, so adding an optional field needs no migration. Schemas in `src/core` check dives and sources before
 they are written.
 
@@ -102,6 +102,27 @@ Both are compressed with gzip in the browser and kept as base64 text, split acro
 characters. Text, because D1 hands binary data to a Worker as a list of numbers, which would use up its
 10 ms.
 
+### Places with names of the diver's own
+
+The list of places comes from what the dives say (`place` and `country`, or the position). A diver can combine some of those and
+give them another name. That is kept apart from the dives, which never change by it (`src/core/place-groups.ts`):
+
+| Field | |
+| --- | --- |
+| `id`, `name` | |
+| `places` | The recorded places in it, by name and country. Later dives with the same ones are in it by themselves |
+| `dives` | The ids of dives in it that name no place. One that was combined into another dive still counts |
+| `apart` | Recorded places and dives that the diver kept out of it, so that they aren't suggested again |
+
+- They are one JSON list, in the row `places` of `documents`. It is saved as a whole, with one version for all of them.
+- What a group says of dives that aren't in the log stays, because they may come back from a backup.
+- **A suggestion is never applied by itself.** One is made for a place within 50 km of a dive in the group, for one that is recorded
+  under the group's own name, or for dives within 3 days of one there, unless both have a position and are over 300 km apart.
+- Restoring a backup adds the groups that aren't here, without what is in another one already: recorded places and single dives. One
+  with a name that is here already adds to that, except what was kept out of it.
+- A no holds for that recorded place or that dive, not for the spot: another dive there without a place can still be listed with it.
+- Whatever shows one dive, or sends it elsewhere, uses what is recorded: its page, the code for SSI, UDDF.
+
 ## Backup file
 
 One JSON file, made and read by `src/core/backup.ts`:
@@ -109,9 +130,10 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `4`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, and `3` no training or fun. All can still be read |
+| `version` | `5`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, `3` no training or fun, and `4` no `placeGroups`. All can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
+| `placeGroups` | The names that the diver gave places. Missing in older files |
 
 Restoring adds the dives that aren't in the log yet and never changes one that is, so it can be repeated
 safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if

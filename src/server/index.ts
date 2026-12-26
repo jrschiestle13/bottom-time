@@ -3,6 +3,7 @@ import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
 import { regroupSchema } from "../core/match";
+import { placeGroupsSchema } from "../core/place-groups";
 import { sourceFilesSchema, sourceSchema, typedSchema } from "../core/source";
 import {
   addDives,
@@ -15,6 +16,7 @@ import {
   updateDive,
 } from "./dives";
 import { isLoggedIn, type LoginEnv } from "./login";
+import { getPlaces, setPlaces } from "./places";
 
 export interface Env extends LoginEnv {
   DB: D1Database;
@@ -74,6 +76,10 @@ async function readBody<T>(
 const updateSchema = z.strictObject({ version: versionSchema, fields: typedSchema });
 const addSchema = z.strictObject({ dives: z.array(savedDiveSchema) });
 const sourceUpdateSchema = sourceSchema.omit({ kind: true }).extend({ files: sourceFilesSchema });
+const placesSchema = z.strictObject({
+  version: z.number().int().min(0),
+  groups: placeGroupsSchema,
+});
 const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {
@@ -109,6 +115,19 @@ async function route(request: Request, env: Env): Promise<Response> {
       );
     }
     return json({ version });
+  }
+
+  if (pathname === "/api/places") {
+    if (request.method === "GET") return jsonText(await getPlaces(env.DB));
+    if (request.method !== "PUT") throw new HttpError(405, "That can't be done here.");
+    const { version, groups } = await readBody(request, placesSchema);
+    if (!(await setPlaces(env.DB, version, groups))) {
+      throw new HttpError(
+        409,
+        "The places were changed somewhere else, so this wasn't saved. Look at them again first.",
+      );
+    }
+    return json({ version: version + 1 });
   }
 
   const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];
