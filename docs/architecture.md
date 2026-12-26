@@ -71,11 +71,12 @@ depend on it, since a Worker can't be deployed with storage that isn't there. Th
 
 - **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and a small one
   for lists. The originals stay where they are, such as on the phone. No video.
-- **What the camera wrote into the file isn't kept**, such as its position. Only the time it was taken is read first.
+- **What the camera wrote into the file isn't kept**, such as its position. Only the time it was taken is kept, in the database.
 - **Only through the Worker**, so behind the login. The storage itself is never public.
 - **A limit of our own.** R2 bills beyond its free amount, with no hard cap; Cloudflare's alerts only send a message.
-  So the Worker adds up what is stored, and refuses uploads that would go past 9 GB.
-- **Backups** must hold the photos as well. That needs a design of its own, because one JSON file is too small for them.
+  So the Worker adds up what is stored, and refuses uploads that would go past 9 GB. Writing costs money too, beyond a million
+  a month, which only a fault could reach. So it also limits how many photos can be sent in a day, and how large each is.
+- **Backups** must hold the photos as well. That needs a design of its own first, because one JSON file is too small for them.
 
 ### Deploying
 
