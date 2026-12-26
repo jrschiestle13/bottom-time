@@ -173,7 +173,7 @@ It works with the SSI app of December 2026.
 
 ## Backup
 
-**Download everything** saves all dives and everything recorded about them in one file. **Choose a backup file** puts back what is
+**Download everything** saves all dives, everything recorded about them and your names for places in one file. **Choose a backup file** puts back what is
 missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a full date, a time, a dive
 time or a depth altogether.
 

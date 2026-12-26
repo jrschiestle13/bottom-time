@@ -5,6 +5,7 @@ import { dayOf } from "./match";
 import {
   distanceKm,
   groupByPlace,
+  idsOf,
   isRecordedAs,
   type Part,
   type Place,
@@ -21,10 +22,10 @@ export const MOST_CHARACTERS = 250_000;
 
 /** Recorded places by their name, and dives without one by their id. */
 const membersSchema = z.strictObject({
-  places: z.array(
-    z.strictObject({ name: z.string().min(1), country: z.string().min(1).optional() }),
-  ),
-  dives: z.array(idSchema),
+  places: z
+    .array(z.strictObject({ name: z.string().min(1), country: z.string().min(1).optional() }))
+    .max(500),
+  dives: z.array(idSchema).max(5000),
 });
 export type Members = z.infer<typeof membersSchema>;
 
@@ -38,6 +39,7 @@ export type PlaceGroup = z.infer<typeof placeGroupSchema>;
 
 export const placeGroupsSchema = z
   .array(placeGroupSchema)
+  .max(500)
   .refine((groups) => JSON.stringify(groups).length <= MOST_CHARACTERS, "That is too much to save.")
   .refine(
     (groups) => new Set(groups.map(({ id }) => id)).size === groups.length,
@@ -50,20 +52,28 @@ const NOBODY: Members = { places: [], dives: [] };
 const membersOf = ({ recorded, dives }: Part): Members =>
   recorded ? { places: [recorded], dives: [] } : { places: [], dives: dives.map(({ id }) => id) };
 
-const sameRecorded = (one: Members["places"][number], other: Members["places"][number]) =>
-  plain(one.name) === plain(other.name) && plain(one.country ?? "") === plain(other.country ?? "");
+/** The same for the same recorded place, however it is written. */
+const keyOf = ({ name, country = "" }: Members["places"][number]) =>
+  JSON.stringify([plain(name), plain(country)]);
 
 const together = (all: Members[]): Members => ({
-  places: all
-    .flatMap(({ places }) => places)
-    .filter((one, index, list) => list.findIndex((other) => sameRecorded(one, other)) === index),
+  places: [
+    ...new Map(
+      all
+        .flatMap(({ places }) => places)
+        .toReversed()
+        .map((place) => [keyOf(place), place]),
+    ).values(),
+  ].toReversed(),
   dives: [...new Set(all.flatMap(({ dives }) => dives))],
 });
 
 /** Also takes out what says the same without a country, or the part would stay. */
 const without = ({ places, dives }: Members, parts: Part[]): Members => ({
   places: places.filter((place) => !parts.some((part) => isRecordedAs(part, place))),
-  dives: dives.filter((id) => !parts.some((part) => part.dives.some((dive) => dive.id === id))),
+  dives: dives.filter(
+    (id) => !parts.some((part) => part.dives.some((dive) => idsOf(dive).includes(id))),
+  ),
 });
 
 /** Names a place, made of these parts of places as they are shown now. The rest of what is there becomes its own again. */
@@ -76,15 +86,17 @@ export function savePlace(
   // What it has of dives that aren't in the log, since they may come back with a backup.
   const shown = groupByPlace(dives, groups).find((place) => place.group === id)?.parts ?? [];
   const absent = old ? without(old, shown) : NOBODY;
+  const taken = new Set(parts.map(({ key }) => key));
+  const removed = shown.filter(({ key }) => !taken.has(key)).map(membersOf);
   const now: PlaceGroup = {
     id,
     name: name.trim(),
     ...together([absent, ...parts.map(membersOf)]),
-    apart: old ? without(old.apart, parts) : NOBODY,
+    apart: together([old ? without(old.apart, parts) : NOBODY, ...removed]),
   };
   const others = groups.filter((group) => group !== old).map((group) => leave(group, parts));
   const all = [...others.filter(hasMembers), now];
-  // What could have been chosen and wasn't is a no. Dives that don't say where they were couldn't.
+  // What could have been chosen and wasn't is a no. Dives that don't say where they were aren't offered there.
   return suggestionsOf(dives, all).reduce(
     (list, one) => (one.group.id === id && isSomewhere(one.part) ? keepApart(list, one) : list),
     all,
@@ -184,7 +196,7 @@ function closeness(some: Spot[], others: Spot[]) {
 
 const isApart = ({ apart }: PlaceGroup, part: Part): boolean =>
   apart.places.some((place) => isRecordedAs(part, place)) ||
-  (!part.recorded && part.dives.some(({ id }) => apart.dives.includes(id)));
+  (!part.recorded && part.dives.some((dive) => idsOf(dive).some((id) => apart.dives.includes(id))));
 
 const change = (groups: PlaceGroup[], id: string, to: (group: PlaceGroup) => PlaceGroup) =>
   groups.map((group) => (group.id === id ? to(group) : group));
@@ -230,18 +242,29 @@ export function othersByDistance(places: Place[], from: Place): { place: Place; 
     .map(({ order: _, ...one }) => one);
 }
 
-/** Adds the groups of a backup. What is here stays, and what it already names isn't named twice. */
+/** Adds the groups of a backup, or what is missing in one of the same name. What is here stays where it is. */
 export function restoreGroups(here: PlaceGroup[], backup: PlaceGroup[]): PlaceGroup[] {
   const result = [...here];
+  const ids = new Set(here.map(({ id }) => id));
+  const places = new Set(here.flatMap((group) => group.places.map(keyOf)));
+  const dives = new Set(here.flatMap((group) => group.dives));
   for (const group of backup) {
-    if (result.some(({ id }) => id === group.id)) continue;
+    if (ids.has(group.id)) continue;
     const left: Members = {
-      places: group.places.filter(
-        (place) => !result.some(({ places }) => places.some((other) => sameRecorded(place, other))),
-      ),
-      dives: group.dives.filter((id) => !result.some(({ dives }) => dives.includes(id))),
+      places: group.places.filter((place) => !places.has(keyOf(place))),
+      dives: group.dives.filter((id) => !dives.has(id)),
     };
-    if (hasMembers(left)) result.push({ ...group, ...left });
+    if (!hasMembers(left)) continue;
+    const twin = result.findIndex(({ name }) => plain(name) === plain(group.name));
+    const mine = result[twin];
+    if (mine) {
+      const refused = new Set([...mine.apart.places.map(keyOf), ...mine.apart.dives]);
+      left.places = left.places.filter((place) => !refused.has(keyOf(place)));
+      left.dives = left.dives.filter((id) => !refused.has(id));
+      result[twin] = { ...mine, ...together([mine, left]) };
+    } else result.push({ ...group, ...left });
+    for (const place of left.places) places.add(keyOf(place));
+    for (const id of left.dives) dives.add(id);
   }
   return result;
 }

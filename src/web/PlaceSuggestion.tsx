@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import {
   accept,
@@ -8,14 +9,11 @@ import {
   type PlaceSuggestion as Suggestion,
   suggestionsOf,
 } from "../core/place-groups";
-import { type Part, positionOf } from "../core/places";
+import type { Part } from "../core/places";
 import { formatFar } from "../core/units";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import "./PlaceSuggestion.css";
 import { useUnits } from "./units";
-
-export const nameOfPart = ({ name, dives }: Part) =>
-  name ?? (dives.some(positionOf) ? "Unnamed place" : "Place not recorded");
 
 /**
  * Asks whether dives belong to a place that has a name of the diver's own, one question at a time. Of all dives, or
@@ -84,14 +82,24 @@ export function PlaceSuggestion({ of }: { of?: string[] }) {
 }
 
 function questionOf({ group, part, why, km }: Suggestion, far: (km: number) => string) {
-  const isOne = part.dives.length === 1;
-  const count = countDives(part.dives.length);
-  const what = part.name ? `${part.name} (${count})` : `${count} without a place`;
-  const is = part.name || isOne ? "is" : "are";
+  const isOne = part.name !== undefined || part.dives.length === 1;
   const reason = {
     near: `${far(km)} from ${group.name}`,
     name: "called the same as a place that you named",
     days: `from the same days as ${group.name}`,
   }[why];
-  return `${what} ${is} ${reason}. List ${is === "is" ? "it" : "them"} there?`;
+  return `${what(part)} ${isOne ? "is" : "are"} ${reason}. List ${isOne ? "it" : "them"} there?`;
+}
+
+/** Enough to know which dives are meant. */
+function what({ name, dives }: Part): string {
+  const [first, last] = [dives.at(-1)?.date, dives[0]?.date].map(
+    (date) => date && formatDate(date),
+  );
+  const dates = first && last && first !== last ? `${first} to ${last}` : (last ?? first);
+  const site = dives.length === 1 && dives[0]?.siteName;
+  const called = name ?? (site || undefined);
+  const count = called ? countDives(dives.length) : `${countDives(dives.length)} without a place`;
+  if (called) return `${called} (${[count, dates].filter(Boolean).join(", ")})`;
+  return dates ? `${count} (${dates})` : count;
 }

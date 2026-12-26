@@ -24,10 +24,9 @@ async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
   try {
     const here = await fetchPlaces();
     const all = restoreGroups(here.groups, groups);
-    const added = all.length - here.groups.length;
-    if (added === 0) return undefined;
+    if (JSON.stringify(all) === JSON.stringify(here.groups)) return undefined;
     await savePlaces(here, all);
-    return `Put back your ${added === 1 ? "name for a place" : `names for ${added} places`}.`;
+    return "Put back your names for places.";
   } catch (error) {
     return `Your names for places weren't put back. ${messageOf(error)} Choose the file again to try once more.`;
   }
@@ -124,7 +123,8 @@ export function BackupPage() {
     if (rest === 0) return [`Added ${countDives(added)}.`, names].filter(Boolean).join(" ");
     const log = await listDives().catch(() => undefined);
     if (!log) {
-      return `Added ${countDives(added)}. ${rest} not added, and your log can't be loaded right now to see why. Choose the file again later to find out.`;
+      const unsure = `${rest} not added, and your log can't be loaded right now to see why. Choose the file again later to find out.`;
+      return [`Added ${countDives(added)}.`, unsure, names].filter(Boolean).join(" ");
     }
     const missing = maybeMissing(backup.dives, log);
     const already = rest - missing.length;

@@ -98,14 +98,15 @@ give them another name. That is kept apart from the dives, which never change by
 | --- | --- |
 | `id`, `name` | |
 | `places` | The recorded places in it, by name and country. Later dives with the same ones are in it by themselves |
-| `dives` | The ids of dives in it that name no place |
+| `dives` | The ids of dives in it that name no place. One that was combined into another dive still counts |
 | `apart` | Recorded places and dives that the diver kept out of it, so that they aren't suggested again |
 
 - They are one JSON list, in the row `places` of `documents`. It is saved as a whole, with one version for all of them.
 - What a group says of dives that aren't in the log stays, because they may come back from a backup.
 - **A suggestion is never applied by itself.** One is made for a place within 50 km of a dive in the group, for one that is recorded
   under the group's own name, or for dives within 3 days of one there, unless both have a position and are over 300 km apart.
-- Restoring a backup adds the groups that aren't here, without the recorded places that are in another one already.
+- Restoring a backup adds the groups that aren't here, without what is in another one already: recorded places and single dives. One
+  with a name that is here already adds to that, except what was kept out of it.
 - Whatever shows one dive, or sends it elsewhere, uses what is recorded: its page, the code for SSI, UDDF.
 
 A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's

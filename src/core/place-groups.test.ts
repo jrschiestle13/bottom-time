@@ -14,7 +14,12 @@ import {
 } from "./place-groups";
 import { groupByPlace } from "./places";
 
-const dive = (id: string, fields: DiveFields = {}) => ({ id, version: 1, ...fields }) as Dive;
+const dive = (id: string, fields: DiveFields = {}): Dive => ({
+  id,
+  version: 1,
+  ...fields,
+  stored: { id, version: 1, fields, sources: [] },
+});
 const at = (longitude: number, latitude: number) => ({ longitude, latitude });
 const shown = (dives: Dive[], groups: PlaceGroup[]) =>
   groupByPlace(dives, groups).map(({ name, dives }) => [name, dives.map(({ id }) => id).join("")]);
@@ -182,6 +187,46 @@ describe("suggestions", () => {
     ]);
   });
 
+  it("still knows a dive that was combined into another", () => {
+    const nameless = dive("m", { date: "2020-05-02" });
+    const [suggestion] = suggestionsOf([...DIVES, nameless], GOZO);
+    if (!suggestion) throw new Error("nothing suggested");
+    const other = dive("k", { date: "2020-05-02" });
+    const combined = [{ id: "m", fields: {}, sources: [], filled: [] }];
+    other.stored = { ...other.stored, fields: { combined } };
+    const dives = [...DIVES, other];
+    expect(shown(dives, accept(GOZO, suggestion))).toContainEqual(["Gozo", "kba"]);
+    expect(suggested(dives, keepApart(GOZO, suggestion))).toEqual([]);
+  });
+
+  it("remembers a dive that was taken out again", () => {
+    const dives = [...DIVES, dive("m", { date: "2020-05-02" })];
+    const [suggestion] = suggestionsOf(dives, GOZO);
+    if (!suggestion) throw new Error("nothing suggested");
+    const groups = accept(GOZO, suggestion);
+    const place = groupByPlace(dives, groups).find(({ group }) => group);
+    const parts = place?.parts.filter(({ recorded }) => recorded) ?? [];
+    expect(suggested(dives, savePlace(groups, { id: "one", name: "Gozo", parts }, dives))).toEqual(
+      [],
+    );
+  });
+
+  it("keeps a dive apart, even when one closer to it joins later", () => {
+    const far = dive("m", { date: "2020-05-02", ...at(14.25, 36.6) });
+    const dives = [...DIVES, far];
+    const [suggestion] = suggestionsOf(dives, GOZO);
+    if (!suggestion) throw new Error("nothing suggested");
+    const groups = keepApart(GOZO, suggestion);
+    const between = dive("n", {
+      place: "Għawdex",
+      country: "Malta",
+      date: "2023",
+      ...at(14.25, 36.3),
+    });
+    expect(shown([...dives, between], GOZO)).toContainEqual(["Gozo", "nmba"]);
+    expect(shown([...dives, between], groups)).toContainEqual(["Gozo", "nba"]);
+  });
+
   it("adds them, or never asks again", () => {
     const near = dive("n", { place: "Xlendi", date: "2024-01-01", ...at(14.21, 36.03) });
     const nameless = dive("m", { date: "2020-05-02" });
@@ -226,5 +271,19 @@ describe("restoring", () => {
       ["Gozo", "b"],
       ["Mine", "a"],
     ]);
+  });
+
+  it("adds to one of the same name, but not what was kept out of it", () => {
+    const apart = { places: [], dives: [] };
+    const again = named(DIVES, [], "gozo", ["Għawdex"], "new").map((one) => ({ ...one, apart }));
+    const result = restoreGroups(again, GOZO);
+    expect(result.map(({ id, name }) => [id, name])).toEqual([["new", "gozo"]]);
+    expect(shown(DIVES, result)).toContainEqual(["gozo", "ba"]);
+
+    const place = groupByPlace(DIVES, GOZO).find(({ group }) => group);
+    const parts = place?.parts.filter(({ name }) => name === "Għawdex") ?? [];
+    const less = savePlace(GOZO, { id: "one", name: "Gozo", parts }, DIVES);
+    const other = GOZO.map((group) => ({ ...group, id: "two" }));
+    expect(restoreGroups(less, other)).toEqual(less);
   });
 });

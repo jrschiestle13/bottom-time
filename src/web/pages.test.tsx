@@ -227,9 +227,9 @@ describe("adding a dive", () => {
   });
 });
 
-// The map needs a graphics card. This one only knows where it was sent.
-/** Needs a real map. */
+// Needs more of the map than the one below has.
 vi.mock("./globe/Globe", () => ({ default: () => null }));
+// The map needs a graphics card. This one only knows where it was sent.
 vi.mock("./globe/map", () => ({
   STILL: "",
   createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
@@ -600,6 +600,20 @@ describe("without a connection", () => {
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await waitFor(() => expect(log[1]?.fields).toEqual({ siteName: "Karpata" }));
     await waitFor(async () => expect((await kept(caches)).dives).toHaveLength(2));
+  });
+
+  it("an installed app still has the diver's own names for places", async () => {
+    const nobody = { places: [], dives: [] };
+    const group = { ...nobody, id: "group", name: "Flamingo island", apart: nobody };
+    places = { version: 1, groups: [{ ...group, places: [{ name: "Bonaire" }] }] };
+    const caches = install(true);
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    await waitFor(async () => expect((await kept(caches)).places).toEqual(places));
+    goOffline();
+    await reopen("/dives");
+    expect(await screen.findByText(/This copy is from/)).toBeTruthy();
+    expect(screen.getByText("Flamingo island")).toBeTruthy();
   });
 
   it("a page in a browser keeps nothing", async () => {
@@ -1139,6 +1153,22 @@ describe("choosing a file whose dive is in the log", () => {
     >;
     afterEach(() => {
       answer.mockImplementation(usual);
+    });
+
+    it("suggests what was added for a place with a name of the diver's own", async () => {
+      inLogBut([PIER]);
+      const pier = ssiFound().find(({ source }) => source.fields.siteName === PIER)?.source.fields;
+      const { latitude, longitude, date } = pier ?? {};
+      log.push(dive("near", { place: "Elsewhere", latitude, longitude, date } as DiveFields));
+      const nobody = { places: [], dives: [] };
+      const group = { ...nobody, id: "group", name: "Flamingo island", apart: nobody };
+      places = { version: 1, groups: [{ ...group, places: [{ name: "Elsewhere" }] }] };
+      open("/import");
+      await choose(ssiFile);
+      expect(screen.queryByRole("button", { name: "Add to Flamingo island" })).toBeNull();
+      await press(/^Add 1 dive/);
+      await press(/^Add to Flamingo island/);
+      expect(await screen.findByText("Added to Flamingo island.")).toBeTruthy();
     });
 
     it("asks about a dive that may be in the log already", async () => {
@@ -1825,7 +1855,7 @@ describe("places with names of the diver's own", () => {
     expect(screen.getByRole("alert").textContent).toBe("Give it a name.");
     await user.type(name, "comino");
     await user.click(screen.getByRole("button", { name: "Save place" }));
-    expect(screen.getByRole("alert").textContent).toContain("There is another Comino");
+    expect(screen.getByRole("alert").textContent).toContain("Comino isn't ticked");
     await user.clear(name);
     await user.type(name, "Gozo");
     await user.click(screen.getByRole("checkbox", { name: /^Għawdex/ }));
@@ -1842,7 +1872,27 @@ describe("places with names of the diver's own", () => {
     answer.mockImplementationOnce(() => Promise.reject(new TypeError("offline")));
     await user.click(screen.getByRole("button", { name: "Save place" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the log");
-    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Għawdex!");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Għawdex!");
+  });
+
+  it("keeps what was typed when the place was named somewhere else meanwhile", async () => {
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.type(screen.getByLabelText("Name"), "!");
+    const nobody = { places: [], dives: [] };
+    const recorded = [{ name: "Għawdex", country: "Malta" }];
+    const group = { ...nobody, id: "other", name: "Gozo", places: recorded, apart: nobody };
+    places = { version: 1, groups: [group] };
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("changed somewhere else");
+    // Loaded again since.
+    await screen.findByRole("button", { name: "Show as recorded" });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Għawdex!");
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save place" }));
+    await screen.findByRole("heading", { name: "Għawdex!" });
+    expect(places.groups).toMatchObject([{ id: "other", name: "Għawdex!" }]);
   });
 
   it("suggests a new dive close by for it, on its own page and on the globe page", async () => {
@@ -1891,7 +1941,7 @@ describe("places with names of the diver's own", () => {
     expect(await screen.findByText(/names for places weren't put back/)).toBeTruthy();
     expect(places.groups).toEqual([]);
     choose();
-    expect(await screen.findByText(/Put back your name for a place/)).toBeTruthy();
+    expect(await screen.findByText(/Put back your names for places/)).toBeTruthy();
     expect(places.groups).toEqual([group]);
   });
 });

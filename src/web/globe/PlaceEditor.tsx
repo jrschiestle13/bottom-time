@@ -2,12 +2,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { countDives } from "../../core/dive";
 import { plain } from "../../core/logbook";
 import { forgetPlace, othersByDistance, savePlace } from "../../core/place-groups";
-import type { Part, Place } from "../../core/places";
+import { type Part, type Place, positionOf } from "../../core/places";
 import { formatFar } from "../../core/units";
 import "../DiveForm.css";
 import { messageOf, useClearOnceBack, useLog } from "../log";
-import { nameOfPart } from "../PlaceSuggestion";
 import { useUnits } from "../units";
+import { nameOf } from "./names";
 import "./PlaceEditor.css";
 
 interface Props {
@@ -35,13 +35,13 @@ export function PlaceEditor({ place, places, onClose }: Props) {
   const [name, setName] = useState(place.name ?? "");
   const own: Option[] = place.parts.map((part) => ({
     key: part.key,
-    name: nameOfPart(part),
+    name: nameOf(part, part.dives.some(positionOf)),
     parts: [part],
     dives: part.dives.length,
   }));
   const others: Option[] = othersByDistance(places, place).map(({ place: other, km }) => ({
     key: other.key,
-    name: other.name ?? "Unnamed place",
+    name: nameOf(other, other.position !== undefined),
     parts: other.parts,
     dives: other.dives.length,
     km,
@@ -52,7 +52,7 @@ export function PlaceEditor({ place, places, onClose }: Props) {
   useClearOnceBack(setFailure);
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -82,16 +82,16 @@ export function PlaceEditor({ place, places, onClose }: Props) {
       field.current?.focus();
       return;
     }
+    if (chosen.length === 0) {
+      setProblem({ at: "list", text: "Tick at least one place." });
+      return;
+    }
     if (twin) {
       setProblem({
         at: "name",
-        text: `There is another ${twin.name}. Tick it below to combine them, or choose another name.`,
+        text: `${twin.name} isn't ticked below. Tick it to combine them, or choose another name.`,
       });
       field.current?.focus();
-      return;
-    }
-    if (chosen.length === 0) {
-      setProblem({ at: "list", text: "Tick at least one place." });
       return;
     }
     setProblem(undefined);
@@ -151,17 +151,24 @@ export function PlaceEditor({ place, places, onClose }: Props) {
       <p>This changes how places are listed. What is recorded for the dives stays as it is.</p>
       <div className="field">
         <label htmlFor={`${id}-name`}>Name</label>
-        <input
+        <textarea
           id={`${id}-name`}
           ref={field}
+          rows={1}
+          className="grows"
           value={name}
           maxLength={100}
           autoComplete="off"
           aria-invalid={problem?.at === "name"}
           aria-describedby={problem?.at === "name" ? `${id}-problem` : undefined}
           onChange={(event) => {
-            setName(event.target.value);
+            setName(event.target.value.replace(/\s*\n\s*/g, " "));
             setProblem(undefined);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
           }}
         />
         {problem?.at === "name" && (
@@ -173,31 +180,6 @@ export function PlaceEditor({ place, places, onClose }: Props) {
       <fieldset>
         <legend>What belongs to it</legend>
         <ul className="plain-list">{own.map(line)}</ul>
-      </fieldset>
-      {others.length > 0 && (
-        <fieldset>
-          <legend>Add another place</legend>
-          <ul className="plain-list">{others.map(line)}</ul>
-        </fieldset>
-      )}
-      {problem?.at === "list" && (
-        <p className="field-error" role="alert">
-          {problem.text}
-        </p>
-      )}
-      {failure && <p role="alert">{failure}</p>}
-      <div className="place-edit-buttons">
-        <button type="submit" className="button" aria-disabled={busy}>
-          {busy ? "Saving" : "Save place"}
-        </button>
-        <button
-          type="button"
-          className="button"
-          aria-disabled={busy}
-          onClick={() => !busy && onClose(place.key)}
-        >
-          Cancel
-        </button>
         {place.group && (
           <button
             type="button"
@@ -213,6 +195,31 @@ export function PlaceEditor({ place, places, onClose }: Props) {
             Show as recorded
           </button>
         )}
+      </fieldset>
+      {others.length > 0 && (
+        <fieldset>
+          <legend>Add another place</legend>
+          <ul className="plain-list">{others.map(line)}</ul>
+        </fieldset>
+      )}
+      <div className="place-edit-buttons">
+        {problem?.at === "list" && (
+          <p className="field-error" role="alert">
+            {problem.text}
+          </p>
+        )}
+        {failure && <p role="alert">{failure}</p>}
+        <button type="submit" className="button" aria-disabled={busy}>
+          {busy ? "Saving" : "Save place"}
+        </button>
+        <button
+          type="button"
+          className="button"
+          aria-disabled={busy}
+          onClick={() => !busy && onClose(place.key)}
+        >
+          Cancel
+        </button>
       </div>
     </form>
   );

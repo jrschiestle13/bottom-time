@@ -12,13 +12,13 @@ import { PlaceSuggestion } from "../PlaceSuggestion";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
 import { NoMap } from "./NoMap";
+import { nameOf } from "./names";
 import { PlaceEditor } from "./PlaceEditor";
 import "./GlobePage.css";
 
 const Globe = lazy(() => import("./Globe"));
 
-const nameOf = ({ name, position }: Place) =>
-  name ?? (position ? "Unnamed place" : "Place not recorded");
+const titleOf = (place: Place) => nameOf(place, place.position !== undefined);
 
 export function GlobePage() {
   const { dives, groups, problem, isLoggedOut } = useLog();
@@ -30,7 +30,11 @@ export function GlobePage() {
   // Opened from a dive, this shows where it was.
   const wanted = params.get("dive");
   const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
-  const place = places.find((one) => (wanted ? has(one) : one.key === params.get("place")));
+  const placeKey = params.get("place");
+  const place =
+    places.find((one) => (wanted ? has(one) : one.key === placeKey)) ??
+    // Named in the meantime, also on another device.
+    places.find(({ parts }) => parts.some(({ key }) => key === placeKey));
   const site = place?.sites.find((one) => (wanted ? has(one) : one.key === params.get("site")));
   const tracks = useTracks(site?.dives, wanted);
 
@@ -105,16 +109,16 @@ export function GlobePage() {
           </p>
         )}
         <div ref={list} tabIndex={-1} className="globe-list">
-          {place && editing === place.key ? (
+          {place && editing ? (
             <PlaceEditor
-              key={place.key}
+              key={editing}
               place={place}
               places={places}
               onClose={(key) => chooseInList(key)}
             />
           ) : place ? (
             <Chosen
-              name={site ? (site.name ?? "Unnamed site") : nameOf(place)}
+              name={site ? (site.name ?? "Unnamed site") : titleOf(place)}
               dives={(site ?? place).dives}
               about={
                 tracks.length > 0
@@ -123,7 +127,7 @@ export function GlobePage() {
                     : "Lines are the routes of your latest dives here, as the watch estimated them. They can be well off."
                   : undefined
               }
-              back={site ? `Back to ${nameOf(place)}` : "All places"}
+              back={site ? `Back to ${titleOf(place)}` : "All places"}
               onBack={() => chooseInList(site && place.key)}
               onEdit={
                 site || (!place.position && place.name === undefined)
@@ -224,7 +228,7 @@ function Row({ place, onChoose }: { place: Place; onChoose: () => void }) {
     <li>
       <button type="button" className="globe-row" onClick={onChoose}>
         <span>
-          {nameOf(place)}
+          {titleOf(place)}
           {missing > 0 && (
             <small>{place.position ? `${missing} not on the map yet` : "Not on the map yet"}</small>
           )}
