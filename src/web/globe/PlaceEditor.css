@@ -45,7 +45,7 @@
 }
 
 /* Clear of the buttons below, which stay in view, and of a message above them. */
-.place-edit :is([type="checkbox"], textarea) {
+.place-edit :is([type="checkbox"], textarea, fieldset .button) {
   scroll-margin-block: var(--space-4) calc(3 * var(--touch) + var(--space-3));
 }
 

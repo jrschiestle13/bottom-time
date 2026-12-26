@@ -4,13 +4,14 @@ import { plain } from "../../core/logbook";
 import { forgetPlace, othersByDistance, savePlace } from "../../core/place-groups";
 import { type Part, type Place, positionOf } from "../../core/places";
 import { formatFar } from "../../core/units";
+import type { PageProps } from "../DiveForm";
 import "../DiveForm.css";
 import { messageOf, useClearOnceBack, useLog } from "../log";
 import { useUnits } from "../units";
 import { nameOf } from "./names";
 import "./PlaceEditor.css";
 
-interface Props {
+interface Props extends PageProps {
   place: Place;
   places: Place[];
   /** With the key that the place has now. */
@@ -29,10 +30,11 @@ interface Option {
 }
 
 /** Gives a place a name of the diver's own, and says what else belongs to it. The dives stay as they are. */
-export function PlaceEditor({ place, places, onClose }: Props) {
+export function PlaceEditor({ place, places, setUnsaved, onClose }: Props) {
   const { dives = [], groups, saveGroups } = useLog();
   const [units] = useUnits();
-  const [name, setName] = useState(place.name ?? "");
+  const [original] = useState((place.name ?? "").slice(0, 100));
+  const [name, setName] = useState(original);
   const own: Option[] = place.parts.map((part) => ({
     key: part.key,
     name: nameOf(part, part.dives.some(positionOf)),
@@ -46,7 +48,9 @@ export function PlaceEditor({ place, places, onClose }: Props) {
     dives: other.dives.length,
     km,
   }));
-  const [ticked, setTicked] = useState(() => new Set(own.map(({ key }) => key)));
+  /** Only what the diver changed, since what belongs to it can change on another device meanwhile. */
+  const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isTicked = ({ key }: Option) => changed.get(key) ?? own.some((one) => one.key === key);
   const [problem, setProblem] = useState<{ at: "name" | "list" | "saving"; text: string }>();
   const [failure, setFailure] = useState<string>();
   useClearOnceBack(setFailure);
@@ -60,12 +64,23 @@ export function PlaceEditor({ place, places, onClose }: Props) {
     heading.current?.scrollIntoView({ block: narrow() ? "start" : "nearest" });
   }, []);
 
+  const wouldLose = name !== original || changed.size > 0;
+  useEffect(() => {
+    if (!wouldLose) return;
+    setUnsaved("Leave without saving this place?");
+    return () => setUnsaved(undefined);
+  }, [wouldLose, setUnsaved]);
+  const close = (key: string | undefined) => {
+    setUnsaved(undefined);
+    onClose(key);
+  };
+
   const run = async (work: () => Promise<string | undefined>) => {
     if (busy) return;
     setBusy(true);
     setFailure(undefined);
     try {
-      onClose(await work());
+      close(await work());
     } catch (error) {
       setFailure(messageOf(error));
       setBusy(false);
@@ -75,8 +90,8 @@ export function PlaceEditor({ place, places, onClose }: Props) {
   const save = () => {
     const wanted = name.trim();
     const options = [...own, ...others];
-    const chosen = options.filter(({ key }) => ticked.has(key));
-    const twin = options.find((one) => !ticked.has(one.key) && plain(one.name) === plain(wanted));
+    const chosen = options.filter(isTicked);
+    const twin = options.find((one) => !isTicked(one) && plain(one.name) === plain(wanted));
     if (!wanted) {
       setProblem({ at: "name", text: "Give it a name." });
       field.current?.focus();
@@ -110,31 +125,31 @@ export function PlaceEditor({ place, places, onClose }: Props) {
     });
   };
 
-  const line = ({ key, name: called, dives: count, km }: Option) => (
-    <li key={key}>
-      <label>
-        <input
-          type="checkbox"
-          checked={ticked.has(key)}
-          disabled={busy}
-          onChange={(event) => {
-            const next = new Set(ticked);
-            if (event.target.checked) next.add(key);
-            else next.delete(key);
-            setTicked(next);
-            setProblem(undefined);
-          }}
-        />
-        <span>
-          {called}
-          <small>
-            {countDives(count)}
-            {km !== undefined && `, ${formatFar(km, units)} away`}
-          </small>
-        </span>
-      </label>
-    </li>
-  );
+  const line = (option: Option) => {
+    const { key, name: called, dives: count, km } = option;
+    return (
+      <li key={key}>
+        <label>
+          <input
+            type="checkbox"
+            checked={isTicked(option)}
+            disabled={busy}
+            onChange={(event) => {
+              setChanged(new Map(changed).set(key, event.target.checked));
+              setProblem(undefined);
+            }}
+          />
+          <span>
+            {called}
+            <small>
+              {countDives(count)}
+              {km !== undefined && `, ${formatFar(km, units)} away`}
+            </small>
+          </span>
+        </label>
+      </li>
+    );
+  };
 
   return (
     <form
@@ -216,7 +231,7 @@ export function PlaceEditor({ place, places, onClose }: Props) {
           type="button"
           className="button"
           aria-disabled={busy}
-          onClick={() => !busy && onClose(place.key)}
+          onClick={() => !busy && close(place.key)}
         >
           Cancel
         </button>

@@ -84,7 +84,7 @@ export function App() {
                 <DivesPage />
               </Route>
               <Route path="/">
-                <GlobePage />
+                <GlobePage setUnsaved={setUnsaved} />
               </Route>
               <Route>
                 <NotFound />

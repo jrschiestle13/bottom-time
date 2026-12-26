@@ -89,6 +89,19 @@ name instead, because those dives have no position: the same site name at the sa
 countries. Without a place, each dive is placed alone even in one country, since many places have a "House
 Reef". The `sites` table and `dives.site_id` were made for the other way, and are empty and unused.
 
+A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
+id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
+moment the dive started. SSI's do. Should one lack it, its key is the date and time, or for
+want of a time the date, site, depth and dive time, and a count if that still isn't unique. The dive number is no use:
+adding an older dive may move it along.
+What is corrected in the other app after importing comes through only when the new file is chosen and the update accepted.
+
+`source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
+An SSI export holds the whole logbook, so each dive gets its own part of it.
+Both are compressed with gzip in the browser and kept as base64 text, split across rows of 900,000
+characters. Text, because D1 hands binary data to a Worker as a list of numbers, which would use up its
+10 ms.
+
 ### Places with names of the diver's own
 
 The list of places comes from what the dives say (`place` and `country`, or the position). A diver can combine some of those and
@@ -107,20 +120,8 @@ give them another name. That is kept apart from the dives, which never change by
   under the group's own name, or for dives within 3 days of one there, unless both have a position and are over 300 km apart.
 - Restoring a backup adds the groups that aren't here, without what is in another one already: recorded places and single dives. One
   with a name that is here already adds to that, except what was kept out of it.
+- A no holds for that recorded place or that dive, not for the spot: another dive there without a place can still be listed with it.
 - Whatever shows one dive, or sends it elsewhere, uses what is recorded: its page, the code for SSI, UDDF.
-
-A source's kind and its key are unique together, so importing it twice can't make two. The key is the dive's
-id in the other app if it has one. Suunto's files don't, so theirs is the watch's serial number and the
-moment the dive started. SSI's do. Should one lack it, its key is the date and time, or for
-want of a time the date, site, depth and dive time, and a count if that still isn't unique. The dive number is no use:
-adding an older dive may move it along.
-What is corrected in the other app after importing comes through only when the new file is chosen and the update accepted.
-
-`source_files` holds what is large: the file as it was imported, and the readings over time taken from it.
-An SSI export holds the whole logbook, so each dive gets its own part of it.
-Both are compressed with gzip in the browser and kept as base64 text, split across rows of 900,000
-characters. Text, because D1 hands binary data to a Worker as a list of numbers, which would use up its
-10 ms.
 
 ## Backup file
 

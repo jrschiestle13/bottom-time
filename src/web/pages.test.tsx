@@ -1875,13 +1875,29 @@ describe("places with names of the diver's own", () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Għawdex!");
   });
 
+  it("asks before what was typed is lost, but not when it is cancelled", async () => {
+    const user = open("/");
+    await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
+    await user.click(screen.getByRole("button", { name: "Rename or combine" }));
+    await user.type(screen.getByLabelText("Name"), "!");
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledWith("Leave without saving this place?");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Għawdex!");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "3 dives" })).toBeTruthy();
+  });
+
   it("keeps what was typed when the place was named somewhere else meanwhile", async () => {
     const user = open("/");
     await user.click(await screen.findByRole("button", { name: /^Għawdex/ }));
     await user.click(screen.getByRole("button", { name: "Rename or combine" }));
     await user.type(screen.getByLabelText("Name"), "!");
     const nobody = { places: [], dives: [] };
-    const recorded = [{ name: "Għawdex", country: "Malta" }];
+    const recorded = ["Għawdex", "Comino"].map((name) => ({ name, country: "Malta" }));
     const group = { ...nobody, id: "other", name: "Gozo", places: recorded, apart: nobody };
     places = { version: 1, groups: [group] };
     await user.click(screen.getByRole("button", { name: "Save place" }));
@@ -1892,7 +1908,9 @@ describe("places with names of the diver's own", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save place" }));
     await screen.findByRole("heading", { name: "Għawdex!" });
-    expect(places.groups).toMatchObject([{ id: "other", name: "Għawdex!" }]);
+    expect(places.groups).toMatchObject([
+      { id: "other", name: "Għawdex!", places: expect.arrayContaining(recorded) },
+    ]);
   });
 
   it("suggests a new dive close by for it, on its own page and on the globe page", async () => {

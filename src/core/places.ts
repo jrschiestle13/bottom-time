@@ -43,8 +43,12 @@ export interface Place {
   sites: Site[];
 }
 
-/** A dive with no place joins the nearest one, if that is closer than this. Also how far a trip reaches. */
+/**
+ * A dive with no place joins the nearest one, if that is closer than this. What was entered for a dive is offered no further
+ * either. */
 export const SAME_PLACE_KM = 50;
+/** How many days before or after still count as the same trip. */
+export const TRIP_DAYS = 3;
 /** Two dives are at the same site if they have the same name or none, and are closer than this. */
 export const SAME_SITE_KM = 0.3;
 
@@ -231,7 +235,9 @@ function groupFinder(
   for (const group of groups) {
     for (const place of group.places) {
       const name = plain(place.name);
-      byName.set(name, [...(byName.get(name) ?? []), { group, place }]);
+      const known = byName.get(name);
+      if (known) known.push({ group, place });
+      else byName.set(name, [{ group, place }]);
     }
   }
   return (part) => {

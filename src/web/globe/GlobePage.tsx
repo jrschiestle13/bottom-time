@@ -6,6 +6,7 @@ import { groupByPlace, type Place, type Position, positionOf } from "../../core/
 import { trackOf } from "../../core/route";
 import { format } from "../../core/units";
 import { fetchSeries, mayHaveSeries } from "../api";
+import type { PageProps } from "../DiveForm";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
 import { PlaceSuggestion } from "../PlaceSuggestion";
@@ -20,13 +21,13 @@ const Globe = lazy(() => import("./Globe"));
 
 const titleOf = (place: Place) => nameOf(place, place.position !== undefined);
 
-export function GlobePage() {
+export function GlobePage({ setUnsaved }: PageProps) {
   const { dives, groups, problem, isLoggedOut } = useLog();
   const [params, setParams] = useSearchParams();
   const [large, setLarge] = useState(false);
   const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
-  /** The key of the place that is being named. */
-  const [editing, setEditing] = useState<string>();
+  /** Whether the place is being named. In the address, so that leaving it is asked about like leaving a page. */
+  const isEditing = params.has("edit");
   // Opened from a dive, this shows where it was.
   const wanted = params.get("dive");
   const has = ({ dives }: { dives: Dive[] }) => dives.some(({ id }) => id === wanted);
@@ -66,13 +67,11 @@ export function GlobePage() {
     shown.current?.focus({ preventScroll: true });
   });
 
-  const choose = (placeKey?: string, siteKey?: string) => {
-    setEditing(undefined);
+  const choose = (placeKey?: string, siteKey?: string) =>
     setParams(
       { ...(placeKey && { place: placeKey }), ...(siteKey && { site: siteKey }) },
       { replace: true },
     );
-  };
   const chooseInList = (placeKey?: string) => {
     moveFocus.current = true;
     choose(placeKey);
@@ -109,9 +108,10 @@ export function GlobePage() {
           </p>
         )}
         <div ref={list} tabIndex={-1} className="globe-list">
-          {place && editing ? (
+          {place && isEditing ? (
             <PlaceEditor
-              key={editing}
+              key={placeKey}
+              setUnsaved={setUnsaved}
               place={place}
               places={places}
               onClose={(key) => chooseInList(key)}
@@ -132,7 +132,7 @@ export function GlobePage() {
               onEdit={
                 site || (!place.position && place.name === undefined)
                   ? undefined
-                  : () => setEditing(place.key)
+                  : () => setParams({ place: place.key, edit: "1" }, { replace: true })
               }
             />
           ) : (

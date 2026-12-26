@@ -12,13 +12,14 @@ import {
   type Position,
   positionOf,
   SAME_PLACE_KM,
+  TRIP_DAYS,
 } from "./places";
 import { idSchema } from "./source";
 
 // Names of the diver's own for places. They say which recorded places belong together, so that the dives stay as they are.
 
-/** Room for everything the places take in one row. */
-export const MOST_CHARACTERS = 250_000;
+/** The server reads at most 256 KB at a time. */
+const MOST_CHARACTERS = 250_000;
 
 /** Recorded places by their name, and dives without one by their id. */
 const membersSchema = z.strictObject({
@@ -48,25 +49,25 @@ export const placeGroupsSchema = z
 
 const NOBODY: Members = { places: [], dives: [] };
 
-/** What names this part of a place in a group. */
+/** What names this part of a place in a group. A combined dive counts as all of its own, since it can be split again. */
 const membersOf = ({ recorded, dives }: Part): Members =>
-  recorded ? { places: [recorded], dives: [] } : { places: [], dives: dives.map(({ id }) => id) };
+  recorded ? { places: [recorded], dives: [] } : { places: [], dives: dives.flatMap(idsOf) };
 
 /** The same for the same recorded place, however it is written. */
 const keyOf = ({ name, country = "" }: Members["places"][number]) =>
   JSON.stringify([plain(name), plain(country)]);
 
-const together = (all: Members[]): Members => ({
-  places: [
-    ...new Map(
-      all
-        .flatMap(({ places }) => places)
-        .toReversed()
-        .map((place) => [keyOf(place), place]),
-    ).values(),
-  ].toReversed(),
-  dives: [...new Set(all.flatMap(({ dives }) => dives))],
-});
+/** Each once, in the order they come. */
+function together(all: Members[]): Members {
+  const places = new Map<string, Members["places"][number]>();
+  for (const place of all.flatMap((members) => members.places)) {
+    if (!places.has(keyOf(place))) places.set(keyOf(place), place);
+  }
+  return {
+    places: [...places.values()],
+    dives: [...new Set(all.flatMap(({ dives }) => dives))],
+  };
+}
 
 /** Also takes out what says the same without a country, or the part would stay. */
 const without = ({ places, dives }: Members, parts: Part[]): Members => ({
@@ -88,14 +89,19 @@ export function savePlace(
   const absent = old ? without(old, shown) : NOBODY;
   const taken = new Set(parts.map(({ key }) => key));
   const removed = shown.filter(({ key }) => !taken.has(key)).map(membersOf);
+  const others = groups.filter((group) => group !== old);
+  // A no to one that is now a part of this still holds.
+  const swallowed = others.filter((group) => !hasMembers(leave(group, parts)));
+  const refused = together([...swallowed, ...(old ? [old] : [])].map(({ apart }) => apart));
   const now: PlaceGroup = {
     id,
     name: name.trim(),
     ...together([absent, ...parts.map(membersOf)]),
-    apart: together([old ? without(old.apart, parts) : NOBODY, ...removed]),
+    apart: together([without(refused, parts), ...removed]),
   };
-  const others = groups.filter((group) => group !== old).map((group) => leave(group, parts));
-  const all = [...others.filter(hasMembers), now];
+  const all = [...others.map((group) => leave(group, parts)).filter(hasMembers), now];
+  // Only another name.
+  if (removed.length === 0 && parts.length === shown.length) return all;
   // What could have been chosen and wasn't is a no. Dives that don't say where they were aren't offered there.
   return suggestionsOf(dives, all).reduce(
     (list, one) => (one.group.id === id && isSomewhere(one.part) ? keepApart(list, one) : list),
@@ -124,8 +130,6 @@ export interface PlaceSuggestion {
   km: number;
 }
 
-/** How many days before or after still count as the same trip. */
-const DAYS = 3;
 /** Further than anyone goes for a day trip. */
 const SAME_TRIP_KM = 300;
 
@@ -135,7 +139,7 @@ export function suggestionsOf(dives: Dive[], groups: PlaceGroup[]): PlaceSuggest
   const places = groupByPlace(dives, groups);
   const named = places.flatMap((place) => {
     const group = groups.find(({ id }) => id === place.group);
-    return group ? [{ group, spots: spotsOf(place.dives) }] : [];
+    return group ? [{ group, spots: spotsOf(place.dives), isApart: refusalsOf(group) }] : [];
   });
   return places
     .filter(({ group }) => !group)
@@ -148,7 +152,7 @@ export function suggestionsOf(dives: Dive[], groups: PlaceGroup[]): PlaceSuggest
     .flatMap((part) => {
       const own = spotsOf(part.dives);
       const [best] = named
-        .filter(({ group }) => !isApart(group, part))
+        .filter(({ isApart }) => !isApart(part))
         .flatMap(({ group, spots }): PlaceSuggestion[] => {
           const { km, days } = closeness(own, spots);
           if (km !== undefined && km < SAME_PLACE_KM) return [{ group, part, why: "near", km }];
@@ -156,7 +160,7 @@ export function suggestionsOf(dives: Dive[], groups: PlaceGroup[]): PlaceSuggest
           if (isCalled && (km ?? 0) < SAME_TRIP_KM) {
             return [{ group, part, why: "name", km: SAME_PLACE_KM }];
           }
-          return days <= DAYS ? [{ group, part, why: "days", km: SAME_TRIP_KM }] : [];
+          return days <= TRIP_DAYS ? [{ group, part, why: "days", km: SAME_TRIP_KM }] : [];
         })
         .sort((a, b) => a.km - b.km);
       return best ? [best] : [];
@@ -194,9 +198,26 @@ function closeness(some: Spot[], others: Spot[]) {
   return { km, days };
 }
 
-const isApart = ({ apart }: PlaceGroup, part: Part): boolean =>
-  apart.places.some((place) => isRecordedAs(part, place)) ||
-  (!part.recorded && part.dives.some((dive) => idsOf(dive).some((id) => apart.dives.includes(id))));
+/** Tells whether the diver said no to a part. */
+function refusalsOf({ apart }: PlaceGroup): (part: Part) => boolean {
+  const places = finder(apart.places);
+  const dives = new Set(apart.dives);
+  return (part) =>
+    part.recorded
+      ? places(part.recorded).some((place) => isRecordedAs(part, place))
+      : part.dives.some((dive) => idsOf(dive).some((id) => dives.has(id)));
+}
+
+/** Finds those with the same name. */
+function finder(places: Members["places"]) {
+  const byName = new Map<string, Members["places"]>();
+  for (const place of places) {
+    const known = byName.get(plain(place.name));
+    if (known) known.push(place);
+    else byName.set(plain(place.name), [place]);
+  }
+  return ({ name }: Members["places"][number]) => byName.get(plain(name)) ?? [];
+}
 
 const change = (groups: PlaceGroup[], id: string, to: (group: PlaceGroup) => PlaceGroup) =>
   groups.map((group) => (group.id === id ? to(group) : group));
@@ -245,26 +266,34 @@ export function othersByDistance(places: Place[], from: Place): { place: Place; 
 /** Adds the groups of a backup, or what is missing in one of the same name. What is here stays where it is. */
 export function restoreGroups(here: PlaceGroup[], backup: PlaceGroup[]): PlaceGroup[] {
   const result = [...here];
-  const ids = new Set(here.map(({ id }) => id));
-  const places = new Set(here.flatMap((group) => group.places.map(keyOf)));
-  const dives = new Set(here.flatMap((group) => group.dives));
   for (const group of backup) {
-    if (ids.has(group.id)) continue;
-    const left: Members = {
-      places: group.places.filter((place) => !places.has(keyOf(place))),
-      dives: group.dives.filter((id) => !dives.has(id)),
-    };
+    if (result.some(({ id }) => id === group.id)) continue;
+    const left = missing(group, result);
     if (!hasMembers(left)) continue;
     const twin = result.findIndex(({ name }) => plain(name) === plain(group.name));
     const mine = result[twin];
-    if (mine) {
-      const refused = new Set([...mine.apart.places.map(keyOf), ...mine.apart.dives]);
-      left.places = left.places.filter((place) => !refused.has(keyOf(place)));
-      left.dives = left.dives.filter((id) => !refused.has(id));
-      result[twin] = { ...mine, ...together([mine, left]) };
-    } else result.push({ ...group, ...left });
-    for (const place of left.places) places.add(keyOf(place));
-    for (const id of left.dives) dives.add(id);
+    if (!mine) {
+      result.push({ ...group, ...left });
+      continue;
+    }
+    const all = together([mine, missing(left, [mine.apart])]);
+    const apart = together([mine.apart, missing(group.apart, [all])]);
+    result[twin] = { ...mine, ...all, apart };
   }
   return result;
+}
+
+/** What none of the others has. As everywhere, a country that one side doesn't give doesn't count against it. */
+function missing({ places, dives }: Members, others: Members[]): Members {
+  const sameName = finder(others.flatMap((other) => other.places));
+  const known = new Set(others.flatMap((other) => other.dives));
+  return {
+    places: places.filter(
+      (place) =>
+        !sameName(place).some(
+          ({ country }) => !country || !place.country || plain(country) === plain(place.country),
+        ),
+    ),
+    dives: dives.filter((id) => !known.has(id)),
+  };
 }
