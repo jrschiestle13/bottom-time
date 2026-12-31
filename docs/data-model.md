@@ -146,6 +146,8 @@ places, it is saved as a whole, with one version. Of each, only `id` and `kind` 
   One with `isDry` never has any.
 - **A goal's progress is counted, not typed.** Dives are those in the log, or the highest dive number if that is more. Specialties are the
   earned ones of the same agency that `courses.ts` knows as one, each once.
+- **Two devices can change different entries at once:** the change is made again on the newer list. One to an entry that was itself changed
+  elsewhere is refused, except for ticking a step.
 - **A plan whose last possible day is over** isn't changed by itself. The page asks whether it is finished.
 - Restoring a backup adds the entries whose id isn't here, and changes none that is.
 

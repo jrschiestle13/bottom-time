@@ -2,7 +2,7 @@ import { z } from "zod";
 import { findCourse, isSameCourse } from "./courses";
 import { type Dive, diveFieldsSchema } from "./dive";
 import { oldestFirst, plain } from "./logbook";
-import { idSchema } from "./source";
+import { idSchema, same } from "./source";
 
 // Certifications, plans and goals. They say nothing about a dive: a dive says itself which course it was made for.
 
@@ -69,6 +69,35 @@ export const withEntry = (all: TrainingEntry[], entry: TrainingEntry): TrainingE
   all.some(({ id }) => id === entry.id)
     ? all.map((one) => (one.id === entry.id ? entry : one))
     : [...all, entry];
+
+/**
+ * Changes one, or takes it out, unless it isn't as it was when the change began: then someone changed it elsewhere,
+ * and this returns nothing. `before` is how it may be: as it was opened, or as an earlier try left it.
+ */
+export function changeEntry(
+  all: TrainingEntry[],
+  id: string,
+  before: (TrainingEntry | undefined)[],
+  entry: TrainingEntry | undefined,
+): TrainingEntry[] | undefined {
+  const now = all.find((one) => one.id === id);
+  if (!before.some((one) => same(one ?? null, now ?? null))) return undefined;
+  return entry ? withEntry(all, entry) : all.filter((one) => one.id !== id);
+}
+
+/** Ticks one step. If the steps were changed elsewhere, it is the one with the same text, wherever that is now. */
+export const tickStep = (
+  all: TrainingEntry[],
+  id: string,
+  of: "todo" | "classwork",
+  { index, text, isDone }: { index: number; text: string; isDone: boolean },
+): TrainingEntry[] =>
+  all.map((entry) => {
+    const steps = entry.id === id && entry[of];
+    if (!steps) return entry;
+    const at = steps[index]?.text === text ? index : steps.findIndex((one) => one.text === text);
+    return { ...entry, [of]: steps.map((one, n) => (n === at ? { ...one, isDone } : one)) };
+  });
 
 /** Adds what isn't here. What is here stays as it is. */
 export const restoreTraining = (
@@ -272,7 +301,7 @@ export function calendarOf(entries: TrainingEntry[], dives: Dive[], today: strin
     years.get(yearOf(entry.date))?.entries.push(entry);
     const month = monthOf(entry.date);
     if (month && entry.kind === "earned") month.isCertified = true;
-    else if (month) month.isPlanned = true;
+    else if (month && entry.kind === "planned") month.isPlanned = true;
   }
   return [...years.values()];
 }

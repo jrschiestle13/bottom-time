@@ -4,6 +4,7 @@ import { formatDays } from "./dates";
 import type { Dive, DiveFields } from "./dive";
 import {
   calendarOf,
+  changeEntry,
   daysUntil,
   divesFor,
   endOf,
@@ -11,6 +12,7 @@ import {
   progressOf,
   sortTraining,
   type TrainingEntry,
+  tickStep,
   unlistedCourses,
 } from "./training";
 import { textsOf, toEntry } from "./training-draft";
@@ -117,6 +119,7 @@ describe("the page about training", () => {
         entry("deep", { date: "2024-05-09" }),
         entry("plan", { kind: "planned", date: "2027-04" }),
         entry("some time", { date: "2024" }),
+        entry("goal", { kind: "goal", date: "2027-06" }),
       ],
       [
         dive("a", { date: "2024-05-08", maxDepthMeters: 33 }),
@@ -130,6 +133,8 @@ describe("the page about training", () => {
     expect(years.map(({ year }) => year)).toEqual([2027, 2026, 2025, 2024, 2023]);
     const [y2027, , , y2024, y2023] = years;
     expect(y2027?.months[3]).toMatchObject({ isPlanned: true, isCertified: false });
+    expect(y2027?.months[5]).toMatchObject({ isPlanned: false });
+    expect(ids(y2027?.entries ?? [])).toEqual(["plan", "goal"]);
     expect(y2024?.months[4]).toMatchObject({ maxDepthMeters: 33, isCertified: true });
     expect(y2024?.months[5]).toEqual({ hasDives: true, isCertified: false, isPlanned: false });
     expect(ids(y2024?.entries ?? [])).toEqual(["deep", "some time"]);
@@ -175,6 +180,41 @@ describe("the page about training", () => {
     // The diver has made 14, even if one is in the log.
     expect(dives).toMatchObject({ have: 14, need: 50 });
     expect(progressOf(entry("x", { kind: "goal" }), all, [])).toEqual([]);
+  });
+});
+
+describe("changes from two devices", () => {
+  const plan = entry("a", { kind: "planned", todo: [{ text: "Pack", isDone: false }] });
+  const other = entry("b");
+
+  it("changes, adds and deletes one that is as it was", () => {
+    const named = { ...plan, name: "Rescue Diver" };
+    expect(changeEntry([plan, other], "a", [plan], named)).toEqual([named, other]);
+    expect(changeEntry([other], "a", [undefined], plan)).toEqual([other, plan]);
+    expect(changeEntry([plan, other], "a", [plan], undefined)).toEqual([other]);
+    // As an earlier try left it, whose answer was lost.
+    expect(changeEntry([named], "a", [plan, named], plan)).toEqual([plan]);
+  });
+
+  it("leaves one that was changed or deleted elsewhere", () => {
+    expect(changeEntry([{ ...plan, notes: "New" }], "a", [plan], plan)).toBeUndefined();
+    expect(changeEntry([other], "a", [plan], plan)).toBeUndefined();
+  });
+
+  it("ticks a step by its text once others came before it", () => {
+    const moved = { ...plan, todo: [{ text: "Book", isDone: false }, ...(plan.todo ?? [])] };
+    const tick = { index: 0, text: "Pack", isDone: true };
+    expect(tickStep([moved, other], "a", "todo", tick)).toEqual([
+      {
+        ...plan,
+        todo: [
+          { text: "Book", isDone: false },
+          { text: "Pack", isDone: true },
+        ],
+      },
+      other,
+    ]);
+    expect(tickStep([moved], "a", "todo", { ...tick, text: "Gone" })).toEqual([moved]);
   });
 });
 

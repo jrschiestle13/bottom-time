@@ -662,6 +662,18 @@ describe("without a connection", () => {
     expect(screen.getByText("Flamingo island")).toBeTruthy();
   });
 
+  it("an installed app still has the certifications", async () => {
+    training = { version: 1, entries: [{ id: "a", kind: "earned", name: "Deep Diver" }] };
+    const caches = install(true);
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    await waitFor(async () => expect((await kept(caches)).training).toEqual(training));
+    goOffline();
+    await reopen("/training");
+    expect(await screen.findByText(/This copy is from/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Deep Diver" })).toBeTruthy();
+  });
+
   it("a page in a browser keeps nothing", async () => {
     const caches = install(false);
     open("/dives");
@@ -2745,6 +2757,77 @@ describe("training", () => {
         { text: "Pack", isDone: false },
       ]),
     );
+  });
+
+  it("keeps every tick, however fast they come and in whichever list", async () => {
+    const steps = (...texts: string[]) => texts.map((text) => ({ text, isDone: false }));
+    training.entries = [
+      { id: "plan", kind: "planned", todo: steps("A", "B"), classwork: steps("C") },
+    ];
+    const user = open("/training");
+    await screen.findByRole("checkbox", { name: "A" });
+    let answerAll = () => {};
+    hold = new Promise((done) => {
+      answerAll = done;
+    });
+    for (const name of ["A", "B", "C"]) await user.click(screen.getByRole("checkbox", { name }));
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "B" }).checked).toBe(true);
+    answerAll();
+    await waitFor(() => expect(training.version).toBe(3));
+    const [plan] = training.entries;
+    expect([...(plan?.todo ?? []), ...(plan?.classwork ?? [])].every((one) => one.isDone)).toBe(
+      true,
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("never saves over what was changed in the same one elsewhere", async () => {
+    training.entries = [{ id: "a", kind: "earned", name: "Deep Diver" }];
+    const user = open("/training/a/edit");
+    await user.type(await screen.findByLabelText("Where"), "Gozo");
+    training = { version: 5, entries: [{ id: "a", kind: "earned", notes: "Elsewhere" }] };
+    for (const _ of [1, 2]) {
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText(/changed or deleted somewhere else/);
+    }
+    expect(training.entries).toEqual([{ id: "a", kind: "earned", notes: "Elsewhere" }]);
+  });
+
+  it("saves beside what was changed in another one elsewhere", async () => {
+    training.entries = [{ id: "a", kind: "earned", name: "Deep Diver" }];
+    const user = open("/training/a/edit");
+    await user.type(await screen.findByLabelText("Where"), "Gozo");
+    training = { version: 5, entries: [...training.entries, { id: "b", kind: "goal" }] };
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(training.version).toBe(6));
+    expect(training.entries).toMatchObject([{ id: "a", place: "Gozo" }, { id: "b" }]);
+  });
+
+  it("forgets that a course is taught without dives when another is picked", async () => {
+    const user = open("/training/new");
+    const name = await screen.findByLabelText("Certification or goal");
+    await user.type(name, "first resp");
+    await user.click(await screen.findByRole("button", { name: /^Emergency First Response/ }));
+    await user.clear(name);
+    await user.type(name, "deep");
+    await user.click(await screen.findByRole("button", { name: "Deep Diver, PADI" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(training.entries).toHaveLength(1));
+    expect(training.entries[0]).not.toHaveProperty("isDry");
+  });
+
+  it("is in the backup that is downloaded", async () => {
+    training = { version: 1, entries: [{ id: "a", kind: "earned", name: "Deep Diver" }] };
+    let saved: Blob | undefined;
+    URL.createObjectURL = (blob) => {
+      saved = blob as Blob;
+      return "blob:file";
+    };
+    URL.revokeObjectURL = () => {};
+    const user = open("/backup");
+    await user.click(await screen.findByRole("button", { name: "Download your dives" }));
+    await waitFor(() => expect(saved).toBeTruthy());
+    expect(JSON.parse((await saved?.text()) ?? "").training).toEqual(training.entries);
   });
 
   it("asks about a plan whose time has passed", async () => {

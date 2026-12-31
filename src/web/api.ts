@@ -144,18 +144,25 @@ export interface Places {
 export const fetchPlaces = (signal?: AbortSignal) =>
   send<Places>("GET", "/places", undefined, signal);
 
-/** If an earlier try did arrive and only its answer was lost, trying again finds them as they should be. */
-export async function savePlaces({ version }: Places, groups: PlaceGroup[]): Promise<Places> {
+/**
+ * Saves a list that has one version. If an earlier try did arrive and only its answer was lost, trying again finds it as
+ * it should be.
+ */
+async function saveList<T extends { version: number }>(path: string, list: T): Promise<T> {
   try {
-    const saved = await send<{ version: number }>("PUT", "/places", { version, groups });
-    return { version: saved.version, groups };
+    const { version } = await send<{ version: number }>("PUT", path, list);
+    return { ...list, version };
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 409) throw error;
-    const now = await fetchPlaces();
-    if (same(now.groups, JSON.parse(JSON.stringify(groups)))) return now;
+    const now = await send<T>("GET", path);
+    const wanted = JSON.parse(JSON.stringify({ ...list, version: now.version }));
+    if (same(now, wanted)) return now;
     throw error;
   }
 }
+
+export const savePlaces = ({ version }: Places, groups: PlaceGroup[]): Promise<Places> =>
+  saveList("/places", { version, groups });
 
 /** Certifications, plans and goals. They are saved together. */
 export interface Training {
@@ -166,21 +173,8 @@ export interface Training {
 export const fetchTraining = (signal?: AbortSignal) =>
   send<Training>("GET", "/training", undefined, signal);
 
-/** Can be tried again, like `savePlaces`. */
-export async function saveTraining(
-  { version }: Training,
-  entries: TrainingEntry[],
-): Promise<Training> {
-  try {
-    const saved = await send<{ version: number }>("PUT", "/training", { version, entries });
-    return { version: saved.version, entries };
-  } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 409) throw error;
-    const now = await fetchTraining();
-    if (same(now.entries, JSON.parse(JSON.stringify(entries)))) return now;
-    throw error;
-  }
-}
+export const saveTraining = ({ version }: Training, entries: TrainingEntry[]): Promise<Training> =>
+  saveList("/training", { version, entries });
 
 /**
  * Saves a new dive. After a lost answer it may be there already, so trying again with the same id saves what was

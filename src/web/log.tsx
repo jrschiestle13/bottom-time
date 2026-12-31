@@ -51,7 +51,8 @@ interface Log {
   /** Remembers that two dives that look alike are not the same. */
   markDifferent: (dive: StoredDive, other: StoredDive) => Promise<void>;
   saveGroups: (groups: PlaceGroup[]) => Promise<void>;
-  saveTraining: (entries: TrainingEntry[]) => Promise<void>;
+  /** Changes the list as it is once earlier changes are saved. If it changed elsewhere, this is done again on that. */
+  changeTraining: (work: (entries: TrainingEntry[]) => TrainingEntry[]) => Promise<void>;
   addPhoto: (dive: string, ready: Ready) => Promise<void>;
   /** Says which animals are in it, by the names its dive has for them. */
   tagPhoto: (photo: Photo, animals: string[]) => Promise<void>;
@@ -77,7 +78,15 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const [dives, setDives] = useState<Dive[]>();
   const [places, setPlaces] = useState(NO_PLACES);
   const [photos, setPhotos] = useState(NO_PHOTOS);
-  const [training, setTraining] = useState(NO_TRAINING);
+  const [training, showTraining] = useState(NO_TRAINING);
+  /** The newest, for a change that begins before the page has it. */
+  const newestTraining = useRef(NO_TRAINING);
+  /** One change after the other, since they all save the same list. */
+  const trainingQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const setTraining = useCallback((now: api.Training) => {
+    newestTraining.current = now;
+    showTraining(now);
+  }, []);
   const [problem, setProblem] = useState<string>();
   const [isLoggedOut, setIsLoggedOut] = useState(false);
   const [copyFrom, setCopyFrom] = useState<Date>();
@@ -147,7 +156,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       clearTimeout(waited);
       if (isLatest()) loading.current = undefined;
     }
-  }, []);
+  }, [setTraining]);
 
   useEffect(() => {
     const listen = () => {
@@ -284,8 +293,20 @@ export function LogProvider({ children }: { children: ReactNode }) {
       saveGroups: async (groups) => {
         setPlaces(await change(() => api.savePlaces(places, groups)));
       },
-      saveTraining: async (entries) => {
-        setTraining(await change(() => api.saveTraining(training, entries)));
+      changeTraining: (work) => {
+        const save = async () => {
+          const { current } = newestTraining;
+          setTraining(await api.saveTraining(current, work(current.entries)));
+        };
+        const isChanged = (error: unknown) => error instanceof api.ApiError && error.status === 409;
+        const run = () =>
+          change(save).catch((error) => {
+            if (isChanged(error)) return change(save);
+            throw error;
+          });
+        const done = trainingQueue.current.then(run, run);
+        trainingQueue.current = done;
+        return done;
       },
       addPhoto: async (dive, { photo: made, small, large }) => {
         const photo = { ...made, dive };
@@ -309,7 +330,19 @@ export function LogProvider({ children }: { children: ReactNode }) {
         setPhotos((now) => ({ ...now, photos: now.photos.filter(({ id }) => id !== photo.id) }));
       },
     }),
-    [dives, places, photos, training, problem, isLoggedOut, copyFrom, reload, ready, change],
+    [
+      dives,
+      places,
+      photos,
+      training,
+      problem,
+      isLoggedOut,
+      copyFrom,
+      reload,
+      ready,
+      change,
+      setTraining,
+    ],
   );
 
   return <LogContext value={log}>{children}</LogContext>;

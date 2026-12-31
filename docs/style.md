@@ -34,7 +34,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
-| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, and today and certifications on the calendar |
+| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
@@ -148,7 +148,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
 - **Calendar of training:** a row for each year and a square for each month, in the colour of its deepest dive with the depth in
-  it. A solid frame in `--signal` is a certification, a dashed one a plan, and a line in it is today. A month without dives is a small dot, and one
+  it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line before it says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned

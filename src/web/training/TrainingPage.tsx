@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { findCourse } from "../../core/courses";
 import { dayOfClock, formatDate, formatDays, MONTHS } from "../../core/dates";
 import { countDives, type Dive } from "../../core/dive";
+import { bandOf } from "../../core/profile";
 import {
   calendarOf,
   daysUntil,
@@ -13,8 +14,8 @@ import {
   progressOf,
   sortTraining,
   type TrainingEntry,
+  tickStep,
   unlistedCourses,
-  withEntry,
   type Year,
 } from "../../core/training";
 import { format, unitFor } from "../../core/units";
@@ -54,7 +55,18 @@ export function TrainingPage() {
   return (
     <>
       <title>Training · Bottom Time</title>
-      <h1 className="heading">{first === undefined ? "Training" : `Since ${first}`}</h1>
+      <h1 className="heading">
+        {first !== undefined ? (
+          `Since ${first}`
+        ) : dives || problem ? (
+          "Training"
+        ) : (
+          // As tall as it will be, so that nothing moves once the year is known.
+          <>
+            Since <span className="training-blank">{today.slice(0, 4)}</span>
+          </>
+        )}
+      </h1>
       <LoadProblem />
       {(dives || !problem) && (
         <div className="training-add">
@@ -175,7 +187,7 @@ function Calendar({ years, today }: { years: Year[]; today: string }) {
       <div className="calendar-key" aria-hidden="true">
         <span>
           <i className="calendar-now" />
-          Today
+          This month
         </span>
         {months.some(({ maxDepthMeters }) => maxDepthMeters !== undefined) && (
           <span>
@@ -222,14 +234,10 @@ function Months({ year, now }: { year: Year; now: number | undefined }) {
   );
 }
 
-/** The deepest metre of each band of docs/style.md but the last. */
-const BANDS = [5, 10, 16, 22, 28];
-
 function Cell({ month, isNow }: { month: Month; isNow: boolean }) {
   const [units] = useUnits();
   const { maxDepthMeters: depth, hasDives, isCertified, isPlanned } = month;
-  const deeper = depth === undefined ? undefined : BANDS.findIndex((most) => depth <= most);
-  const band = deeper === -1 ? BANDS.length : deeper;
+  const band = depth === undefined ? undefined : bandOf(depth);
   const className = [
     "calendar-month",
     isNow && "calendar-now",
@@ -306,28 +314,24 @@ const STEPS = { todo: "To do first", classwork: "Classroom work" };
 
 /** Ticked right here, without opening the form. */
 function Steps({ entry, of }: { entry: TrainingEntry; of: keyof typeof STEPS }) {
-  const { training, saveTraining } = useLog();
+  const { changeTraining } = useLog();
   const [problem, setProblem] = useState<string>();
   useClearOnceBack(setProblem);
-  /** Which one is being saved, and what it will be. It shows at once. */
-  const [saving, setSaving] = useState<{ index: number; isDone: boolean }>();
-  const running = useRef(false);
+  /** Those being saved, and what they will be. They show at once, and several can wait. */
+  const [saving, setSaving] = useState<{ index: number; isDone: boolean }[]>([]);
   const steps = entry[of];
   if (!steps) return null;
 
-  const tick = async (index: number, isDone: boolean) => {
-    if (running.current) return;
-    running.current = true;
-    setSaving({ index, isDone });
+  const tick = async (index: number, text: string, isDone: boolean) => {
+    const mine = { index, text, isDone };
+    setSaving((all) => [...all, mine]);
     setProblem(undefined);
     try {
-      const now = steps.map((one, at) => (at === index ? { ...one, isDone } : one));
-      await saveTraining(withEntry(training, { ...entry, [of]: now }));
+      await changeTraining((all) => tickStep(all, entry.id, of, mine));
     } catch (error) {
       setProblem(`Not saved. ${messageOf(error)}`);
     }
-    setSaving(undefined);
-    running.current = false;
+    setSaving((all) => all.filter((one) => one !== mine));
   };
 
   return (
@@ -340,8 +344,8 @@ function Steps({ entry, of }: { entry: TrainingEntry; of: keyof typeof STEPS }) 
             <label>
               <input
                 type="checkbox"
-                checked={saving?.index === index ? saving.isDone : isDone}
-                onChange={(event) => tick(index, event.target.checked)}
+                checked={saving.findLast((one) => one.index === index)?.isDone ?? isDone}
+                onChange={(event) => tick(index, text, event.target.checked)}
               />
               <span>{text}</span>
             </label>
@@ -362,14 +366,14 @@ function CourseLink({ entry, isButton = false }: { entry: TrainingEntry; isButto
   const link = linkOf(entry);
   if (!link) return null;
   const agency = !entry.link && findCourse(entry.name, entry.agency)?.agency;
-  const where = agency ? `At ${agency}` : "Web page";
+  const [where, spoken] = agency ? [`At ${agency}`, `at ${agency}`] : ["Web page", "web page"];
   return (
     <a
       href={link}
       target="_blank"
       rel="noreferrer"
       className={isButton ? "button training-out" : "training-link"}
-      aria-label={`${nameOf(entry)}: ${where.toLowerCase().replace(/padi|ssi/, (name) => name.toUpperCase())}, opens in a new tab`}
+      aria-label={`${nameOf(entry)}: ${spoken}, opens in a new tab`}
     >
       {where} <span aria-hidden="true">↗</span>
     </a>
