@@ -94,11 +94,23 @@ but they are nobody's business either: Git ignores this file, so they stay on yo
 npm run deploy
 ```
 
-This builds the app, prepares the database and uploads the app, without asking anything. It refuses to start if
+This looks for [storage for photos](#storage-for-photos), builds the app, prepares the database and uploads the app, without
+asking anything. It refuses to start if
 one of the three values is missing or looks wrong. It can't see whether the login is switched on, so do check:
 
 Open `https://bottom-time.<that name>.workers.dev` in a private window. You should have to log in first. If the app opens
 without that, go back to step 3. Even then your dives aren't shown, because the server checks the login too.
+
+## Storage for photos
+
+Optional, and not used by the app yet: photos on dives are being built. They go in R2, Cloudflare's storage for files, which is
+[free up to 10 GB](https://developers.cloudflare.com/r2/pricing/) and costs money beyond that. Everything else works without.
+
+1. In the dashboard, open **Storage & databases → R2 → Overview** and complete the checkout.
+2. Set a budget alert of $1 under **Manage Account → Billing → Billable Usage**. It sends an email, and doesn't stop anything.
+3. Run `npm run deploy` again. It makes a private bucket called `bottom-time-photos`, and says so.
+
+If it says "Without photos" instead, R2 is off or your token isn't allowed to use it.
 
 ## Updating
 
@@ -124,8 +136,8 @@ for yours, **fork the repository** and give your fork credentials for your accou
 1. Do steps 2 to 4 above. Without a computer at hand, you can make the database in the dashboard too: **D1 SQL
    database → Create Database**, with the name `bottom-time`. Its page shows the ID.
 2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, for only your account.
-   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. Nothing else: the app doesn't use R2 yet, for
-   example, which can cost money.
+   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. For [photos](#storage-for-photos), add **Workers R2
+   Storage: Edit**. Nothing else.
    According to Cloudflare, only Admin can make a Worker that isn't there yet. Once the app is online, change it to
    **Editor** for the Worker `bottom-time` alone, which should be enough from then on.
 3. In your fork, under **Settings → Environments**, make an environment `production`, or open it if it is there already.
@@ -143,8 +155,8 @@ never deployed, and without the secrets nothing is.
 If a run fails before its **Deploy** step, the version that was online still is. If it fails there, the log of that step says how
 things stand. To try again, choose **Run workflow** on `main`. Running an old run again would put its old version online.
 
-The token can change every Worker and database in your Cloudflare account, your dives included. Never put it in a file in the repository, an issue
-or a chat.
+The token can change every Worker and database in your Cloudflare account, your dives included. With the permission for R2, it can also
+read, delete and add files in all storage there, which can cost money. Never put it in a file in the repository, an issue or a chat.
 
 ## If something goes wrong
 
@@ -159,4 +171,5 @@ or a chat.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
   database back to any time in the last 7 days: `npx cf d1 time-travel --help`.
 
-To take it all down, save a backup, then delete the Worker and the database in the Cloudflare dashboard.
+To take it all down, save a backup, then delete the Worker, the database and, if there is one, the bucket
+`bottom-time-photos` in the Cloudflare dashboard.

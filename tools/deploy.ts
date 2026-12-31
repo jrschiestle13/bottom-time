@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { findPhotoStorage } from "./photo-storage.ts";
 
 // Puts Bottom Time on one's own Cloudflare account: see docs/deploying.md.
 
@@ -23,7 +24,10 @@ if (wrong.length > 0) {
 }
 
 /** The build runs a lot of code by others, and has no use for the key to the account. */
-const { CLOUDFLARE_API_TOKEN: _, ...withoutToken } = process.env;
+const withoutToken = () => {
+  const { CLOUDFLARE_API_TOKEN: _, ...others } = process.env;
+  return others;
+};
 
 const run = (problem: string, ...args: string[]) => {
   const { status } = spawnSync("npx", ["cf", ...args], {
@@ -32,7 +36,7 @@ const run = (problem: string, ...args: string[]) => {
     stdio: ["ignore", "inherit", "inherit"],
     // On Windows, npx is a script that only a shell can start.
     shell: process.platform === "win32",
-    env: args[0] === "build" ? withoutToken : process.env,
+    env: args[0] === "build" ? withoutToken() : process.env,
   });
   if (status !== 0) {
     console.error(`\nStopped there. ${problem}`);
@@ -40,8 +44,36 @@ const run = (problem: string, ...args: string[]) => {
   }
 };
 
-// In this order nothing is touched before the build works, and the database is ready for the new version.
 const BEFORE = "The version that was online still is.";
+
+const photos = findPhotoStorage((...args) => {
+  const { status, stdout, stderr } = spawnSync("npx", ["cf", ...args], {
+    stdio: ["ignore", "pipe", "pipe"],
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+  return { ok: status === 0, output: `${stdout}\n${stderr}` };
+});
+if (photos.kind === "unknown") {
+  console.error(
+    `Stopped: can't tell if there is storage for photos. Cloudflare says: "${photos.why}" ${BEFORE}`,
+  );
+  process.exit(1);
+}
+if (photos.kind === "off") {
+  // On GitHub, a line that starts like this is shown on the page of the run.
+  const start = process.env.GITHUB_ACTIONS ? "::warning::" : "";
+  console.log(
+    `${start}Without photos, because Cloudflare says: "${photos.why}" See docs/deploying.md.`,
+  );
+} else {
+  console.log(photos.isNew ? "Made the storage for photos." : "The storage for photos is there.");
+}
+// `cloudflare.config.ts` reads it.
+process.env.PHOTO_STORAGE = photos.kind === "ready" ? "on" : "";
+
+// In this order nothing is touched before the build works, except for making the empty storage above, and the
+// database is ready for the new version.
 run(BEFORE, "build");
 run(BEFORE, "d1", "migrations", "apply", process.env.BOTTOM_TIME_DATABASE_ID ?? "");
 run("The new version may be online or not: run this again.", "deploy", "--prebuilt");
