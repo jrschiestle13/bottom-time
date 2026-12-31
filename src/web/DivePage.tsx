@@ -4,10 +4,12 @@ import { Link, useLocation, useSearch } from "wouter";
 import { ALL_TRAITS, offersOf } from "../core/around";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
+import { photosDuring } from "../core/photo-times";
 import { photosOf } from "../core/photos";
 import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import { Around, askAround, traitsIn } from "./Around";
+import { withReadings } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePage.css";
 import { DivePhotos } from "./DivePhotos";
@@ -84,13 +86,26 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
     ],
   ]);
   const loading = useSeries(dive);
+  const own = photosOf(dive, photos);
+  const [source] = withReadings(dive.stored);
+  const placed =
+    source && loading.series !== null
+      ? photosDuring(dive, source, own, loading.series?.depthMeters)
+      : [];
+  const [shownPhoto, setShownPhoto] = useState<string>();
+  /** The rest of the page goes along to the moment it was taken. */
+  const showPhoto = (id: string | undefined) => {
+    setShownPhoto(id);
+    const found = placed.find(({ photo }) => photo.id === id);
+    if (found) loading.onMove(found.second);
+  };
   const sections = sectionsOf(dive, units);
   const nothing =
     stats.length === 0 &&
     !notes &&
     wildlife.length === 0 &&
     sections.length === 0 &&
-    photosOf(dive, photos).length === 0;
+    own.length === 0;
 
   return (
     <>
@@ -146,7 +161,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
         <p className="dive-nothing">Nothing else recorded. Edit it if more comes back to you.</p>
       )}
 
-      <Instruments dive={dive} {...loading} />
+      <Instruments dive={dive} photos={placed} onShowPhoto={showPhoto} {...loading} />
       <div className="dive-main">
         {loading.series === null && maxDepthMeters !== undefined && (
           <div className="dive-water" aria-hidden="true">
@@ -165,7 +180,13 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
         </div>
       </div>
 
-      <DivePhotos dive={dive} setUnsaved={setUnsaved} />
+      <DivePhotos
+        dive={dive}
+        setUnsaved={setUnsaved}
+        shown={shownPhoto}
+        onShow={showPhoto}
+        placed={placed}
+      />
       <SitePhoto key={dive.id} dive={dive} />
       <div className="dive-sections">
         {wildlife.length > 0 && (

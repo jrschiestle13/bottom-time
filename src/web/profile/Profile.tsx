@@ -1,4 +1,5 @@
 import { type CSSProperties, type PointerEvent, useId, useMemo } from "react";
+import type { Placed } from "../../core/photo-times";
 import {
   BANDS,
   deepestBetween,
@@ -34,10 +35,11 @@ const WORDS = 0.27;
 export function Profile({
   readings,
   stops = [],
+  photos,
   end,
   moment,
   onMove,
-}: Props & { stops: Series["safetyStops"] }) {
+}: Props & { stops: Series["safetyStops"]; photos: Placed[] }) {
   const [units] = useUnits();
   const clip = useId();
   const deepest = useMemo(() => Math.max(5, highest(readings.values) ?? 0), [readings]);
@@ -116,6 +118,9 @@ export function Profile({
           </div>
         );
       })}
+      {photos.map(({ photo, second, depthMeters = 0 }) => (
+        <span key={photo.id} className="profile-photo" style={place(second, depthMeters)} />
+      ))}
       {depth !== undefined && <span className="profile-here" style={place(moment, depth)} />}
     </div>
   );

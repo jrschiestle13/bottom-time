@@ -18,6 +18,7 @@ import { prepare, type Ready } from "./pictures";
 export function PhotosPage({ setUnsaved }: PageProps) {
   const { dives, photos, canKeepPhotos } = useLog();
   const newest = useMemo(() => oldestFirst(dives ?? []).toReversed(), [dives]);
+  const [shown, setShown] = useState<string>();
   return (
     <>
       <title>Photos · Bottom Time</title>
@@ -48,7 +49,7 @@ export function PhotosPage({ setUnsaved }: PageProps) {
             <h2>
               <Link href={`/dives/${dive.id}`}>{titleOf(dive)}</Link>
             </h2>
-            <PhotoGrid photos={own} />
+            <PhotoGrid photos={own} shown={shown} onShow={setShown} />
           </section>
         );
       })}

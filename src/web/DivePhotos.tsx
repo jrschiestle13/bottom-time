@@ -1,15 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
+import type { Placed } from "../core/photo-times";
 import { countPhotos, type Photo, photosOf } from "../core/photos";
+import { format } from "../core/units";
 import { pictureAt } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePhotos.css";
 import { messageOf, useLog } from "./log";
 import { PICTURES, prepare } from "./pictures";
+import { useUnits } from "./units";
+
+interface Shown {
+  /** The id of the photo that is open, if any. */
+  shown: string | undefined;
+  onShow: (id: string | undefined) => void;
+  /** Those of which the depth may be known. */
+  placed?: Placed[];
+}
 
 /** The photos of a dive, and adding more. Not there if there are none and nowhere to keep any. */
-export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
+export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & { dive: Dive }) {
   const { photos: all, canKeepPhotos, addPhoto } = useLog();
   const photos = photosOf(dive, all);
   const [message, setMessage] = useState<string>();
@@ -66,7 +77,7 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   return (
     <section className="photos">
       <h2>Photos</h2>
-      <PhotoGrid photos={photos} />
+      <PhotoGrid photos={photos} {...shown} />
       {canKeepPhotos && (
         <div className="photos-add">
           <PhotoChooser busy={busy} onChoose={add}>
@@ -121,8 +132,7 @@ export function PhotoChooser({
 }
 
 /** Small pictures, each of which opens large. */
-export function PhotoGrid({ photos }: { photos: Photo[] }) {
-  const [shown, setShown] = useState<string>();
+export function PhotoGrid({ photos, shown, onShow, placed }: Shown & { photos: Photo[] }) {
   const index = photos.findIndex(({ id }) => id === shown);
   const isOpen = index >= 0;
   const list = useRef<HTMLUListElement>(null);
@@ -149,7 +159,7 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
       <ul className="photo-grid" ref={list}>
         {photos.map((photo, place) => (
           <li key={photo.id}>
-            <button type="button" onClick={() => setShown(photo.id)}>
+            <button type="button" onClick={() => onShow(photo.id)}>
               <img
                 src={pictureAt(photo.id, "small")}
                 alt={`${place + 1} of ${photos.length}: ${takenText(photo)}`}
@@ -160,7 +170,13 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
         ))}
       </ul>
       {photos[index] && (
-        <Viewer photos={photos} index={index} show={setShown} onClose={() => setShown(undefined)} />
+        <Viewer
+          photos={photos}
+          index={index}
+          depth={placed?.find(({ photo }) => photo.id === shown)?.depthMeters}
+          show={onShow}
+          onClose={() => onShow(undefined)}
+        />
       )}
     </>
   );
@@ -175,12 +191,15 @@ const SWIPE = 50;
 interface ViewerProps {
   photos: Photo[];
   index: number;
+  /** How deep it was taken, in metres. */
+  depth: number | undefined;
   show: (id: string) => void;
   onClose: () => void;
 }
 
 /** One photo at a time, over the whole window. */
-function Viewer({ photos, index, show, onClose }: ViewerProps) {
+function Viewer({ photos, index, depth, show, onClose }: ViewerProps) {
+  const [units] = useUnits();
   const { removePhoto } = useLog();
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -188,6 +207,11 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
   const touch = useRef<number>(undefined);
   useEffect(() => dialog.current?.showModal(), []);
   const photo = photos[index] as Photo;
+  const about = [
+    `${index + 1} of ${photos.length}`,
+    takenText(photo),
+    ...(depth === undefined ? [] : [format(depth, "depth", units)]),
+  ].join(" · ");
 
   const step = (by: number) => {
     const next = photos[index + by];
@@ -243,7 +267,7 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
         }
       />
       <div className="photo-bar">
-        <p role="status">{problem ?? `${index + 1} of ${photos.length} · ${takenText(photo)}`}</p>
+        <p role="status">{problem ?? about}</p>
         <div className="dive-buttons">
           {photos.length > 1 && (
             <>
