@@ -48,7 +48,7 @@ export type PhotoSize = keyof typeof SIDES;
 export const MOST_PHOTO_BYTES = 5_000_000;
 
 const headSchema = photoSchema.omit({ id: true }).extend({ small: z.number().int().min(1) });
-/** More than twice what a whole dive may have, and so than the names of its animals. */
+/** The names of a dive's animals can be in it twice, as `animals` and as `favouriteOf`. A whole dive has at most half of this. */
 const MOST_HEAD_BYTES = 600_000;
 
 /** One line that says what comes, to go before the small and then the large picture. */

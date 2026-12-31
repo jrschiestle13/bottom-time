@@ -2298,6 +2298,12 @@ describe("photos of a dive", () => {
     expect(first()).toBe("/api/photos/b/large");
     expect(screen.queryByText(/^Is another one better/)).toBeNull();
     expect(photos.photos[1]?.favouriteOf).toEqual(["seahorse"]);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("link", { name: "All wildlife" }));
+    const link = screen.getByRole("link", { name: /Seahorse/ });
+    expect(link.querySelector("img")?.getAttribute("src")).toBe("/api/photos/b/small");
+    await user.click(link);
+    await user.click(grid()[0] as HTMLElement);
     await user.click(screen.getByRole("button", { name: "Remove as favourite" }));
     expect(await screen.findByText("2 of 2 · 1 May 2026, 11:00 · Seahorse")).toBeTruthy();
     expect(first()).toBe("/api/photos/a/large");
@@ -2409,6 +2415,9 @@ describe("photos of a dive", () => {
     cleanup();
     // Chosen since.
     const newer = { ...photo("b"), animals: ["Crab"], favouriteOf: ["crab"] };
+    log = [
+      dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }, { name: "Crab" }] }),
+    ];
     photos.photos = [newer];
     open("/backup");
     const input = await screen.findByLabelText("Files with photos");

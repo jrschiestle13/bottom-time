@@ -149,8 +149,8 @@ copied. Its two pictures are in R2.
 - **`animals` has names, as the dive has them under Seen** (`src/core/animals.ts`). What was seen is up to the dive, so tagging another
   animal adds it there first, and a tag counts only while the dive that has the photo lists that animal. If its name is corrected there, the photo
   has to be tagged again. There is no version: the last change wins.
-- **`favouriteOf` has the animals whose main picture it is**, by their name in lower case. Choosing one takes the animal from any other photo in the
-  same step. It counts only while the photo is tagged with that animal. Without a favourite, the first photo of the latest dive is the main picture.
+- **`favouriteOf` has the animals whose main picture it is**, by their name without capitals and accents (`animalKey`). Choosing one, or putting one
+  back, takes the animal from any other photo. It counts only while the photo is tagged with that animal. Without a favourite, the first photo of the latest dive is the main picture.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
   nothing is in R2 that the limit doesn't know of. The next change to photos clears away what is due.

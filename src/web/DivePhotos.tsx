@@ -266,6 +266,8 @@ function Viewer({ photos, index, animal, depth, show, onClose }: ViewerProps) {
     setProblem(undefined);
     try {
       await setFavourite(photo, animal, !isBest);
+      // With a single photo, the button that was pressed is gone.
+      if (photos.length === 1) tagButton.current?.focus();
     } catch (error) {
       setProblem(messageOf(error));
     }
@@ -342,7 +344,7 @@ function Viewer({ photos, index, animal, depth, show, onClose }: ViewerProps) {
                 takenText(photo),
                 depth !== undefined && format(depth, "depth", units),
                 animals.join(", "),
-                isBest && "favourite",
+                isBest && (animals.length > 1 ? `favourite of ${animal}` : "favourite"),
               ]
                 .filter(Boolean)
                 .join(" · ")}

@@ -90,7 +90,14 @@ export async function addPhoto(
       )
       .bind(stored, id)
       .run();
-    if (meta.changes > 0) return undefined;
+    if (meta.changes > 0) {
+      const { favouriteOf = [] } = photo;
+      // An animal has one favourite.
+      if (favouriteOf.length > 0) {
+        await db.batch([clearFavourites(db, id, favouriteOf), addFavourites(db, id, favouriteOf)]);
+      }
+      return undefined;
+    }
   }
   // Here too, in case this took so long that it was cleared away before it was written.
   await bucket.delete(keysOf(stored));
@@ -149,9 +156,38 @@ export async function setAnimals(db: D1Database, id: string, animals: string[]):
   return meta.changes > 0;
 }
 
+/** Takes these animals from the photos they have as their favourite, if the photo with this id is there. */
+const clearFavourites = (db: D1Database, id: string, keys: string[]): D1PreparedStatement => {
+  const others = `FROM json_each(data, '$.favouriteOf')
+    WHERE value NOT IN (SELECT value FROM json_each(?2))`;
+  return db
+    .prepare(
+      `UPDATE photos SET data = CASE WHEN EXISTS (SELECT 1 ${others})
+         THEN json_set(data, '$.favouriteOf', json((SELECT json_group_array(value) ${others})))
+         ELSE json_remove(data, '$.favouriteOf') END
+       WHERE gone IS NULL
+         AND EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND gone IS NULL)
+         AND EXISTS (SELECT 1 FROM json_each(data, '$.favouriteOf')
+           WHERE value IN (SELECT value FROM json_each(?2)))`,
+    )
+    .bind(id, JSON.stringify(keys));
+};
+
+/** Makes a photo the favourite of these animals, after `clearFavourites`. */
+const addFavourites = (db: D1Database, id: string, keys: string[]): D1PreparedStatement =>
+  db
+    .prepare(
+      `UPDATE photos SET data = json_set(data, '$.favouriteOf', json((
+         SELECT json_group_array(value) FROM (
+           SELECT value FROM json_each(data, '$.favouriteOf')
+           UNION ALL SELECT value FROM json_each(?2)))))
+       WHERE id = ?1 AND gone IS NULL`,
+    )
+    .bind(id, JSON.stringify(keys));
+
 /**
- * Makes a photo the favourite of an animal, in place of any other, or no longer. Returns false if there is no such
- * photo.
+ * Makes a photo the favourite of an animal in place of any other, or leaves the animal without one. Returns false if
+ * there is no such photo.
  */
 export async function setFavourite(
   db: D1Database,
@@ -159,27 +195,11 @@ export async function setFavourite(
   key: string,
   isFavourite: boolean,
 ): Promise<boolean> {
-  const [, set] = await db.batch([
-    db
-      .prepare(
-        `UPDATE photos SET data = CASE WHEN json_array_length(data, '$.favouriteOf') = 1
-           THEN json_remove(data, '$.favouriteOf')
-           ELSE json_set(data, '$.favouriteOf', json((SELECT json_group_array(value)
-             FROM json_each(data, '$.favouriteOf') WHERE value != ?2))) END
-         WHERE gone IS NULL AND (?3 OR id = ?1)
-           AND EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND gone IS NULL)
-           AND EXISTS (SELECT 1 FROM json_each(data, '$.favouriteOf') WHERE value = ?2)`,
-      )
-      .bind(id, key, Number(isFavourite)),
-    db
-      .prepare(
-        `UPDATE photos SET data = CASE WHEN ?3 THEN json_set(data, '$.favouriteOf',
-           json_insert(coalesce(json_extract(data, '$.favouriteOf'), '[]'), '$[#]', ?2)) ELSE data END
-         WHERE id = ?1 AND gone IS NULL`,
-      )
-      .bind(id, key, Number(isFavourite)),
+  await db.batch([
+    clearFavourites(db, id, [key]),
+    ...(isFavourite ? [addFavourites(db, id, [key])] : []),
   ]);
-  return (set?.meta.changes ?? 0) > 0;
+  return (await diveOf(db, id)) !== undefined;
 }
 
 /** Takes a photo out of the log. One that is gone already is fine. */

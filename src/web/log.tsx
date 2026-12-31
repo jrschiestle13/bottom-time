@@ -280,7 +280,10 @@ export function LogProvider({ children }: { children: ReactNode }) {
         await change(() => api.savePhoto(photo, small, large));
         setPhotos((now) => ({
           ...now,
-          photos: [...now.photos.filter(({ id }) => id !== photo.id), photo],
+          photos: (photo.favouriteOf ?? []).reduce(
+            (all, key) => withFavourite(all, key, photo.id),
+            [...now.photos.filter(({ id }) => id !== photo.id), photo],
+          ),
         }));
       },
       tagPhoto: async (photo, animals) => {

@@ -1,3 +1,4 @@
+import { isFavourite, photosByAnimal } from "../core/animals";
 import type { Dive } from "../core/dive";
 import {
   ANIMALS,
@@ -201,7 +202,10 @@ export async function restorePhotos(
   Object.assign(result, { other, uncredited });
   const here = new Set(photos.map(({ id }) => id));
   const references = photos.filter(({ credit }) => credit);
-  const chosen = new Set(photos.flatMap(({ favouriteOf = [] }) => favouriteOf));
+  const chosen = new Set<string>();
+  for (const [key, [first]] of photosByAnimal(dives, photos)) {
+    if (first && isFavourite(first, key)) chosen.add(key);
+  }
   const diveOf = new Map(dives.flatMap((one) => idsOf(one).map((id) => [id, one] as const)));
   for (const [index, photo] of found.entries()) {
     tell(index, found.length);
