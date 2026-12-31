@@ -41,13 +41,20 @@ const withoutSecrets = () => {
   return others;
 };
 
-/** Cloudflare's tool takes secrets only from a file. It is gone again when this ends, however it does. */
+/**
+ * Cloudflare's tool takes secrets only from a file. It is gone again when this ends, however it does. The ID goes the same
+ * way, since the tool would print a setting in the log, which anyone can read on GitHub.
+ */
 function secretsFile(): string[] {
   if (!googleSecret) return [];
   const folder = mkdtempSync(join(tmpdir(), "bottom-time-"));
   process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
   const file = join(folder, "secrets.json");
-  writeFileSync(file, JSON.stringify({ GOOGLE_CLIENT_SECRET: googleSecret }), { mode: 0o600 });
+  writeFileSync(
+    file,
+    JSON.stringify({ GOOGLE_CLIENT_ID: googleId, GOOGLE_CLIENT_SECRET: googleSecret }),
+    { mode: 0o600 },
+  );
   return ["--secrets-file", file];
 }
 

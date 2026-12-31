@@ -10,7 +10,6 @@ const NOTHING = {
   LOGIN_TEAM: "",
   LOGIN_AUDIENCE: "",
   PHOTO_STORAGE: "",
-  GOOGLE_CLIENT_ID: "",
 };
 
 /** What is built with these settings, also if this computer has a `.env.local`. */
@@ -48,12 +47,6 @@ describe("what gets built", () => {
     expect((await workerFor("production", SETTINGS)).env).not.toHaveProperty("PHOTOS");
     const worker = await workerFor("production", { ...SETTINGS, PHOTO_STORAGE: "on" });
     expect(worker.env.PHOTOS).toEqual({ type: "r2", name: "bottom-time-photos" });
-  });
-
-  it("knows Google Photos only where that was set up", async () => {
-    expect((await workerFor("production", SETTINGS)).env).not.toHaveProperty("GOOGLE_CLIENT_ID");
-    const worker = await workerFor("production", { ...SETTINGS, GOOGLE_CLIENT_ID: "an-id" });
-    expect(worker.env.GOOGLE_CLIENT_ID.value).toBe("an-id");
   });
 
   it("only has the login off on one's own computer, away from the real database", async () => {

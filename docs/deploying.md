@@ -134,8 +134,11 @@ GOOGLE_CLIENT_ID=123456789012-something.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=the-client-secret
 ```
 
+If your copy [deploys automatically](#deploying-automatically), add the two as secrets of the environment `production` instead, with these names, and choose
+**CI → Run workflow** on `main`.
+
 The secret goes to your Worker, where only it can read it. It gives nobody your photos without your login at Google, but keep it to yourself.
-To undo all this, delete the project at Google, take both lines out, and delete the secret under the Worker's **Settings** at Cloudflare.
+To undo all this, delete the project at Google, take both lines out, and delete the two secrets under the Worker's **Settings** at Cloudflare.
 
 ## Updating
 
