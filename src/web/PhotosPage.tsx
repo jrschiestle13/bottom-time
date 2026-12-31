@@ -61,6 +61,8 @@ interface Chosen {
   /** The small picture, to be shown before it is saved. */
   url: string;
   isLeftOut: boolean;
+  /** The dive picked by hand, or an empty text for none. It holds for the photos that were there, not for later ones. */
+  picked?: string;
 }
 
 /** What goes to one dive, or needs to be told where. */
@@ -84,8 +86,6 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
   const { photos, addPhoto } = useLog();
   const [chosen, setChosen] = useState<Chosen[]>([]);
   const [hours, setHours] = useState(0);
-  /** Dives picked by hand, by group. */
-  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const clock = useRef<HTMLSelectElement>(null);
@@ -110,7 +110,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
   const timeOf = ({ ready }: Chosen) =>
     ready.photo.takenAt === undefined ? undefined : shift(ready.photo.takenAt, hours);
   const find = useMemo(() => finderIn(dives), [dives]);
-  const groups = groupUp(chosen, dives, find, timeOf, picked);
+  const groups = groupUp(chosen, dives, find, timeOf);
   const suggested = useMemo(() => {
     const times = chosen.flatMap(({ ready }) => ready.photo.takenAt ?? []);
     return hours === 0 && !busy ? likelyShift(times, dives) : undefined;
@@ -122,10 +122,12 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     .filter(({ dive }) => !dive)
     .reduce((sum, { photos: some }) => sum + some.filter((one) => !one.isLeftOut).length, 0);
 
+  const forgetPicks = () =>
+    setChosen((all) => all.map(({ ready, url, isLeftOut }) => ({ ready, url, isLeftOut })));
   /** Sorts them anew, so what was picked by hand for the groups before is no longer meant. */
   const correct = (to: number) => {
     setHours(to);
-    setPicked(new Map());
+    forgetPicks();
   };
 
   const choose = async (files: File[]) => {
@@ -174,9 +176,9 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
           await addPhoto(dive.id, { ...one.ready, photo });
           added++;
         } catch (error) {
-          // Something about this one, such as that another device has put it on another dive. The others can still go.
+          // Something about this one, such as that its dive was deleted on another device. The others can still go.
           const isOnlyThis =
-            error instanceof ApiError && [400, 409, 413].includes(error.status ?? 0);
+            error instanceof ApiError && [400, 404, 409, 413].includes(error.status ?? 0);
           if (!isOnlyThis) throw error;
           refused.push(error.message);
         }
@@ -189,7 +191,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     if (!isHere.current) return;
     if (!stopped) {
       // The next ones may go elsewhere, and so may those that were left out.
-      setPicked(new Map());
+      forgetPicks();
       // The button for adding goes away with the last of them.
       buttons.current?.querySelector("button")?.focus();
     }
@@ -272,7 +274,12 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
                 aria-label={`Dive for: ${title}`}
                 value={dive?.id ?? ""}
                 disabled={busy}
-                onChange={(event) => setPicked(new Map(picked).set(key, event.target.value))}
+                onChange={(event) => {
+                  const picked = event.target.value;
+                  setChosen((all) =>
+                    all.map((one) => (some.includes(one) ? { ...one, picked } : one)),
+                  );
+                }}
               >
                 <option value="">None yet</option>
                 {dives.map((one) => (
@@ -323,7 +330,6 @@ function groupUp(
   dives: Dive[],
   find: ReturnType<typeof finderIn>,
   timeOf: (one: Chosen) => string | undefined,
-  picked: ReadonlyMap<string, string>,
 ): Group[] {
   const groups = new Map<string, Group>();
   const inOrder = chosen
@@ -332,16 +338,16 @@ function groupUp(
   for (const { one, time } of inOrder) {
     const found = time ? find(time)?.dive : undefined;
     const day = time?.slice(0, 10);
-    const key = found ? `dive ${found.id}` : (day ?? "no time");
-    const byHand = picked.get(key);
-    const dive = byHand === undefined ? found : dives.find(({ id }) => id === byHand);
+    const { picked } = one;
+    const answer = [found?.id ?? day, picked].join();
+    const dive = picked === undefined ? found : dives.find(({ id }) => id === picked);
     let title = "No time recorded";
     if (dive) title = titleOf(dive);
     else if (found) title = "No dive chosen";
     else if (day) title = `${formatDate(day)}, not during a dive`;
-    const group = groups.get(key) ?? { key, title, dive, photos: [] };
+    const group = groups.get(answer) ?? { key: one.ready.photo.id, title, dive, photos: [] };
     group.photos.push(one);
-    groups.set(key, group);
+    groups.set(answer, group);
   }
   return [...groups.values()];
 }

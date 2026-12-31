@@ -58,6 +58,7 @@ describe("a camera's clock that is off", () => {
     const times = ["21:10:00", "21:20:00", "21:30:00"].map((time) => `2026-04-30T${time}`);
     expect(likelyShift(times, [morning])).toBe(12);
     expect(likelyShift(times, [morning, evening])).toBeUndefined();
+    expect(likelyShift(times, [dive("after", { date })])).toBeUndefined();
   });
 
   it("isn't guessed from a single photo", () => {

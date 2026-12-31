@@ -2322,6 +2322,17 @@ describe("the page with all photos", () => {
     expect(await screen.findByText(/1 photo without a dive/)).toBeTruthy();
   });
 
+  it("asks again about photos chosen after a dive was picked", async () => {
+    const user = open("/photos");
+    await choose("untimed-1");
+    const boxes = () => screen.getAllByLabelText(/^Dive for: /) as HTMLSelectElement[];
+    await user.selectOptions(await screen.findByLabelText(/^Dive for: /), "noon");
+    await choose("untimed-2");
+    expect(await screen.findByText(/1 photo without a dive/)).toBeTruthy();
+    expect(boxes().map(({ value }) => value)).toEqual(["noon", ""]);
+    expect(screen.getByRole("button", { name: "Add 1 photo" })).toBeTruthy();
+  });
+
   it("keeps those that were left out, so they can go to another dive", async () => {
     const user = open("/photos");
     await choose("untimed-1", "untimed-2");

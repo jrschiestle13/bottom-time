@@ -69,7 +69,12 @@ const SHIFTS = [1, 0.5].flatMap((first) =>
 export function likelyShift(times: string[], dives: Dive[]): number | undefined {
   const find = finderIn(dives);
   const tryOut = (hours: number) => {
-    const found = times.flatMap((time) => find(shift(time, hours)) ?? []);
+    const found = times
+      .flatMap((time) => find(shift(time, hours)) ?? [])
+      .filter(
+        // A dive of which only the day is known takes any photo, so it is no sign that another clock is right.
+        ({ away }) => hours === 0 || Number.isFinite(away),
+      );
     // During a dive says more than beside one.
     const during = found.filter(({ away }) => away === 0).length;
     return { hours, count: found.length, score: found.length + during };
