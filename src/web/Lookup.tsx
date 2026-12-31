@@ -20,6 +20,7 @@ export function Lookup<Answer>({
   nothing = "Nothing by that name. Try another one.",
   onLook,
   autoFocus,
+  busy = false,
   buttons,
   children,
 }: {
@@ -36,6 +37,8 @@ export function Lookup<Answer>({
   nothing?: string;
   onLook?: () => void;
   autoFocus?: boolean;
+  /** While one of the answers is being used, nothing else can be looked up. */
+  busy?: boolean;
   buttons?: ReactNode;
   children: (found: Answer[]) => ReactNode;
 }) {
@@ -53,7 +56,7 @@ export function Lookup<Answer>({
 
   const look = async (event: FormEvent) => {
     event.preventDefault();
-    if (!query.trim()) return;
+    if (busy || !query.trim()) return;
     const turn = ++latest.current;
     onLook?.();
     setStatus("Looking…");
@@ -84,7 +87,7 @@ export function Lookup<Answer>({
         />
       </label>
       <div className="lookup-buttons">
-        <button type="submit" className="button">
+        <button type="submit" className="button" aria-disabled={busy}>
           {action}
         </button>
         {buttons}

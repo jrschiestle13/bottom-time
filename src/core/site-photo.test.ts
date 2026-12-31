@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiveFields } from "./dive";
+import { readCredits } from "./photos";
 import { commonsPage, licencePage, readOffers, shareSitePhoto } from "./site-photo";
 import { toDive } from "./source";
 
@@ -87,6 +88,13 @@ describe("photos from Wikimedia Commons", () => {
     expect(named[0]?.credit.by).toBe("Ana / Commons");
   });
 
+  it("can't be held up or broken by odd text", () => {
+    expect(read(page({ License: "cc0", Artist: "<".repeat(100_000) }))).toEqual([]);
+    expect(read(page({ License: "cc0", Artist: "Ana &#xd800;" }))).toEqual([]);
+    expect(readCredits('{"a":{"title":"File:\\ud800","by":"Ana","licence":"CC0"}}').size).toBe(0);
+    expect(readCredits('{"a":{"title":"File:🐠","by":"Ana","licence":"CC0"}}').size).toBe(1);
+  });
+
   it("asks for a width that Commons has, and not more than there is", () => {
     const about = { License: "cc0", Artist: "Ana" };
     expect(read(page(about))[0]?.picture).toBe(
@@ -95,6 +103,16 @@ describe("photos from Wikimedia Commons", () => {
     expect(read(page(about, { width: 900 }))[0]?.picture).toBe(
       "https://upload.wikimedia.org/a/Blue_Hole.jpg",
     );
+  });
+
+  it("takes the preview of a file that browsers can't open", () => {
+    const about = { License: "cc0", Artist: "Ana &constructor;" };
+    const url = "https://upload.wikimedia.org/a/Reef.tif";
+    const thumburl = "https://upload.wikimedia.org/thumb/a/Reef.tif/lossy-page1-500px-Reef.tif.jpg";
+    const [large] = read(page(about, { url, thumburl }));
+    expect(large?.picture).toBe(thumburl.replace("500px", "1280px"));
+    expect(large?.credit.by).toBe("Ana &constructor;");
+    expect(read(page(about, { url, thumburl, width: 900 }))[0]?.picture).toBe(thumburl);
   });
 
   it("links to the page of the photo", () => {

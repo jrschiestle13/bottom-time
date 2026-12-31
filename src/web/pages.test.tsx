@@ -2473,7 +2473,9 @@ describe("a reference photo of a dive site", () => {
       "Reef 2By Ana, CC BY-SA 3.0",
     ]);
     await user.click(found[0] as HTMLElement);
-    expect(await screen.findByText(/^Reference photo, not from your dive. By Ana/)).toBeTruthy();
+    expect(
+      await screen.findByText(/^Reference photo, not from your dive. “Reef 1” by Ana/),
+    ).toBeTruthy();
     expect(asked[1]).toBe("https://upload.wikimedia.org/commons/thumb/1.jpg/1280px-1.jpg");
     expect(photos.photos).toMatchObject([{ dive: "reef", credit }]);
     expect(photos.photos[0]?.takenAt).toBeUndefined();

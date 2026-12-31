@@ -29,3 +29,8 @@
   color: var(--muted);
   font-size: var(--text-small);
 }
+
+/* Some room to the edge of the screen when it is scrolled to. */
+.site-offers p {
+  scroll-margin-block: var(--space-3);
+}

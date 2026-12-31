@@ -31,6 +31,9 @@ export function referencesFor(dive: Dive, dives: Dive[], photos: Photo[]): Photo
   return references.filter((photo) => ids.has(photo.dive));
 }
 
+/** What a photo is called there. */
+export const nameOf = ({ title }: Credit) => title.slice("File:".length).replace(/\.\w+$/, "");
+
 /** Where a photo is shown at Wikimedia Commons, with everything about it. */
 export const commonsPage = ({ title }: Credit) =>
   `https://commons.wikimedia.org/wiki/${encodeURIComponent(title.replaceAll(" ", "_")).replaceAll("%3A", ":")}`;
@@ -100,7 +103,11 @@ export function readOffers(answer: unknown): Offer[] {
       if (!credit.success || !isPicture(url) || !isPicture(preview)) return [];
       // A smaller one has no larger copy than itself.
       const isLarge = typeof width === "number" && width > KEPT;
-      const picture = isLarge ? preview.replace(`/${PREVIEW}px-`, `/${KEPT}px-`) : url;
+      // A TIFF file is one that browsers can't open, but its previews are JPEG files.
+      const whole = /\.(jpe?g|png|webp|gif)$/i.test(url) ? url : preview;
+      const picture = isLarge
+        ? preview.replace(new RegExp(`([/-])${PREVIEW}px-`), `$1${KEPT}px-`)
+        : whole;
       return [{ credit: credit.data, preview, picture }];
     });
 }
@@ -118,11 +125,18 @@ function licenceOf(code: string): string | undefined {
   return ["CC", kind, version, country].filter(Boolean).join(" ").toUpperCase();
 }
 
-const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " " };
+const NAMED = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["nbsp", " "],
+]);
 
 /** The words of a piece of HTML. It is only ever shown as text. */
 function plainText(html: unknown): string {
-  if (typeof html !== "string") return "";
+  // One that is much too long is no name, and would take long to read.
+  if (typeof html !== "string" || html.length > 4000) return "";
   return (
     html
       .replace(/<style.*?<\/style>/gs, "")
@@ -130,7 +144,7 @@ function plainText(html: unknown): string {
       .replace(/<(?:"[^"]*"|'[^']*'|[^>"'])*>/g, " ")
       .replace(/<[^>]*>/g, " ")
       .replace(/&(?:#(\d{1,6}|x[\da-f]{1,5})|(\w+));/gi, (whole, code, name) =>
-        code ? String.fromCodePoint(Number(code.replace(/^x/i, "0x"))) : (NAMED[name] ?? whole),
+        code ? String.fromCodePoint(Number(code.replace(/^x/i, "0x"))) : (NAMED.get(name) ?? whole),
       )
       .replace(/\s+/g, " ")
       .trim()

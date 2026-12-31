@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Dive } from "../core/dive";
 import { type Credit, type Photo, photosOf } from "../core/photos";
 import { idsOf } from "../core/places";
@@ -6,6 +6,7 @@ import {
   commonsPage,
   commonsSearch,
   licencePage,
+  nameOf,
   type Offer,
   readOffers,
   referencesFor,
@@ -82,6 +83,7 @@ export function SitePhoto({ dive }: { dive: Dive }) {
           nothing="No photos that may be shown here. Try other words."
           onLook={() => setMessage(undefined)}
           autoFocus
+          busy={busy}
           buttons={
             <button
               type="button"
@@ -112,12 +114,12 @@ export function SitePhoto({ dive }: { dive: Dive }) {
                     }}
                   >
                     <img src={offer.preview} alt="" loading="lazy" referrerPolicy="no-referrer" />
-                    <span>{offer.credit.title.slice("File:".length).replace(/\.\w+$/, "")}</span>
+                    <span>{nameOf(offer.credit)}</span>
                     <small>
                       By {offer.credit.by}, {offer.credit.licence}
                     </small>
                   </button>
-                  <p role="status">{pressed === offer.credit.title && message}</p>
+                  <Outcome message={pressed === offer.credit.title ? message : undefined} />
                 </li>
               ))}
             </ul>
@@ -159,6 +161,19 @@ export function SitePhoto({ dive }: { dive: Dive }) {
   );
 }
 
+/** What becomes of a picture that was pressed. It is under it, which can be past the end of the screen. */
+function Outcome({ message }: { message: string | undefined }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (message) line.current?.scrollIntoView?.({ block: "nearest" });
+  }, [message]);
+  return (
+    <p ref={line} role="status">
+      {message}
+    </p>
+  );
+}
+
 /** Never without its credit, and never looking like the diver's own. */
 function Reference({ photo, credit }: { photo: Photo; credit: Credit }) {
   const [missing, setMissing] = useState(false);
@@ -175,7 +190,7 @@ function Reference({ photo, credit }: { photo: Photo; credit: Credit }) {
         />
       )}
       <figcaption>
-        Reference photo, not from your dive. By {credit.by},{" "}
+        Reference photo, not from your dive. “{nameOf(credit)}” by {credit.by},{" "}
         {licence ? (
           <a href={licence} rel="noreferrer" target="_blank">
             {credit.licence}
@@ -187,7 +202,7 @@ function Reference({ photo, credit }: { photo: Photo; credit: Credit }) {
         <a href={commonsPage(credit)} rel="noreferrer" target="_blank">
           Wikimedia Commons
         </a>
-        . Made smaller.
+        . This copy may be smaller.
       </figcaption>
     </figure>
   );

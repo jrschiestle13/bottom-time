@@ -6,11 +6,14 @@ import { idSchema } from "./source";
 /** The time a camera wrote down, by its own clock, or as it was corrected to the clock at the dive site. */
 const takenSchema = z.iso.datetime({ local: true, precision: 0 }).regex(/\d$/);
 
+/** Without halves of characters, which can't be part of an address. */
+const wholeText = z.string().regex(/^\P{Surrogate}*$/u);
+
 /** Whose photo it is, for one from Wikimedia Commons that shows a dive site. Always shown with it. */
 export const creditSchema = z.strictObject({
   /** Its page there, such as `File:Blue Hole.jpg`. */
-  title: z.string().max(300).startsWith("File:"),
-  by: z.string().min(1).max(500),
+  title: wholeText.max(300).startsWith("File:"),
+  by: wholeText.min(1).max(500),
   licence: z.string().regex(/^(Public domain|CC0|CC BY(-SA)? \d\.\d( [A-Z]{2})?)$/),
 });
 export type Credit = z.infer<typeof creditSchema>;
