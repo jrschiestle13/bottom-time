@@ -14,9 +14,6 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   const photos = photosOf(dive, all);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [shown, setShown] = useState<string>();
-  const chooser = useRef<HTMLInputElement>(null);
-  const section = useRef<HTMLElement>(null);
   const isHere = useRef(false);
   useEffect(() => {
     isHere.current = true;
@@ -25,22 +22,6 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
       setUnsaved(undefined);
     };
   }, [setUnsaved]);
-
-  const index = photos.findIndex(({ id }) => id === shown);
-  /** Which one was open last. */
-  const last = useRef<number>(undefined);
-  useEffect(() => {
-    if (index >= 0) {
-      last.current = index;
-      return;
-    }
-    // The picture that was pressed may be deleted by now, and the focus with it.
-    if (last.current !== undefined && document.activeElement === document.body) {
-      const buttons = section.current?.querySelectorAll("button");
-      buttons?.[Math.min(last.current, buttons.length - 1)]?.focus();
-    }
-    last.current = undefined;
-  }, [index]);
 
   if (!canKeepPhotos && photos.length === 0) return null;
 
@@ -83,54 +64,105 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   };
 
   return (
-    <section className="photos" ref={section}>
+    <section className="photos">
       <h2>Photos</h2>
-      {photos.length > 0 && (
-        <ul className="photo-grid">
-          {photos.map((photo, place) => (
-            <li key={photo.id}>
-              <button type="button" onClick={() => setShown(photo.id)}>
-                <img
-                  src={pictureAt(photo.id, "small")}
-                  alt={`${place + 1} of ${photos.length}: ${takenText(photo)}`}
-                  loading="lazy"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <PhotoGrid photos={photos} />
       {canKeepPhotos && (
         <div className="photos-add">
-          <button
-            type="button"
-            className="button"
-            aria-disabled={busy}
-            onClick={() => !busy && chooser.current?.click()}
-          >
+          <PhotoChooser busy={busy} onChoose={add}>
             Add photos
-          </button>
-          <input
-            ref={chooser}
-            type="file"
-            accept={PICTURES}
-            multiple
-            hidden
-            aria-label="Photos to add"
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])];
-              // So that choosing the same ones again counts as a change.
-              event.target.value = "";
-              if (files.length > 0) add(files);
-            }}
-          />
+          </PhotoChooser>
           <p role="status">{message}</p>
         </div>
       )}
+    </section>
+  );
+}
+
+/** The button that asks for photos on this device. */
+export function PhotoChooser({
+  busy,
+  isMain = false,
+  onChoose,
+  children,
+}: {
+  busy: boolean;
+  isMain?: boolean;
+  onChoose: (files: File[]) => void;
+  children: string;
+}) {
+  const chooser = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={`button ${isMain ? "button-main" : ""}`}
+        aria-disabled={busy}
+        onClick={() => !busy && chooser.current?.click()}
+      >
+        {children}
+      </button>
+      <input
+        ref={chooser}
+        type="file"
+        accept={PICTURES}
+        multiple
+        hidden
+        aria-label="Photos to add"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          // So that choosing the same ones again counts as a change.
+          event.target.value = "";
+          if (files.length > 0) onChoose(files);
+        }}
+      />
+    </>
+  );
+}
+
+/** Small pictures, each of which opens large. */
+export function PhotoGrid({ photos }: { photos: Photo[] }) {
+  const [shown, setShown] = useState<string>();
+  const index = photos.findIndex(({ id }) => id === shown);
+  const isOpen = index >= 0;
+  const list = useRef<HTMLUListElement>(null);
+  /** Which one was open last. */
+  const last = useRef(0);
+  useEffect(() => {
+    if (isOpen) last.current = index;
+  }, [isOpen, index]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const page = window.location.pathname;
+    return () => {
+      if (window.location.pathname !== page) return;
+      // The picture that was pressed may be deleted by now, and the focus with it.
+      if (document.activeElement !== document.body) return;
+      const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
+      const next = buttons[last.current] ?? buttons.at(-1);
+      (next ?? document.querySelector<HTMLElement>(".photos-add button"))?.focus();
+    };
+  }, [isOpen]);
+  if (photos.length === 0) return null;
+  return (
+    <>
+      <ul className="photo-grid" ref={list}>
+        {photos.map((photo, place) => (
+          <li key={photo.id}>
+            <button type="button" onClick={() => setShown(photo.id)}>
+              <img
+                src={pictureAt(photo.id, "small")}
+                alt={`${place + 1} of ${photos.length}: ${takenText(photo)}`}
+                loading="lazy"
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
       {photos[index] && (
         <Viewer photos={photos} index={index} show={setShown} onClose={() => setShown(undefined)} />
       )}
-    </section>
+    </>
   );
 }
 

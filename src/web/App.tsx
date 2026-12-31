@@ -11,8 +11,9 @@ import { GlobePage } from "./globe/GlobePage";
 import { PlacePage } from "./globe/PlacePage";
 import { ImportPage } from "./ImportPage";
 import { LogNotice } from "./LoadProblem";
-import { LogProvider } from "./log";
+import { LogProvider, useLog } from "./log";
 import { NotFound } from "./NotFound";
+import { PhotosPage } from "./PhotosPage";
 import { UnitsProvider } from "./units";
 import { WildlifePage } from "./wildlife/WildlifePage";
 
@@ -77,6 +78,9 @@ export function App() {
               <Route path="/import">
                 <ImportPage setUnsaved={setUnsaved} />
               </Route>
+              <Route path="/photos">
+                <PhotosPage setUnsaved={setUnsaved} />
+              </Route>
               <Route path="/backup">
                 <BackupPage />
               </Route>
@@ -123,16 +127,20 @@ function Header() {
         </Link>
       </nav>
       {/* These have a main button of their own, and there is only ever one. */}
-      {!adding && !editing && !importing && !["/dives/compare", "/dives/place"].includes(here) && (
-        <Link href="/dives/new" className="button button-main">
-          Add dive
-        </Link>
-      )}
+      {!adding &&
+        !editing &&
+        !importing &&
+        !["/dives/compare", "/dives/place", "/photos"].includes(here) && (
+          <Link href="/dives/new" className="button button-main">
+            Add dive
+          </Link>
+        )}
     </header>
   );
 }
 
 function Footer() {
+  const { photos, canKeepPhotos } = useLog();
   const [here] = useLocation();
   const link = (to: string, name: string) => (
     <Link href={to} aria-current={here === to && "page"}>
@@ -144,6 +152,8 @@ function Footer() {
       {link("/wildlife", "Wildlife")}
       {link("/import", "Import")}
       {link("/backup", "Backup")}
+      {/* Last, so that the others stay in place when it is known. */}
+      {(canKeepPhotos || photos.length > 0) && link("/photos", "Photos")}
     </footer>
   );
 }

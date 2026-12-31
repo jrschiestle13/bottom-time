@@ -19,7 +19,7 @@ import {
 } from "./source";
 
 /** Used only where a dive has no length of its own. Most dives are longer. */
-const SHORT_DIVE = 30 * 60;
+export const SHORT_DIVE = 30 * 60;
 
 /** More dives than anyone makes in a day. Comparing thousands with each other would freeze the page. */
 const BUSIEST_DAY = 50;
@@ -112,7 +112,7 @@ export const dayOf = ({ date }: Pick<DiveFields, "date">) =>
   date?.length === 10 ? Date.parse(date) / 86_400_000 : undefined;
 
 /** The start in seconds, by the clock at the dive site. That is all that SSI has. */
-function startOf(dive: Shown): number | undefined {
+export function startOf(dive: Shown): number | undefined {
   const day = dayOf(dive);
   if (day === undefined || !dive.entryTime) return undefined;
   const [hours = 0, minutes = 0] = dive.entryTime.split(":").map(Number);

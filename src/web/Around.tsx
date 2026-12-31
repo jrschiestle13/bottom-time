@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ALL_TRAITS, filledIn, offersOf, onlyTrait, type Trait } from "../core/around";
-import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
 import type { UnitSystem } from "../core/units";
 import "./Around.css";
 import { ApiError } from "./api";
 import type { PageProps } from "./DiveForm";
-import { allFacts, purposeOf } from "./facts";
+import { allFacts, purposeOf, titleOf } from "./facts";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import { useUnits } from "./units";
 
@@ -217,6 +216,3 @@ function factOf(dive: Dive, trait: Trait, units: UnitSystem) {
   if (trait === "country") return `Country: ${dive.country}`;
   return allFacts(onlyTrait(dive, trait), units, false)[0]?.join(": ");
 }
-
-const titleOf = ({ siteName = "Site not recorded", date, entryTime }: Dive) =>
-  [siteName, date && formatDate(date), entryTime].filter(Boolean).join(", ");
