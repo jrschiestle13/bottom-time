@@ -3,7 +3,7 @@ import type { Dive } from "./dive";
 import { idsOf } from "./places";
 import { idSchema } from "./source";
 
-/** The time a camera wrote down, by its own clock. */
+/** The time a camera wrote down, by its own clock, or as it was corrected to the clock at the dive site. */
 const takenSchema = z.iso.datetime({ local: true, precision: 0 }).regex(/\d$/);
 
 /** Whose photo it is, for one from Wikimedia Commons that shows a dive site. Always shown with it. */
@@ -103,6 +103,13 @@ export function readFileName(
     ...(hour && { takenAt: `${hour}:${minute}:${second}` }),
   });
   return found.success ? { known: found.data, isReference: reference !== undefined } : undefined;
+}
+
+/** The photos that go when a dive is deleted. Not those of a part of it that is also in another dive. */
+export function photosLostWith(dive: Dive, dives: Dive[], photos: Photo[]): Photo[] {
+  const others = new Set(dives.filter(({ id }) => id !== dive.id).flatMap(idsOf));
+  const ids = idsOf(dive).filter((id) => !others.has(id));
+  return photos.filter((photo) => ids.includes(photo.dive));
 }
 
 /** "1 photo", "2 photos". */

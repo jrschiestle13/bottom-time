@@ -1,5 +1,5 @@
 import { formatDate } from "../core/dates";
-import type { DiveFields } from "../core/dive";
+import type { Dive, DiveFields } from "../core/dive";
 import type { Combined, Source, SourceKind } from "../core/source";
 import { format, type Measure, type UnitSystem } from "../core/units";
 
@@ -129,3 +129,7 @@ export function originsOf(
   const parts = combined.flatMap((part) => originsOf(part, sources));
   return [...new Set([...(own.length > 0 ? kinds : ["Added by hand"]), ...parts])];
 }
+
+/** Such as "Karpata, 1 May 2026, 10:00". */
+export const titleOf = ({ siteName = "Site not recorded", date, entryTime }: Dive) =>
+  [siteName, date && formatDate(date), entryTime].filter(Boolean).join(", ");

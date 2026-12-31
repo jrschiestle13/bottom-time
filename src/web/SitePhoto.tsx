@@ -26,6 +26,8 @@ export function SitePhoto({ dive }: { dive: Dive }) {
   const [choosing, setChoosing] = useState(false);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
+  /** The title of the one that was pressed. What becomes of it is said there, as the list can be long. */
+  const [pressed, setPressed] = useState<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const hasOwn = photosOf(dive, photos).length > 0;
   const shown = referencesFor(dive, dives, photos)
@@ -100,13 +102,22 @@ export function SitePhoto({ dive }: { dive: Dive }) {
             <ul className="photo-grid site-offers">
               {found.map((offer) => (
                 <li key={offer.credit.title}>
-                  <button type="button" aria-disabled={busy} onClick={() => choose(offer)}>
+                  <button
+                    type="button"
+                    aria-disabled={busy}
+                    onClick={() => {
+                      if (busy) return;
+                      setPressed(offer.credit.title);
+                      choose(offer);
+                    }}
+                  >
                     <img src={offer.preview} alt="" loading="lazy" referrerPolicy="no-referrer" />
                     <span>{offer.credit.title.slice("File:".length).replace(/\.\w+$/, "")}</span>
                     <small>
                       By {offer.credit.by}, {offer.credit.licence}
                     </small>
                   </button>
+                  <p role="status">{pressed === offer.credit.title && message}</p>
                 </li>
               ))}
             </ul>
@@ -133,14 +144,17 @@ export function SitePhoto({ dive }: { dive: Dive }) {
               type="button"
               className="button"
               aria-disabled={busy}
-              onClick={() => run("Removing…", removeShown)}
+              onClick={() => {
+                if (busy || !window.confirm("Remove it from all your dives at this site?")) return;
+                run("Removing…", removeShown);
+              }}
             >
               Remove
             </button>
           )}
+          <p role="status">{message}</p>
         </div>
       )}
-      <p role="status">{message}</p>
     </section>
   );
 }
@@ -152,7 +166,7 @@ function Reference({ photo, credit }: { photo: Photo; credit: Credit }) {
   return (
     <figure className="reference">
       {missing ? (
-        <p>Can't load this photo. Check your connection.</p>
+        <p className="reference-missing">Can't load this photo. Check your connection.</p>
       ) : (
         <img
           src={pictureAt(photo.id, "large")}

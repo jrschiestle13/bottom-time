@@ -4,7 +4,7 @@
 
 /* Larger than one's own, since what they show is new. */
 .site-offers {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
   gap: var(--space-3) var(--space-2);
   margin-top: var(--space-2);
 }

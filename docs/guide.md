@@ -74,6 +74,11 @@ side. The watch estimates the route and its length from how you moved, so they c
 The app keeps smaller copies, up to 2,048 pixels wide or high, so keep your originals. It notes when each was taken and drops everything else that the camera
 wrote into the file, such as where it was. Videos can't be added.
 
+**Photos**, at the foot of every page, shows all of them under their dives. **Choose photos** there takes photos of many dives at once and
+sorts them by when they were taken: to the dive during which that was, or up to 15 minutes before or after. You see which go where first, and can choose
+another dive for a group or press a photo to leave it out. If the camera's clock was on the time at home, set how far it was off; the app suggests that when
+it sees it. The photos are then kept with the right time. One that was sent through a chat often has no time any more, so pick its dive by hand.
+
 A dive without photos of your own can have one of its site: **Find a photo** looks at Wikimedia Commons, where anyone can add photos. The one you pick is
 kept in your log, always with its author and licence, and marked as a reference photo. Your other dives at that site show it too.
 

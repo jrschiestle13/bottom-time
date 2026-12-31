@@ -108,3 +108,21 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+.select {
+  position: relative;
+}
+
+.select select {
+  padding-right: var(--space-3);
+  appearance: none;
+}
+
+.select::after {
+  content: "▾";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  translate: 0 -50%;
+  pointer-events: none;
+}

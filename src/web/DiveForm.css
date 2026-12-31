@@ -62,13 +62,19 @@
   display: block;
   width: 100%;
   min-height: var(--touch);
-  padding: var(--space-1) 0;
+  padding-block: var(--space-1);
+  padding-left: 0;
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+}
+
+.field input,
+.field textarea {
+  padding-right: 0;
 }
 
 .field select option {
@@ -82,24 +88,6 @@
 .field .grows {
   field-sizing: content;
   resize: none;
-}
-
-.select {
-  position: relative;
-}
-
-.select select {
-  padding-right: var(--space-3);
-  appearance: none;
-}
-
-.select::after {
-  content: "▾";
-  position: absolute;
-  top: 50%;
-  right: 0;
-  translate: 0 -50%;
-  pointer-events: none;
 }
 
 .field [aria-invalid="true"] {
