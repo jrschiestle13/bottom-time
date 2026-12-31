@@ -173,7 +173,11 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
           </div>
         )}
         {loading.series !== null && !loading.problem && (
-          <Dial {...loading} series={loading.series} isHeld={shownPhoto !== undefined} />
+          <Dial
+            {...loading}
+            series={loading.series}
+            isHeld={own.some(({ id }) => id === shownPhoto)}
+          />
         )}
         <div className="dive-facts">
           {stats.length > 0 && <Table rows={stats} className="stats" />}
