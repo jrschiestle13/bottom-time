@@ -1,5 +1,5 @@
 import type { StoredDive } from "../core/source";
-import type { Photos, Places } from "./api";
+import type { Photos, Places, Training } from "./api";
 
 // The copy of the log on a device, for reading it without a connection. Only an app that was installed
 // keeps one, so looking at the log in a browser on someone else's computer leaves no dives there.
@@ -21,6 +21,7 @@ export interface LogCopy {
   places?: Places;
   /** What is known of them. The pictures aren't kept. */
   photos?: Photos;
+  training?: Training;
 }
 
 /** Keeping a copy is extra: a full disk or a private window mustn't get in the way of anything else. */
@@ -51,11 +52,12 @@ let writing: Promise<unknown> = Promise.resolve();
 
 /** Keeps the log as it is now, and forgets the readings of imports that are gone. */
 export function keepLog(
-  { dives, places, photos }: Omit<Required<LogCopy>, "at">,
+  { dives, places, photos, training }: Omit<Required<LogCopy>, "at">,
   loadedAt: Date,
 ): Promise<unknown> {
   writing = writing.then(async () => {
-    await write(LOG, { at: loadedAt.toISOString(), dives, places, photos } satisfies LogCopy);
+    const at = loadedAt.toISOString();
+    await write(LOG, { at, dives, places, photos, training } satisfies LogCopy);
     await attempt(async () => {
       const cache = await caches.open(DIVES);
       const wanted = new Set([

@@ -89,6 +89,11 @@
   border-top: 1px solid var(--line);
 }
 
+.notice p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .log-notice {
   position: sticky;
   z-index: 1;

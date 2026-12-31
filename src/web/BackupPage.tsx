@@ -1,11 +1,12 @@
 import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
-import { formatDate } from "../core/dates";
+import { dayOfClock, formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
 import { countPhotos } from "../core/photos";
 import { type PlaceGroup, restoreGroups } from "../core/place-groups";
 import { maybeMissing } from "../core/reimport";
 import { shownFields, toDive } from "../core/source";
+import { restoreTraining, type TrainingEntry } from "../core/training";
 import { UddfWriter } from "../core/uddf";
 import {
   addDives,
@@ -14,8 +15,10 @@ import {
   fetchPhotos,
   fetchPlaces,
   fetchSeries,
+  fetchTraining,
   listDives,
   savePlaces,
+  saveTraining,
 } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
@@ -38,6 +41,20 @@ async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
     return "Put back your names for places.";
   } catch (error) {
     return `Your names for places weren't put back. ${messageOf(error)} Choose the file again to try once more.`;
+  }
+}
+
+/** The same for certifications, plans and goals. */
+async function restoreEntries(entries: TrainingEntry[]): Promise<string | undefined> {
+  if (entries.length === 0) return undefined;
+  try {
+    const here = await fetchTraining();
+    const all = restoreTraining(here.entries, entries);
+    if (all.length === here.entries.length) return undefined;
+    await saveTraining(here, all);
+    return "Put back your training.";
+  } catch (error) {
+    return `Your training wasn't put back. ${messageOf(error)} Choose the file again to try once more.`;
   }
 }
 
@@ -72,8 +89,9 @@ export function BackupPage() {
     // Asked for again, in case another device has added something since this page was opened.
     const dives = await fetchEverything();
     const { groups } = await fetchPlaces();
+    const { entries } = await fetchTraining();
     const now = new Date();
-    const content = writeBackup(dives, groups, now);
+    const content = writeBackup(dives, groups, entries, now);
     download([content], "json", now);
     // Better to hear it now than on the day it is needed.
     if ("problem" in readBackup(content)) {
@@ -172,7 +190,8 @@ export function BackupPage() {
       await addDives(backup.dives, (_, ids) => {
         added += ids.length;
       });
-      names = await restoreNames(backup.placeGroups);
+      const told = [await restoreNames(backup.placeGroups), await restoreEntries(backup.training)];
+      names = told.filter(Boolean).join(" ") || undefined;
     } catch (error) {
       if (added === 0) throw error;
       return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
@@ -212,7 +231,7 @@ export function BackupPage() {
         <section>
           <h2>Save a copy</h2>
           <p>
-            One file with every dive and everything recorded about it
+            One file with every dive, everything recorded about it and your training
             {photos.length > 0 && ", except photos"}. Keep it somewhere else.
           </p>
           <button
@@ -325,12 +344,10 @@ const TYPES = { json: "application/json", uddf: "application/xml", zip: "applica
 
 /** Saves a file named after today. */
 function download(content: BlobPart[], ending: keyof typeof TYPES, now: Date, about = "") {
-  const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-  const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
   const url = URL.createObjectURL(new Blob(content, { type: TYPES[ending] }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `bottom-time-${day}${about}.${ending}`;
+  link.download = `bottom-time-${dayOfClock(now)}${about}.${ending}`;
   link.click();
   // The browser needs a moment to start reading it.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

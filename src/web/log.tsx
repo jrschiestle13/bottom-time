@@ -17,6 +17,7 @@ import { type Regroup, regroup } from "../core/match";
 import { type Photo, photosLostWith } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
 import { type StoredDive, toDive } from "../core/source";
+import type { TrainingEntry } from "../core/training";
 import * as api from "./api";
 import { isInstalled, keepLog, readLog } from "./offline";
 import type { Ready } from "./pictures";
@@ -28,6 +29,8 @@ interface Log {
   problem: string | undefined;
   /** The diver's own names for places. */
   groups: PlaceGroup[];
+  /** Certifications, plans and goals, in the order they were added. */
+  training: TrainingEntry[];
   /** Every photo, in the order they were added. */
   photos: Photo[];
   /** Whether there is storage for more. */
@@ -49,6 +52,8 @@ interface Log {
   /** Remembers that two dives that look alike are not the same. */
   markDifferent: (dive: StoredDive, other: StoredDive) => Promise<void>;
   saveGroups: (groups: PlaceGroup[]) => Promise<void>;
+  /** Changes the list as it is once earlier changes are saved. If it changed elsewhere, this is done again on that. */
+  changeTraining: (work: (entries: TrainingEntry[]) => TrainingEntry[]) => Promise<void>;
   addPhoto: (dive: string, ready: Ready) => Promise<void>;
   /** Says which animals are in it, by the names its dive has for them. */
   tagPhoto: (photo: Photo, animals: string[]) => Promise<void>;
@@ -66,6 +71,7 @@ const PATIENCE = 3000;
 const ONLY_COPY = "Can't reach the log, so nothing can be saved. Try again once it's back.";
 
 const NO_PLACES: api.Places = { version: 0, groups: [] };
+const NO_TRAINING: api.Training = { version: 0, entries: [] };
 const NO_PHOTOS: api.Photos = { isOn: false, photos: [] };
 
 const LogContext = createContext<Log | undefined>(undefined);
@@ -75,6 +81,15 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const [dives, setDives] = useState<Dive[]>();
   const [places, setPlaces] = useState(NO_PLACES);
   const [photos, setPhotos] = useState(NO_PHOTOS);
+  const [training, showTraining] = useState(NO_TRAINING);
+  /** The newest, for a change that begins before the page has it. */
+  const newestTraining = useRef(NO_TRAINING);
+  /** One change after the other, since they all save the same list. */
+  const trainingQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const setTraining = useCallback((now: api.Training) => {
+    newestTraining.current = now;
+    showTraining(now);
+  }, []);
   const [problem, setProblem] = useState<string>();
   const [isLoggedOut, setIsLoggedOut] = useState(false);
   const [copyFrom, setCopyFrom] = useState<Date>();
@@ -103,6 +118,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       setDives(copy.dives.map(toDive));
       setPlaces(copy.places ?? NO_PLACES);
       setPhotos(copy.photos ?? NO_PHOTOS);
+      setTraining(copy.training ?? NO_TRAINING);
       setCopyFrom(new Date(copy.at));
       setProblem(undefined);
     };
@@ -111,13 +127,15 @@ export function LogProvider({ children }: { children: ReactNode }) {
       let all: StoredDive[];
       let named: api.Places;
       let pictured: api.Photos;
+      let trained: api.Training;
       let before: number;
       do {
         before = changes.current;
-        [all, named, pictured] = await Promise.all([
+        [all, named, pictured, trained] = await Promise.all([
           api.listDives(mine.signal),
           api.fetchPlaces(mine.signal),
           api.fetchPhotos(mine.signal),
+          api.fetchTraining(mine.signal),
         ]);
       } while (isLatest() && before !== changes.current);
       if (!isLatest()) return;
@@ -126,6 +144,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       setDives(all.map(toDive));
       setPlaces(named);
       setPhotos(pictured);
+      setTraining(trained);
       setCopyFrom(undefined);
       setProblem(undefined);
       loggedOut.current = false;
@@ -140,7 +159,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       clearTimeout(waited);
       if (isLatest()) loading.current = undefined;
     }
-  }, []);
+  }, [setTraining]);
 
   useEffect(() => {
     const listen = () => {
@@ -176,7 +195,8 @@ export function LogProvider({ children }: { children: ReactNode }) {
     if (!dives || have.current !== "log" || !isInstalled()) return;
     let isOutdated = false;
     const keep = async () => {
-      await keepLog({ dives: dives.map(({ stored }) => stored), places, photos }, loadedAt.current);
+      const kept = { dives: dives.map(({ stored }) => stored), places, photos, training };
+      await keepLog(kept, loadedAt.current);
       // So that the browser doesn't clear it to make room.
       await navigator.storage?.persist?.();
       for (const { stored } of oldestFirst(dives).slice(-KEPT).toReversed()) {
@@ -189,7 +209,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     return () => {
       isOutdated = true;
     };
-  }, [dives, places, photos]);
+  }, [dives, places, photos, training]);
 
   const ready = useCallback(async () => {
     const isCopy = () => have.current === "copy";
@@ -226,6 +246,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     () => ({
       dives,
       groups: places.groups,
+      training: training.entries,
       photos: photos.photos,
       canKeepPhotos: photos.isOn,
       problem,
@@ -275,6 +296,21 @@ export function LogProvider({ children }: { children: ReactNode }) {
       saveGroups: async (groups) => {
         setPlaces(await change(() => api.savePlaces(places, groups)));
       },
+      changeTraining: (work) => {
+        const save = async () => {
+          const { current } = newestTraining;
+          setTraining(await api.saveTraining(current, work(current.entries)));
+        };
+        const isChanged = (error: unknown) => error instanceof api.ApiError && error.status === 409;
+        const run = () =>
+          change(save).catch((error) => {
+            if (isChanged(error)) return change(save);
+            throw error;
+          });
+        const done = trainingQueue.current.then(run, run);
+        trainingQueue.current = done;
+        return done;
+      },
       addPhoto: async (dive, { photo: made, small, large }) => {
         const photo = { ...made, dive };
         await change(() => api.savePhoto(photo, small, large));
@@ -308,7 +344,19 @@ export function LogProvider({ children }: { children: ReactNode }) {
         setPhotos((now) => ({ ...now, photos: now.photos.filter(({ id }) => id !== photo.id) }));
       },
     }),
-    [dives, places, photos, problem, isLoggedOut, copyFrom, reload, ready, change],
+    [
+      dives,
+      places,
+      photos,
+      training,
+      problem,
+      isLoggedOut,
+      copyFrom,
+      reload,
+      ready,
+      change,
+      setTraining,
+    ],
   );
 
   return <LogContext value={log}>{children}</LogContext>;

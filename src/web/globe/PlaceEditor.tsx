@@ -5,7 +5,7 @@ import { forgetPlace, othersByDistance, savePlace } from "../../core/place-group
 import { type Part, type Place, positionOf } from "../../core/places";
 import { formatFar } from "../../core/units";
 import type { PageProps } from "../DiveForm";
-import "../DiveForm.css";
+import "../Form.css";
 import { messageOf, useClearOnceBack, useLog } from "../log";
 import { useUnits } from "../units";
 import { nameOf } from "./names";
