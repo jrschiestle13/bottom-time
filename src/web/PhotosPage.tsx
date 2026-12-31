@@ -9,10 +9,11 @@ import { ApiError } from "./api";
 import type { PageProps } from "./DiveForm";
 import { PhotoChooser, PhotoGrid } from "./DivePhotos";
 import { titleOf } from "./facts";
+import { GooglePhotos } from "./GooglePhotos";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import "./PhotosPage.css";
-import { prepare, type Ready } from "./pictures";
+import type { Choice, Ready } from "./pictures";
 
 /** Every photo in the log, under its dive, and adding many at once. */
 export function PhotosPage({ setUnsaved }: PageProps) {
@@ -135,17 +136,29 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     setChosen((all) => all.map(withoutPick));
   };
 
-  const choose = async (files: File[]) => {
+  const choose = async (files: Choice[]) => {
     setBusy(true);
     const known = new Set(
       [...photos, ...chosen.map(({ ready }) => ready.photo)].map(({ id }) => id),
     );
     const unread: string[] = [];
     let already = 0;
+    let stopped: string | undefined;
     for (const [index, file] of files.entries()) {
       setMessage(`Reading ${index + 1} of ${files.length}…`);
-      const ready = await prepare(file).catch(() => undefined);
+      if (file.id && known.has(file.id)) {
+        already++;
+        continue;
+      }
+      let ready: Ready | undefined;
+      try {
+        ready = await file.open();
+      } catch (error) {
+        // It couldn't be fetched, and then neither can the next one.
+        if (error instanceof ApiError) stopped = `${error.message} Choose them again for the rest.`;
+      }
       if (!isHere.current) return;
+      if (stopped) break;
       if (!ready) unread.push(file.name);
       else if (known.has(ready.photo.id)) already++;
       else {
@@ -159,6 +172,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
       [
         already > 0 && `${countPhotos(already)} in your log or in this list already.`,
         unread.length > 0 && `Can't be opened as a photo: ${unread.join(", ")}.`,
+        stopped,
       ]
         .filter(Boolean)
         .join(" "),
@@ -228,6 +242,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
         <PhotoChooser busy={busy} isMain={toAdd.length === 0} onChoose={choose}>
           {chosen.length === 0 ? "Choose photos" : "Choose more photos"}
         </PhotoChooser>
+        <GooglePhotos busy={busy} onChoose={choose} />
         {toAdd.length > 0 && (
           <button
             type="button"

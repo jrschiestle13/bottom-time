@@ -8,23 +8,42 @@ export interface Ready {
   large: Blob;
 }
 
+/** A photo that was chosen, but not read yet. */
+export interface Choice {
+  /** To name it in a message. */
+  name: string;
+  /** Known before it is read only for one that isn't on this device. */
+  id?: string;
+  /** Nothing if it can't be opened. */
+  open: () => Promise<Ready | undefined>;
+}
+
 /** What browsers can open. An iPhone turns its own format into JPEG when it is asked for these. */
 export const PICTURES = "image/jpeg,image/png,image/webp";
 
 /**
  * Makes the two pictures that are kept of a photo. Drawing them anew also drops what the camera wrote into the file,
- * such as where it was. Nothing if the browser can't open it.
+ * such as where it was. Nothing if the browser can't open it. `other` is the same photo in a form that it can, for when
+ * it doesn't know this one, and `name` is what it is known by where it comes from.
  */
-export async function prepare(file: Blob): Promise<Ready | undefined> {
+export async function prepare(
+  file: Blob,
+  { name, other }: { name?: string; other?: () => Promise<Blob> } = {},
+): Promise<Ready | undefined> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const picture = await open(file);
+  const picture = (await open(file)) ?? (other && (await open(await other())));
   if (!picture) return undefined;
   try {
     const large = await draw(picture, SIDES.large);
     const small = await draw(picture, SIDES.small);
     const time = takenAt(bytes);
     const { width, height } = large;
-    const photo = { id: await nameFor(bytes), width, height, ...(time && { takenAt: time }) };
+    const photo = {
+      id: name ?? (await nameFor(bytes)),
+      width,
+      height,
+      ...(time && { takenAt: time }),
+    };
     return { photo, small: small.blob, large: large.blob };
   } finally {
     picture.close();
@@ -64,7 +83,7 @@ const sizeOf = (parts: Uint8Array[] = []) => parts.reduce((sum, { length }) => s
 const open = (file: Blob) => createImageBitmap(file).catch(() => undefined);
 
 /** The same photo always gets the same one, so that adding it twice does nothing. */
-async function nameFor(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+export async function nameFor(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return Array.from(hash.subarray(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

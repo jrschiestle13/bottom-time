@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { CLIENT_ID } from "../src/core/google-photos.ts";
 import { findPhotoStorage } from "./photo-storage.ts";
 
 // Puts Bottom Time on one's own Cloudflare account: see docs/deploying.md.
@@ -20,6 +21,12 @@ if (wrong.length > 0) {
   console.error(
     `Not deployed. Missing or not right: ${names}. See docs/deploying.md for where they go.`,
   );
+  process.exit(1);
+}
+
+// Beside it at Google is a secret, and what is set here can be read by whoever opens the app.
+if (process.env.GOOGLE_CLIENT_ID && !CLIENT_ID.test(process.env.GOOGLE_CLIENT_ID)) {
+  console.error("Not deployed. GOOGLE_CLIENT_ID isn't a client ID. See docs/deploying.md.");
   process.exit(1);
 }
 

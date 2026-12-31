@@ -219,6 +219,8 @@ export const deleteDive = ({ id, version }: Dive) =>
 export interface Photos {
   /** Whether there is storage for them. */
   isOn: boolean;
+  /** How Google knows this deployment, if it was set up to choose from Google Photos. */
+  google?: string;
   photos: Photo[];
 }
 
@@ -238,6 +240,17 @@ export const pictureAt = (id: string, size: PhotoSize) => `/api/photos/${id}/${s
 export async function fetchPicture(id: string): Promise<Blob> {
   const { parts } = await fetchAnswer(pictureAt(id, "large"), { redirect: "manual" });
   return new Blob(parts, { type: "image/jpeg" });
+}
+
+/** A photo that was picked in Google Photos, by way of our server. */
+export async function fetchPicked(url: string, token: string): Promise<Blob> {
+  const { parts } = await fetchAnswer("/api/google-photos", {
+    method: "POST",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, token }),
+  });
+  return new Blob(parts);
 }
 
 /** Every dive with everything recorded about it, for a backup. */

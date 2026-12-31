@@ -5,8 +5,9 @@ import { countPhotos, type Photo, photosOf } from "../core/photos";
 import { pictureAt } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePhotos.css";
+import { GooglePhotos } from "./GooglePhotos";
 import { messageOf, useLog } from "./log";
-import { PICTURES, prepare } from "./pictures";
+import { type Choice, PICTURES, prepare } from "./pictures";
 
 /** The photos of a dive, and adding more. Not there if there are none and nowhere to keep any. */
 export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
@@ -25,7 +26,7 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
 
   if (!canKeepPhotos && photos.length === 0) return null;
 
-  const add = async (files: File[]) => {
+  const add = async (files: Choice[]) => {
     setBusy(true);
     setUnsaved("Leave while photos are being added? Those not reached yet won't be.");
     const [already, unread]: [string[], string[]] = [[], []];
@@ -36,9 +37,9 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
       for (const [index, file] of files.entries()) {
         if (!isHere.current) return;
         setMessage(`Adding ${index + 1} of ${files.length}…`);
-        const ready = await prepare(file);
+        const ready = file.id && known.has(file.id) ? "already" : await file.open();
         if (!ready) unread.push(file.name);
-        else if (known.has(ready.photo.id)) already.push(file.name);
+        else if (ready === "already" || known.has(ready.photo.id)) already.push(file.name);
         else {
           await addPhoto(dive.id, ready);
           known.add(ready.photo.id);
@@ -72,12 +73,15 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
           <PhotoChooser busy={busy} onChoose={add}>
             Add photos
           </PhotoChooser>
+          <GooglePhotos busy={busy} onChoose={add} />
           <p role="status">{message}</p>
         </div>
       )}
     </section>
   );
 }
+
+const fromFile = (file: File): Choice => ({ name: file.name, open: () => prepare(file) });
 
 /** The button that asks for photos on this device. */
 export function PhotoChooser({
@@ -88,7 +92,7 @@ export function PhotoChooser({
 }: {
   busy: boolean;
   isMain?: boolean;
-  onChoose: (files: File[]) => void;
+  onChoose: (files: Choice[]) => void;
   children: string;
 }) {
   const chooser = useRef<HTMLInputElement>(null);
@@ -113,7 +117,7 @@ export function PhotoChooser({
           const files = [...(event.target.files ?? [])];
           // So that choosing the same ones again counts as a change.
           event.target.value = "";
-          if (files.length > 0) onChoose(files);
+          if (files.length > 0) onChoose(files.map(fromFile));
         }}
       />
     </>

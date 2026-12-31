@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare } from "miniflare";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedDive } from "../core/backup";
 import type { Regroup } from "../core/match";
 import { MOST_PHOTO_BYTES, type Photo, photoHead } from "../core/photos";
@@ -610,5 +610,39 @@ describe("photos", () => {
     const answer = await worker.fetch(new Request("https://log.test/api/photos"), without);
     expect(await answer.json()).toEqual({ isOn: false, photos: [] });
     expect((await put(about("one", "reef"), { to: without })).status).toBe(503);
+  });
+});
+
+describe("photos picked in Google Photos", () => {
+  const ask = (url: string) => call("POST", "/api/google-photos", { url, token: "the-key" });
+  const google = vi.fn<typeof fetch>();
+  beforeEach(() => vi.stubGlobal("fetch", google.mockReset()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are fetched with the key, and not kept by the browser", async () => {
+    google.mockResolvedValue(new Response("a photo"));
+    const answer = await ask("https://lh3.googleusercontent.com/one=d");
+    expect(await answer.text()).toBe("a photo");
+    expect(answer.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(answer.headers.get("Cache-Control")).toBe("no-store");
+    expect(google).toHaveBeenCalledWith("https://lh3.googleusercontent.com/one=d", {
+      headers: { Authorization: "Bearer the-key" },
+      redirect: "manual",
+    });
+  });
+
+  it("come from nowhere else", async () => {
+    expect((await ask("https://example.com/one=d")).status).toBe(400);
+    expect(google).not.toHaveBeenCalled();
+    google.mockResolvedValue(Response.redirect("https://example.com/", 302));
+    expect((await ask("https://lh3.googleusercontent.com/one=d")).status).toBe(502);
+    expect(google).toHaveBeenCalledTimes(1);
+  });
+
+  it("are only offered where that was set up", async () => {
+    const photos = async (more: Partial<Env>) =>
+      (await worker.fetch(new Request("https://log.test/api/photos"), { ...env, ...more })).json();
+    expect(await photos({})).not.toHaveProperty("google");
+    expect(await photos({ GOOGLE_CLIENT_ID: "an-id" })).toMatchObject({ google: "an-id" });
   });
 });

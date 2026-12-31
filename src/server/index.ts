@@ -2,6 +2,7 @@ import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
+import { pictureSchema } from "../core/google-photos";
 import { regroupSchema } from "../core/match";
 import { MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
 import { placeGroupsSchema } from "../core/place-groups";
@@ -16,6 +17,7 @@ import {
   replaceSource,
   updateDive,
 } from "./dives";
+import { getPicked } from "./google-photos";
 import { isLoggedIn, type LoginEnv } from "./login";
 import { addPhoto, clearAway, deletePhoto, getPicture, listPhotos, type Refusal } from "./photos";
 import { getPlaces, setPlaces } from "./places";
@@ -24,6 +26,8 @@ export interface Env extends LoginEnv {
   DB: D1Database;
   /** Not every account has it: see docs/architecture.md. */
   PHOTOS?: R2Bucket;
+  /** Optional: how Google knows this deployment, to choose from Google Photos. See docs/deploying.md. */
+  GOOGLE_CLIENT_ID?: string;
 }
 
 /** Far more than any typed dive needs. */
@@ -108,10 +112,11 @@ const REFUSALS: Record<Refusal, [status: number, message: string]> = {
 };
 
 async function routePhotos(request: Request, env: Env, path: string): Promise<Response> {
-  const { DB, PHOTOS } = env;
+  const { DB, PHOTOS, GOOGLE_CLIENT_ID } = env;
   if (path === "") {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
-    return jsonText(`{"isOn":${PHOTOS !== undefined},"photos":${await listPhotos(DB)}}`);
+    const google = GOOGLE_CLIENT_ID ? `"google":${JSON.stringify(GOOGLE_CLIENT_ID)},` : "";
+    return jsonText(`{"isOn":${PHOTOS !== undefined},${google}"photos":${await listPhotos(DB)}}`);
   }
   const [, id, size] = path.match(/^\/([\w-]{1,64})(?:\/(small|large))?$/) ?? [];
   if (!id) throw new HttpError(404, "There is nothing here.");
@@ -192,6 +197,19 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (/^\/api\/photos(\/|$)/.test(pathname)) {
     return routePhotos(request, env, pathname.slice("/api/photos".length));
+  }
+
+  if (pathname === "/api/google-photos") {
+    if (request.method !== "POST") throw new HttpError(405, "That can't be done here.");
+    const picture = await getPicked(await readBody(request, pictureSchema));
+    if (!picture) throw new HttpError(502, "Google Photos didn't give this photo.");
+    return new Response(picture, {
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        ...PRIVATE,
+      },
+    });
   }
 
   const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];
