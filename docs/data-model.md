@@ -138,13 +138,13 @@ copied. Its two pictures are in R2.
   time in minutes only, so the seconds come from the key of the import. If another time was typed for the dive, that moves the readings by whole
   or half hours if it is within 5 minutes of that, as for a watch on the time of another zone. Any other difference is taken for a guess, and
   the watch's time holds. So a photo can be put at the wrong moment if two zones are 15 or 45 minutes apart.
-- **A reference photo of a site** is one too, with a `credit`: its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
+- **A reference photo of a site** is one too, with a `credit`. None can be added any more, but those that were stay, and backups with them can be put back. The credit is its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
   chosen on, and every dive at that site without photos of the diver's own shows it, while the dive it was chosen on always does. That site is
   the same if it has the same name and is less than 1 km away. If one of the positions is missing, it has to be in the same recorded place and not in another country; a
   country alone doesn't tell (`src/core/site-photo.ts`). 1 km is more than for one site on the map, because the name has to be the same here too. It goes with that dive, since a site isn't a record of its own, and stays with it when the site of
   that dive is changed.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
-  two sites can have the same, and choosing it again puts a new copy in the place of the old one.
+  two sites can have the same.
 - **The pictures of a photo never change.** They can only be added and deleted. What can change is which animals it is tagged with.
 - **`animals` has names, as the dive has them under Seen** (`src/core/animals.ts`). What was seen is up to the dive, so tagging another
   animal adds it there first, and a tag counts only while the dive that has the photo lists that animal. If its name is corrected there, the photo
