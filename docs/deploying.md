@@ -100,6 +100,17 @@ one of the three values is missing or looks wrong. It can't see whether the logi
 Open `https://bottom-time.<that name>.workers.dev` in a private window. You should have to log in first. If the app opens
 without that, go back to step 3. Even then your dives aren't shown, because the server checks the login too.
 
+## Storage for photos
+
+Optional, and not used by the app yet: photos on dives are being built. They go in R2, Cloudflare's storage for files, which is
+[free up to 10 GB](https://developers.cloudflare.com/r2/pricing/) and costs money beyond that. Everything else works without.
+
+1. In the dashboard, open **Storage & databases → R2 → Overview** and complete the checkout.
+2. Set a budget alert of $1 under **Manage Account → Billing → Billable Usage**. It sends an email, and doesn't stop anything.
+3. Run `npm run deploy` again. It makes a private bucket called `bottom-time-photos`, and says so.
+
+If it says "Without photos" instead, R2 is off or your token isn't allowed to use it.
+
 ## Updating
 
 ```bash
@@ -124,8 +135,8 @@ for yours, **fork the repository** and give your fork credentials for your accou
 1. Do steps 2 to 4 above. Without a computer at hand, you can make the database in the dashboard too: **D1 SQL
    database → Create Database**, with the name `bottom-time`. Its page shows the ID.
 2. At Cloudflare, make an API token under **Manage account → Account API tokens → Create Token**, for only your account.
-   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. Nothing else: the app doesn't use R2 yet, for
-   example, which can cost money.
+   Give it the role **Admin** for **Workers**, across all Workers, and **D1: Edit**. For [photos](#storage-for-photos), add **Workers R2
+   Storage: Edit**. Nothing else.
    According to Cloudflare, only Admin can make a Worker that isn't there yet. Once the app is online, change it to
    **Editor** for the Worker `bottom-time` alone, which should be enough from then on.
 3. In your fork, under **Settings → Environments**, make an environment `production`, or open it if it is there already.

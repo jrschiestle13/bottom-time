@@ -41,7 +41,7 @@ The files of the app itself are public anyway, being in this repository.
 
 One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
 in front of everything. Original import files are compressed and kept in D1 too, split across rows if
-one passes the 2 MB row limit. Photos will need R2, which is **not turned on** and not used yet:
+one passes the 2 MB row limit. Photos go in R2, where the account has it. Nothing uses it yet:
 see [Photos](#photos-planned).
 
 A server is worth having because the log must be reachable from both a computer and a phone, and
@@ -66,8 +66,10 @@ From Cloudflare's documentation, December 2026:
 
 ### Photos (planned)
 
-The owner chose this in December 2026. It waits until they have turned on R2, and until then nothing in the app may
-depend on it, since a Worker can't be deployed with storage that isn't there. The steps are in issue #18.
+The owner chose this in December 2026. A Worker can't be deployed with storage that isn't there, and not everyone with a copy
+has R2, which has a checkout of its own. So every deploy first looks for the bucket and makes it if needed
+(`tools/photo-storage.ts`). Without R2, or without the right to use it, the app goes online without photos, and says so.
+If it can't tell, it stops, so that a passing fault never takes photos offline. The app must work without `env.PHOTOS`.
 
 - **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and a small one
   for lists. The originals stay where they are, such as on the phone. No video.
@@ -80,7 +82,7 @@ depend on it, since a Worker can't be deployed with storage that isn't there. Th
 
 ### Deploying
 
-By hand, `npm run deploy` builds, updates the database and uploads, in that order.
+By hand, `npm run deploy` looks for the storage for photos, builds, updates the database and uploads, in that order.
 
 This repository's `main` goes to the maintainer's own copy, and only there. Someone who wants that for
 their copy makes a fork. The job `deploy` in `.github/workflows/ci.yml` runs the same command after the checks, and does nothing

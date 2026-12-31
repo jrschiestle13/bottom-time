@@ -5,10 +5,15 @@ const SETTINGS = {
   LOGIN_TEAM: "divers",
   LOGIN_AUDIENCE: "this-deployment",
 };
-const NOTHING = { BOTTOM_TIME_DATABASE_ID: "", LOGIN_TEAM: "", LOGIN_AUDIENCE: "" };
+const NOTHING = {
+  BOTTOM_TIME_DATABASE_ID: "",
+  LOGIN_TEAM: "",
+  LOGIN_AUDIENCE: "",
+  PHOTO_STORAGE: "",
+};
 
 /** What is built with these settings, also if this computer has a `.env.local`. */
-async function workerFor(mode: string, settings: Partial<typeof SETTINGS>) {
+async function workerFor(mode: string, settings: Partial<typeof NOTHING>) {
   for (const [name, value] of Object.entries({ ...NOTHING, ...settings })) vi.stubEnv(name, value);
   vi.resetModules();
   const { default: config } = await import("../cloudflare.config");
@@ -33,9 +38,15 @@ describe("what gets built", () => {
     for (const name of Object.keys(SETTINGS)) {
       const worker = await workerFor("production", { ...SETTINGS, [name]: "" });
       expect(worker.workersDev).toBe(false);
-      expect(Object.keys(worker.env)).toEqual(["DB"]);
+      expect(Object.keys(worker.env)).toEqual(["DB", "PHOTOS"]);
       expect(worker.env.DB.id).toMatch(/^00000000-/);
     }
+  });
+
+  it("has storage for photos only where the deploy found it", async () => {
+    expect((await workerFor("production", SETTINGS)).env).not.toHaveProperty("PHOTOS");
+    const worker = await workerFor("production", { ...SETTINGS, PHOTO_STORAGE: "on" });
+    expect(worker.env.PHOTOS).toEqual({ type: "r2", name: "bottom-time-photos" });
   });
 
   it("only has the login off on one's own computer, away from the real database", async () => {
