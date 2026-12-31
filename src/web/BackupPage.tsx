@@ -97,7 +97,14 @@ export function BackupPage() {
   };
 
   const putPhotosBack = async (files: File[]) => {
-    const result: Restored = { added: 0, already: 0, homeless: 0, damaged: 0, other: 0 };
+    const result: Restored = {
+      added: 0,
+      already: 0,
+      homeless: 0,
+      damaged: 0,
+      uncredited: 0,
+      other: 0,
+    };
     let stopped: string | undefined;
     try {
       const { photos, dives } = await fetchLog();
@@ -107,13 +114,15 @@ export function BackupPage() {
     } catch (error) {
       stopped = `Then it stopped. ${messageOf(error)} Choose the files again to add the rest.`;
     }
-    const { added, already, homeless, damaged, other } = result;
+    const { added, already, homeless, damaged, uncredited, other } = result;
     return [
       `Added ${countPhotos(added)}.`,
       already > 0 && `${already} already here.`,
       homeless > 0 &&
         `${homeless} not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first.`,
       damaged > 0 && `${damaged} can't be opened.`,
+      uncredited > 0 &&
+        `${uncredited} not added, because the file doesn't say who took ${uncredited === 1 ? "it" : "them"}.`,
       other > 0 && `Not a backup of photos: ${other} of the ${files.length} files you chose.`,
       stopped,
     ]

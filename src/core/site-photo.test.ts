@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DiveFields } from "./dive";
-import { commonsPage, isSameSite, licencePage, readOffers } from "./site-photo";
+import { commonsPage, licencePage, readOffers, shareSitePhoto } from "./site-photo";
 import { toDive } from "./source";
 
 const dive = (id: string, fields: DiveFields) => toDive({ id, version: 1, fields, sources: [] });
@@ -9,20 +9,29 @@ describe("dives at one site", () => {
   const reef = dive("a", { siteName: "House Reef", place: "Dahab" });
 
   it("have its name and are close together, or in the same place", () => {
-    expect(isSameSite(reef, dive("b", { siteName: "house reef", place: "DAHAB" }))).toBe(true);
-    expect(isSameSite(reef, dive("b", { siteName: "House Reef", place: "Alor" }))).toBe(false);
-    expect(isSameSite(reef, dive("b", { siteName: "House Reef" }))).toBe(false);
-    expect(isSameSite(reef, dive("b", { siteName: "Canyon", place: "Dahab" }))).toBe(false);
+    expect(shareSitePhoto(reef, dive("b", { siteName: "house reef", place: "DAHAB" }))).toBe(true);
+    expect(shareSitePhoto(reef, dive("b", { siteName: "House Reef", place: "Alor" }))).toBe(false);
+    expect(shareSitePhoto(reef, dive("b", { siteName: "House Reef" }))).toBe(false);
+    expect(shareSitePhoto(reef, dive("b", { siteName: "Canyon", place: "Dahab" }))).toBe(false);
     const at = (id: string, latitude: number) =>
       dive(id, { siteName: "House Reef", place: "Dahab", latitude, longitude: 34.5 });
-    expect(isSameSite(at("a", 28.5), at("b", 28.505))).toBe(true);
-    expect(isSameSite(at("a", 28.5), at("b", 28.6))).toBe(false);
+    expect(shareSitePhoto(at("a", 28.5), at("b", 28.505))).toBe(true);
+    expect(shareSitePhoto(at("a", 28.5), at("b", 28.6))).toBe(false);
+  });
+
+  it("aren't told by their country, unless it differs", () => {
+    const inEgypt = (id: string) => dive(id, { siteName: "House Reef", country: "Egypt" });
+    expect(shareSitePhoto(inEgypt("a"), inEgypt("b"))).toBe(false);
+    const cruz = (id: string, country?: string) =>
+      dive(id, { siteName: "House Reef", place: "Santa Cruz", country });
+    expect(shareSitePhoto(cruz("a", "Ecuador"), cruz("b", "Philippines"))).toBe(false);
+    expect(shareSitePhoto(cruz("a", "Ecuador"), cruz("b"))).toBe(true);
   });
 
   it("aren't guessed when the site isn't recorded", () => {
     const unnamed = dive("a", { place: "Dahab" });
-    expect(isSameSite(unnamed, dive("b", { place: "Dahab" }))).toBe(false);
-    expect(isSameSite(unnamed, unnamed)).toBe(true);
+    expect(shareSitePhoto(unnamed, dive("b", { place: "Dahab" }))).toBe(false);
+    expect(shareSitePhoto(unnamed, unnamed)).toBe(true);
   });
 });
 
@@ -64,15 +73,16 @@ describe("photos from Wikimedia Commons", () => {
     expect(read(page({ License: "cc0", Artist: "A" }, { url: "https://example.com/a" }))).toEqual(
       [],
     );
+    expect(() => readOffers({ error: { code: "ratelimited" } })).toThrow();
     for (const answer of [undefined, {}, { query: { pages: "no" } }, { query: { pages: [7] } }]) {
       expect(readOffers(answer)).toEqual([]);
     }
   });
 
   it("reads the author from the page's HTML", () => {
-    const Artist = '<a href="//x" title="a>b">Ana &amp; Bo</a>&nbsp;<b>&#214;st</b>';
-    const [found] = read(page({ License: "cc0", Artist: Artist.replace('title="a>b"', "") }));
-    expect(found?.credit.by).toBe("Ana & Bo Öst");
+    const Artist = '<a href="//x" title="a>b">Ana &amp; Bo O&#x27;Neil</a>&nbsp;<b>&#214;st</b>';
+    const [found] = read(page({ License: "cc0", Artist }));
+    expect(found?.credit.by).toBe("Ana & Bo O'Neil Öst");
     const named = read(page({ License: "cc0", Artist, Attribution: "Ana / Commons" }));
     expect(named[0]?.credit.by).toBe("Ana / Commons");
   });

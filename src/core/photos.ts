@@ -110,7 +110,7 @@ export const countPhotos = (photos: number) => `${photos} ${photos === 1 ? "phot
 
 /** The file in a backup that says whose the reference photos in it are. */
 export const CREDITS = "Reference photos.json";
-const creditsSchema = z.record(idSchema, creditSchema);
+const creditsSchema = z.record(z.string(), z.unknown());
 
 /** By the id of the photo. */
 export const writeCredits = (photos: Photo[]) =>
@@ -122,7 +122,13 @@ export const writeCredits = (photos: Photo[]) =>
 
 export function readCredits(text: string): Map<string, Credit> {
   try {
-    return new Map(Object.entries(creditsSchema.parse(JSON.parse(text))));
+    const said = Object.entries(creditsSchema.parse(JSON.parse(text)));
+    return new Map(
+      said.flatMap(([id, value]) => {
+        const credit = creditSchema.safeParse(value);
+        return credit.success ? [[id, credit.data] as const] : [];
+      }),
+    );
   } catch {
     return new Map();
   }

@@ -1,6 +1,7 @@
 import type { Dive } from "../core/dive";
 import {
   CREDITS,
+  type Credit,
   fileNameOf,
   MOST_PHOTO_BYTES,
   type Photo,
@@ -9,6 +10,7 @@ import {
   writeCredits,
 } from "../core/photos";
 import { idsOf } from "../core/places";
+import { referencesFor } from "../core/site-photo";
 import { bytesOf, readZip, type ZipEntry, ZipWriter } from "../core/zip";
 import { ApiError, fetchPicture } from "./api";
 import { prepareAgain, type Ready } from "./pictures";
@@ -87,12 +89,19 @@ interface Found {
 }
 
 /** The photos in these files: ZIP files, or photos that were taken out of one. */
-async function find(files: File[]): Promise<{ found: Found[]; other: number }> {
+async function find(
+  files: File[],
+): Promise<Pick<Restored, "other" | "uncredited"> & { found: Found[] }> {
   const found: Found[] = [];
   let other = 0;
+  let uncredited = 0;
   for (const file of files) {
     const single = readFileName(file.name);
-    if (single && !single.isReference) {
+    if (single?.isReference) {
+      uncredited++;
+      continue;
+    }
+    if (single) {
       found.push({ known: single.known, open: async () => file });
       continue;
     }
@@ -104,25 +113,30 @@ async function find(files: File[]): Promise<{ found: Found[]; other: number }> {
       const part = file.slice(...(await bytesOf(entry, read)));
       return entry.isPacked ? unpacked(part) : part;
     };
-    const list = entries?.find(({ name }) => name.split("/").at(-1) === CREDITS);
-    const text =
-      list &&
-      (await opened(list).then(
+    // More than one if several backups were packed together.
+    const credits = new Map<string, Credit>();
+    for (const entry of entries ?? []) {
+      if (entry.name.split("/").at(-1) !== CREDITS) continue;
+      const text = await opened(entry).then(
         (part) => part.text(),
         () => "",
-      ));
-    const credits = readCredits(text ?? "");
+      );
+      for (const [id, credit] of readCredits(text)) credits.set(id, credit);
+    }
     for (const entry of entries ?? []) {
       const named = readFileName(entry.name);
       if (!named) continue;
       const credit = named.isReference ? credits.get(named.known.id) : undefined;
       // It may not be shown without.
-      if (named.isReference && !credit) continue;
+      if (named.isReference && !credit) {
+        uncredited++;
+        continue;
+      }
       const known = { ...named.known, ...(credit && { credit }) };
       found.push({ known, open: () => opened(entry) });
     }
   }
-  return { found, other };
+  return { found, other, uncredited };
 }
 
 /** Up to a limit, since a small file can unpack to a huge one. */
@@ -147,6 +161,8 @@ export interface Restored {
   /** Their dive isn't in the log. */
   homeless: number;
   damaged: number;
+  /** Reference photos in a file that doesn't say who made them. */
+  uncredited: number;
   /** Files that aren't a backup of photos. */
   other: number;
 }
@@ -160,15 +176,19 @@ export async function restorePhotos(
   result: Restored,
   tell: (done: number, all: number) => void,
 ): Promise<void> {
-  const { found, other } = await find(files);
-  result.other = other;
+  const { found, other, uncredited } = await find(files);
+  Object.assign(result, { other, uncredited });
   const here = new Set(photos.map(({ id }) => id));
-  const known = new Set(dives.flatMap(idsOf));
+  const references = photos.filter(({ credit }) => credit);
+  const diveOf = new Map(dives.flatMap((one) => idsOf(one).map((id) => [id, one] as const)));
   for (const [index, photo] of found.entries()) {
     tell(index, found.length);
     const { dive, ...rest } = photo.known;
-    if (here.has(rest.id)) result.already++;
-    else if (!known.has(dive)) result.homeless++;
+    const place = diveOf.get(dive);
+    // A site has one reference photo. The one in the log was chosen later.
+    const isReplaced = rest.credit && place && referencesFor(place, dives, references).length > 0;
+    if (here.has(rest.id) || isReplaced) result.already++;
+    else if (!place) result.homeless++;
     else {
       const ready = await photo
         .open()

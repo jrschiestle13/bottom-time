@@ -1,26 +1,33 @@
 import type { Dive } from "./dive";
-import { placeOf, plain } from "./logbook";
+import { plain } from "./logbook";
+import { object as asObject } from "./loose";
 import { type Credit, creditSchema, type Photo } from "./photos";
 import { distanceKm, idsOf, positionOf } from "./places";
 
-/** Two positions given for a site of one name can be this far apart. Another "House Reef" is usually further. */
+/**
+ * Two positions given for a site of one name can be this far apart. That is more than on the map (`SAME_SITE_KM`), as one
+ * may be from the boat and one picked by hand. Another "House Reef" is usually further.
+ */
 const NEAR_KM = 1;
 
-/** Whether two dives were at one site, as far as can be told. */
-export function isSameSite(a: Dive, b: Dive): boolean {
+/** Whether a photo of the site of one dive also shows that of another, as far as can be told. */
+export function shareSitePhoto(a: Dive, b: Dive): boolean {
   if (a.id === b.id) return true;
-  if (!a.siteName || !b.siteName || plain(a.siteName) !== plain(b.siteName)) return false;
+  const isSame = (one?: string, other?: string) =>
+    one !== undefined && other !== undefined && plain(one) === plain(other);
+  if (!isSame(a.siteName, b.siteName)) return false;
   const [here, there] = [positionOf(a), positionOf(b)];
   if (here && there) return distanceKm(here, there) < NEAR_KM;
-  const [place, other] = [placeOf(a), placeOf(b)];
-  return place !== undefined && other !== undefined && plain(place) === plain(other);
+  // A country alone isn't enough, since it can have many a "House Reef".
+  const isElsewhere = a.country && b.country && !isSame(a.country, b.country);
+  return !isElsewhere && isSame(a.place, b.place);
 }
 
 /** The reference photos chosen for the site of a dive, on this dive or another one there. The newest choice is last. */
 export function referencesFor(dive: Dive, dives: Dive[], photos: Photo[]): Photo[] {
   const references = photos.filter(({ credit }) => credit);
   if (references.length === 0) return [];
-  const ids = new Set(dives.filter((other) => isSameSite(dive, other)).flatMap(idsOf));
+  const ids = new Set(dives.filter((other) => shareSitePhoto(dive, other)).flatMap(idsOf));
   return references.filter((photo) => ids.has(photo.dive));
 }
 
@@ -68,13 +75,14 @@ export const commonsSearch = (query: string) =>
     iiextmetadatalanguage: "en",
   })}`;
 
-type Loose = Record<string, unknown>;
-const object = (value: unknown): Loose =>
-  typeof value === "object" && value !== null ? (value as Loose) : {};
+const object = (value: unknown) => asObject(value) ?? {};
 
 /** Reads its answer. Photos that say no author, or no licence that allows showing them here, are left out. */
 export function readOffers(answer: unknown): Offer[] {
-  const { pages } = object(object(answer).query);
+  const { query, error } = object(answer);
+  // Such as that it is asked too much. It says that with a status of 200.
+  if (error) throw new Error("Commons refused.");
+  const { pages } = object(query);
   if (!Array.isArray(pages)) return [];
   return pages
     .map(object)
@@ -115,12 +123,16 @@ const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', n
 /** The words of a piece of HTML. It is only ever shown as text. */
 function plainText(html: unknown): string {
   if (typeof html !== "string") return "";
-  return html
-    .replace(/<style.*?<\/style>/gs, "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&(?:#(\d{1,6})|(\w+));/g, (whole, code, name) =>
-      code ? String.fromCodePoint(Number(code)) : (NAMED[name] ?? whole),
-    )
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    html
+      .replace(/<style.*?<\/style>/gs, "")
+      // What is in quotes can hold a ">" too.
+      .replace(/<(?:"[^"]*"|'[^']*'|[^>"'])*>/g, " ")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&(?:#(\d{1,6}|x[\da-f]{1,5})|(\w+));/gi, (whole, code, name) =>
+        code ? String.fromCodePoint(Number(code.replace(/^x/i, "0x"))) : (NAMED[name] ?? whole),
+      )
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }

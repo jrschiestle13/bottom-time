@@ -17,6 +17,7 @@ export function Lookup<Answer>({
   action,
   ask,
   hint,
+  nothing = "Nothing by that name. Try another one.",
   onLook,
   autoFocus,
   buttons,
@@ -31,6 +32,8 @@ export function Lookup<Answer>({
   ask: (query: string) => Promise<Answer[]>;
   /** What to do with the answers. */
   hint: string;
+  /** What to say when there are none. */
+  nothing?: string;
   onLook?: () => void;
   autoFocus?: boolean;
   buttons?: ReactNode;
@@ -61,7 +64,7 @@ export function Lookup<Answer>({
     let said = `${service} can't be reached. Try again in a moment.`;
     try {
       answer = await ask(query.trim());
-      said = answer.length > 0 ? hint : "Nothing by that name. Try another one.";
+      said = answer.length > 0 ? hint : nothing;
     } catch {}
     if (turn !== latest.current) return;
     setFound(answer);

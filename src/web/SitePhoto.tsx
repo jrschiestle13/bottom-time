@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { Dive } from "../core/dive";
-import type { Photo } from "../core/photos";
-import { photosOf } from "../core/photos";
+import { type Credit, type Photo, photosOf } from "../core/photos";
+import { idsOf } from "../core/places";
 import {
   commonsPage,
   commonsSearch,
@@ -17,16 +17,21 @@ import { prepare } from "./pictures";
 import "./Reference.css";
 import "./SitePhoto.css";
 
-/** Someone else's photo of the site, for a dive without photos of the diver's own. */
+/**
+ * Someone else's photo of the site, for a dive without photos of the diver's own. One that was chosen on this very dive
+ * stays until it is removed.
+ */
 export function SitePhoto({ dive }: { dive: Dive }) {
   const { dives = [], photos, canKeepPhotos, addPhoto, removePhoto } = useLog();
   const [choosing, setChoosing] = useState(false);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const references = referencesFor(dive, dives, photos);
-  const shown = references.at(-1);
-  if (!shown && (!canKeepPhotos || photosOf(dive, photos).length > 0)) return null;
+  const hasOwn = photosOf(dive, photos).length > 0;
+  const shown = referencesFor(dive, dives, photos)
+    .filter((photo) => !hasOwn || idsOf(dive).includes(photo.dive))
+    .at(-1);
+  if (!shown && (!canKeepPhotos || hasOwn)) return null;
 
   const run = async (doing: string, work: () => Promise<void>) => {
     if (busy) return;
@@ -43,8 +48,9 @@ export function SitePhoto({ dive }: { dive: Dive }) {
     }
     setBusy(false);
   };
-  const removeAll = async () => {
-    for (const photo of references) await removePhoto(photo);
+  /** Only the one shown. An older one can be of a site that this dive is only taken for, because it says less. */
+  const removeShown = async () => {
+    if (shown) await removePhoto(shown);
   };
   const choose = ({ credit, picture }: Offer) =>
     run("Saving…", async () => {
@@ -53,7 +59,8 @@ export function SitePhoto({ dive }: { dive: Dive }) {
       const { width, height } = ready.photo;
       const photo = { id: crypto.randomUUID(), width, height, credit };
       await addPhoto(dive.id, { ...ready, photo });
-      await removeAll();
+      // It is shown from now on in any case. An old one that can't be deleted now only takes room.
+      await removeShown().catch(() => {});
     });
 
   return (
@@ -70,6 +77,7 @@ export function SitePhoto({ dive }: { dive: Dive }) {
           action="Look up"
           ask={async (query) => readOffers(await askFor(commonsSearch(query)))}
           hint="Pick one that shows the site. Anyone can add photos there, so look closely."
+          nothing="No photos that may be shown here. Try other words."
           onLook={() => setMessage(undefined)}
           autoFocus
           buttons={
@@ -125,7 +133,7 @@ export function SitePhoto({ dive }: { dive: Dive }) {
               type="button"
               className="button"
               aria-disabled={busy}
-              onClick={() => run("Removing…", removeAll)}
+              onClick={() => run("Removing…", removeShown)}
             >
               Remove
             </button>
@@ -138,7 +146,7 @@ export function SitePhoto({ dive }: { dive: Dive }) {
 }
 
 /** Never without its credit, and never looking like the diver's own. */
-function Reference({ photo, credit }: { photo: Photo; credit: NonNullable<Photo["credit"]> }) {
+function Reference({ photo, credit }: { photo: Photo; credit: Credit }) {
   const [missing, setMissing] = useState(false);
   const licence = licencePage(credit);
   return (

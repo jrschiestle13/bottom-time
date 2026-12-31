@@ -198,6 +198,12 @@ an import can be previewed before anything is saved.
 - Its rules want to know which app asks, so here the browser does send the app's address (as `Referer` and `Origin`).
 - **An answer moves the map, and no more.** The pin only counts at once if the answer is a single spot, not an area.
 
+### Photos of dive sites
+
+- **Looking for one** sends what is in the search field to `commons.wikimedia.org`, and the app's address with it (as `Origin`).
+  That happens only when the button is pressed. The field starts as the site's name.
+- **The pictures to choose from** come straight from `upload.wikimedia.org`. The chosen one is copied from there once and kept.
+
 ### Wildlife
 
 - **Looking up a species** sends what is in the search field to `api.inaturalist.org`, and the app's address

@@ -11,6 +11,7 @@ import { type Credit, readPhoto } from "../core/photos";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
 import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
+import { ZipWriter } from "../core/zip";
 import { App } from "./App";
 import type { Photos, Places } from "./api";
 import { fakeCaches } from "./fake-caches";
@@ -2319,6 +2320,21 @@ describe("a reference photo of a dive site", () => {
     expect(screen.queryByText("Photo of the site")).toBeNull();
   });
 
+  it("shows on a dive with photos of one's own only if it was chosen there", async () => {
+    const own = (of: string) => ({ id: `own-${of}`, dive: of, width: 1, height: 1 });
+    photos.photos = [
+      { ...own("reef"), id: "ref", ...(credit && { credit }) },
+      own("reef"),
+      own("again"),
+    ];
+    open("/dives/reef");
+    expect(await screen.findByText(/^Reference photo/)).toBeTruthy();
+    cleanup();
+    open("/dives/again");
+    await screen.findByRole("button", { name: /^1 of 1/ });
+    expect(screen.queryByText("Photo of the site")).toBeNull();
+  });
+
   it("is in the backup with its credit", async () => {
     const photo = { id: "ref", dive: "reef", width: 2048, height: 1365, ...(credit && { credit }) };
     photos.photos = [photo];
@@ -2343,5 +2359,39 @@ describe("a reference photo of a dive site", () => {
     fireEvent.change(screen.getByLabelText("Files with photos"), { target: { files: [zip] } });
     expect(await screen.findByText("Added 1 photo.")).toBeTruthy();
     expect(photos.photos).toEqual([photo]);
+
+    // One that was chosen since isn't replaced by an older one.
+    photos.photos = [{ ...photo, id: "newer", dive: "again" }];
+    cleanup();
+    open("/backup");
+    fireEvent.change(await screen.findByLabelText("Files with photos"), {
+      target: { files: [zip] },
+    });
+    expect(await screen.findByText("Added 0 photos. 1 already here.")).toBeTruthy();
+  });
+
+  it("isn't put back without its credit, and the page says so", async () => {
+    log = [dive("reef", {})];
+    const writer = new ZipWriter();
+    const name = "x/reference.reef.ref.jpg";
+    const parts = [writer.add(name, jpeg), jpeg, writer.finish()] as BlobPart[];
+    open("/backup");
+    fireEvent.change(await screen.findByLabelText("Files with photos"), {
+      target: { files: [new File(parts, "photos.zip")] },
+    });
+    expect(
+      await screen.findByText(
+        "Added 0 photos. 1 not added, because the file doesn't say who took it.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("is named before its dive is deleted", async () => {
+    photos.photos = [{ id: "ref", dive: "reef", width: 1, height: 1, ...(credit && { credit }) }];
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = open("/dives/reef/edit");
+    await screen.findByDisplayValue("Salt Pier");
+    await user.click(screen.getByRole("button", { name: "Delete dive" }));
+    expect(confirm).toHaveBeenCalledWith("Delete this dive and its photo of the site for good?");
   });
 });
