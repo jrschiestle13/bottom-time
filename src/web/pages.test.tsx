@@ -2413,8 +2413,8 @@ describe("photos of a dive", () => {
 
     vi.spyOn(window, "confirm").mockReturnValue(true);
     cleanup();
-    // Chosen since.
-    const newer = { ...photo("b"), animals: ["Crab"], favouriteOf: ["crab"] };
+    // Chosen since. It isn't tagged with the other one any more, so that doesn't count.
+    const newer = { ...photo("b"), animals: ["Crab"], favouriteOf: ["crab", "seahorse"] };
     log = [
       dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }, { name: "Crab" }] }),
     ];

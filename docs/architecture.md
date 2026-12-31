@@ -145,7 +145,7 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `GET /api/photos` | What is known of every photo, and whether there is storage for them |
 | `PUT /api/photos/:id` | Saves a photo. Body: a line of JSON, the small picture and the large one. Does nothing if it is there |
 | `PUT /api/photos/:id/animals` | Replaces the animals that a photo is tagged with. Body: `{ animals }`, a list of names |
-| `PUT /api/photos/:id/favourite` | Makes a photo the favourite of an animal in place of any other, or no longer. Body: `{ animal, isFavourite }` |
+| `PUT /api/photos/:id/favourite` | Makes a photo the favourite of an animal in place of any other, or leaves the animal without one. Body: `{ animal, isFavourite }` |
 | `DELETE /api/photos/:id` | Deletes a photo for good. Body: `{}` |
 | `GET /api/photos/:id/small`, `…/large` | One of its pictures |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
