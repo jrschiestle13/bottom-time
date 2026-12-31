@@ -1,9 +1,9 @@
-import { type FormEvent, useId, useMemo, useState } from "react";
+import { type FormEvent, useId, useMemo, useRef, useState } from "react";
 import { animalKey, animalsIn, animalsOn, knownAnimals, namesIn } from "../core/animals";
 import type { Dive } from "../core/dive";
 import { fieldsOf } from "../core/draft";
 import type { Photo } from "../core/photos";
-import { messageOf, useLog } from "./log";
+import { messageOf, useClearOnceBack, useLog } from "./log";
 import "./PhotoAnimals.css";
 import { Suggestions } from "./Suggestions";
 
@@ -11,10 +11,15 @@ import { Suggestions } from "./Suggestions";
 export function PhotoAnimals({
   photo,
   dive,
+  busy,
+  setBusy,
   onDone,
 }: {
   photo: Photo;
   dive: Dive;
+  /** While it is being saved, the form can't be left. */
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
   onDone: () => void;
 }) {
   const { dives = [], update, tagPhoto } = useLog();
@@ -22,8 +27,9 @@ export function PhotoAnimals({
   const seen = namesIn(dive.wildlife);
   const [ticked, setTicked] = useState(() => animalsOn(photo, dive).map(animalKey));
   const [other, setOther] = useState("");
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  useClearOnceBack(setProblem);
+  const box = useRef<HTMLInputElement>(null);
   const everSeen = useMemo(() => animalsIn(dives), [dives]);
   const listed = new Set(seen.map(animalKey));
   const suggestions = knownAnimals(
@@ -51,56 +57,62 @@ export function PhotoAnimals({
       onDone();
     } catch (error) {
       setProblem(messageOf(error));
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   return (
     <form className="photo-animals" onSubmit={save}>
-      <fieldset>
-        <legend>Animals in this photo</legend>
-        {seen.map((name, index) => {
-          const key = animalKey(name);
-          return (
-            <label key={key}>
-              <input
-                type="checkbox"
-                // biome-ignore lint/a11y/noAutofocus: takes the place of the button just pressed
-                autoFocus={index === 0}
-                checked={ticked.includes(key)}
-                onChange={({ target }) =>
-                  setTicked((now) =>
-                    target.checked ? [...now, key] : now.filter((one) => one !== key),
-                  )
-                }
-              />
-              <span>{name}</span>
-            </label>
-          );
-        })}
-      </fieldset>
-      <div className="field">
-        <label htmlFor={field}>{seen.length > 0 ? "Another animal" : "Animal"}</label>
-        <input
-          id={field}
-          type="text"
-          value={other}
-          maxLength={500}
-          autoComplete="off"
-          // biome-ignore lint/a11y/noAutofocus: takes the place of the button just pressed
-          autoFocus={seen.length === 0}
-          onChange={({ target }) => setOther(target.value)}
-        />
-        <p className="field-hint">It is also added to what you saw on this dive.</p>
+      <div className="photo-animals-choice">
+        <fieldset>
+          <legend>Animals in this photo</legend>
+          {seen.map((name, index) => {
+            const key = animalKey(name);
+            return (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  // biome-ignore lint/a11y/noAutofocus: takes the place of the button just pressed
+                  autoFocus={index === 0}
+                  checked={ticked.includes(key)}
+                  onChange={({ target }) =>
+                    setTicked((now) =>
+                      target.checked ? [...now, key] : now.filter((one) => one !== key),
+                    )
+                  }
+                />
+                <span>{name}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+        <div className="field">
+          <label htmlFor={field}>{seen.length > 0 ? "Another animal" : "Animal"}</label>
+          <input
+            id={field}
+            ref={box}
+            type="text"
+            value={other}
+            maxLength={500}
+            autoComplete="off"
+            // biome-ignore lint/a11y/noAutofocus: takes the place of the button just pressed
+            autoFocus={seen.length === 0}
+            onChange={({ target }) => setOther(target.value)}
+          />
+          <p className="field-hint">It is also added to what you saw on this dive.</p>
+        </div>
+        {suggestions.length > 0 && (
+          <Suggestions
+            title="Seen before:"
+            typing
+            labels={suggestions}
+            onPick={(index) => {
+              setOther(suggestions[index] ?? "");
+              box.current?.focus();
+            }}
+          />
+        )}
       </div>
-      {suggestions.length > 0 && (
-        <Suggestions
-          title="Seen before:"
-          typing
-          labels={suggestions}
-          onPick={(index) => setOther(suggestions[index] ?? "")}
-        />
-      )}
       {problem && <p role="alert">{problem}</p>}
       <div className="dive-buttons">
         <button type="submit" className="button button-main" aria-disabled={busy}>

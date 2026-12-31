@@ -2177,6 +2177,36 @@ describe("photos of a dive", () => {
     expect(log[0]?.fields.wildlife).toEqual([{ name: "Seahorse" }, { name: "Green turtle" }]);
   });
 
+  it("keep the form open while their animals are being saved, to say what went wrong", async () => {
+    log = [
+      dive("reef", { siteName: "Salt Pier" }),
+      dive("wall", { wildlife: [{ name: "Seahorse" }] }),
+    ];
+    photos.photos = [photo("a")];
+    const user = open("/dives/reef");
+    await user.click((await screen.findAllByRole("button", { name: /^1 of 1/ }))[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Tag animals" }));
+    const field = screen.getByLabelText<HTMLInputElement>("Animal");
+    await user.type(field, "sea");
+    await user.click(screen.getByRole("button", { name: "Seahorse" }));
+    expect(field.value).toBe("Seahorse");
+    expect(document.activeElement).toBe(field);
+
+    refusedPhotos.set("a", 500);
+    let answerNow = () => {};
+    hold = new Promise((done) => {
+      answerNow = done;
+    });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    const pressEscape = () => fireEvent(screen.getByRole("dialog"), new Event("cancel"));
+    pressEscape();
+    expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+    answerNow();
+    expect((await screen.findByRole("alert")).textContent).toBe("No.");
+    pressEscape();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
   it("stand for an animal in place of the reference photo, until they are no longer tagged", async () => {
     const url = "https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg";
     const species = {

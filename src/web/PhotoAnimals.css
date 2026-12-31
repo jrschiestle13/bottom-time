@@ -1,10 +1,21 @@
 .photo-animals {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
   /* The photo stays in view above it. */
   max-height: 60dvh;
-  overflow-y: auto;
   padding: var(--space-2) var(--gutter) max(var(--space-2), env(safe-area-inset-bottom));
+}
+
+/* Only this scrolls, so that the buttons are always there. */
+.photo-animals-choice {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+  /* Room for the outline of what has the focus. */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  overflow-y: auto;
 }
 
 .photo-animals fieldset {

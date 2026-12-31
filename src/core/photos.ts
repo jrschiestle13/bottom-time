@@ -18,8 +18,8 @@ export const creditSchema = z.strictObject({
 });
 export type Credit = z.infer<typeof creditSchema>;
 
-/** The names of animals in a photo, as the dive has them. More than any photo shows. */
-export const animalNamesSchema = z.array(z.string().trim().min(1).max(500)).max(50);
+/** The names of animals in a photo, as the dive has them. There they can be of any length and number too. */
+export const animalNamesSchema = z.array(z.string().trim().min(1));
 
 const photoSchema = z.strictObject({
   id: idSchema,
@@ -46,8 +46,8 @@ export type PhotoSize = keyof typeof SIDES;
 export const MOST_PHOTO_BYTES = 5_000_000;
 
 const headSchema = photoSchema.omit({ id: true }).extend({ small: z.number().int().min(1) });
-/** Several times what that takes. */
-const MOST_HEAD_BYTES = 200_000;
+/** More than a whole dive may have, and so more than the names of its animals. */
+const MOST_HEAD_BYTES = 300_000;
 
 /** One line that says what comes, to go before the small and then the large picture. */
 export const photoHead = ({ id: _, ...rest }: Photo, small: number): string =>

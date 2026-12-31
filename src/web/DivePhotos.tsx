@@ -244,7 +244,7 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
         // Escape first leaves what is being filled in.
         if (!isTagging) return;
         event.preventDefault();
-        stopTagging();
+        if (!busy) stopTagging();
       }}
       onKeyDown={({ key }) => {
         if (key === "ArrowLeft") step(-1);
@@ -272,7 +272,13 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
         }
       />
       {dive && isTagging ? (
-        <PhotoAnimals photo={photo} dive={dive} onDone={stopTagging} />
+        <PhotoAnimals
+          photo={photo}
+          dive={dive}
+          busy={busy}
+          setBusy={setBusy}
+          onDone={stopTagging}
+        />
       ) : (
         <div className="photo-bar">
           <p role="status">

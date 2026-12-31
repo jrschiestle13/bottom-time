@@ -174,7 +174,7 @@ Map: Sentinel-2 cloudless by EOX, OpenFreeMap, © OpenMapTiles, © OpenStreetMap
 
 Write what you saw in a dive's **Seen** box. The **Wildlife** page collects it: every animal, and the dives you saw it on.
 You can look up which species it is at [iNaturalist](https://www.inaturalist.org), which adds a reference photo.
-If you have [tagged a photo of your own](#photos) with the animal, the page shows yours instead. The latest one comes first.
+If you have [tagged a photo of your own](#photos) with the animal, the page shows yours instead. Those of your latest dive come first.
 
 ![French angelfish, with a reference photo and the dive it was seen on](guide/wildlife-one.webp)
 

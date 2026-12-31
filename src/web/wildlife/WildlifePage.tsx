@@ -147,7 +147,7 @@ function OneAnimal({ animal, own }: { animal: Animal; own: OwnPhoto[] }) {
           )}
           {own.length === 0 && dives.some((dive) => photosOf(dive, photos).length > 0) && (
             <p className="animal-hint">
-              Have you got one of your own? Open it on its dive and press Tag animals.
+              Have you got a photo of your own? Open it on its dive and press Tag animals.
             </p>
           )}
           {failure && (
