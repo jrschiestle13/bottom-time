@@ -2172,6 +2172,27 @@ describe("photos of a dive", () => {
     ).toBeTruthy();
   });
 
+  it("stay when their dive is also part of another", async () => {
+    log = [
+      dive("reef", { siteName: "Salt Pier" }),
+      {
+        ...dive("both", {}),
+        fields: {
+          siteName: "Karpata",
+          combined: [{ id: "reef", fields: {}, sources: [], filled: [] }],
+        },
+      },
+    ];
+    photos.photos = [photo("a")];
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = open("/dives/reef/edit");
+    await screen.findByDisplayValue("Salt Pier");
+    await user.click(screen.getByRole("button", { name: "Delete dive" }));
+    expect(confirm).toHaveBeenCalledWith("Delete this dive for good?");
+    await user.click(await screen.findByRole("link", { name: /Karpata/ }));
+    await waitFor(() => expect(grid()).toHaveLength(1));
+  });
+
   it("have a folder for each dive, also for two at one site on one day", async () => {
     log = [dive("a", { siteName: "Reef" }), dive("b", { siteName: "reef" })];
     photos.photos = [photo("one", undefined, "a"), photo("two", undefined, "b")];
@@ -2230,5 +2251,83 @@ describe("photos of a dive", () => {
       ),
     ).toBeTruthy();
     expect(photos.photos).toEqual([photo("b"), photo("a", "2026-05-01T10:00:00")]);
+  });
+});
+
+describe("the page with all photos", () => {
+  beforeEach(() => {
+    const small = new Blob([jpeg]);
+    // Its name says when it was taken: "0410.jpg".
+    vi.spyOn(pictures, "prepare").mockImplementation(async (from) => {
+      const { name } = from as File;
+      const time = name.match(/^(\d\d)(\d\d)/);
+      return {
+        photo: {
+          id: name.replace(".jpg", ""),
+          width: 2048,
+          height: 1365,
+          ...(time && { takenAt: `2026-05-01T${time[1]}:${time[2]}:00` }),
+        },
+        small,
+        large: small,
+      };
+    });
+    URL.createObjectURL = () => "blob:picture";
+    URL.revokeObjectURL = () => {};
+    log = [
+      dive("morning", { siteName: "Salt Pier", date: "2026-05-01", entryTime: "10:00" }),
+      dive("noon", { siteName: "Karpata", date: "2026-05-01", entryTime: "13:00" }),
+    ];
+  });
+  const choose = async (...names: string[]) => {
+    const files = names.map((name) => new File([name], `${name}.jpg`));
+    fireEvent.change(await screen.findByLabelText("Photos to add"), { target: { files } });
+  };
+  const saved = () =>
+    photos.photos.map(({ id, dive: of, takenAt }) => [id, of, takenAt?.slice(11)]);
+
+  it("sorts what is added by its time, with another clock if that fits better", async () => {
+    const user = open("/photos");
+    await choose("0410", "0420", "0710", "untimed");
+    expect(await screen.findByText("4 photos without a dive. See below.")).toBeTruthy();
+    expect(photos.photos).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Correct the clock" }));
+    await user.click(screen.getByRole("button", { name: "10:20" }));
+    await user.click(screen.getByRole("button", { name: "Add 2 photos" }));
+    expect(
+      await screen.findByText("Added 2 photos. 1 photo without a dive. See below."),
+    ).toBeTruthy();
+    expect(saved()).toEqual([
+      ["0410", "morning", "10:10:00"],
+      ["0710", "noon", "13:10:00"],
+    ]);
+    // Newest dive first.
+    expect(
+      screen.getAllByRole("link", { name: /1 May 2026/ }).map((one) => one.textContent),
+    ).toEqual(["Karpata, 1 May 2026, 13:00", "Salt Pier, 1 May 2026, 10:00"]);
+    await user.selectOptions(screen.getByLabelText("Dive"), "noon");
+    await user.click(screen.getByRole("button", { name: "Add 1 photo" }));
+    expect(await screen.findByText("Added 1 photo.")).toBeTruthy();
+    expect(saved().at(-1)).toEqual(["untimed", "noon", undefined]);
+  });
+
+  it("keeps what couldn't be added, and asks before it is dropped", async () => {
+    const user = open("/photos");
+    refusedPhotos.set("1020", 507);
+    await choose("1010", "1020", "1030");
+    await user.click(await screen.findByRole("button", { name: "Add 3 photos" }));
+    expect(await screen.findByText("Added 1 photo. No. The rest is still here.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add 2 photos" })).toBeTruthy();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.click(screen.getByRole("link", { name: "Wildlife" }));
+    expect(confirm).toHaveBeenCalledWith("Leave without adding the photos you chose?");
+    expect(screen.getByRole("heading", { name: "Photos" })).toBeTruthy();
+  });
+
+  it("isn't linked where there is no storage for them", async () => {
+    photos.isOn = false;
+    open("/dives");
+    await screen.findByText("Karpata");
+    expect(screen.queryByRole("link", { name: "Photos" })).toBeNull();
   });
 });

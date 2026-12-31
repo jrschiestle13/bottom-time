@@ -127,7 +127,8 @@ give them another name. That is kept apart from the dives, which never change by
 ## Photos
 
 `src/core/photos.ts` says what is known of a photo: its id, the dive it was added to, its size, and when it was taken, by the
-clock of the camera. A photo without a time has none; the date of the file isn't used, because it is often the day it was
+clock of the camera. A correction for a camera on the time of another zone is made before
+it is saved (`src/core/photo-times.ts`). A photo without a time has none; the date of the file isn't used, because it is often the day it was
 copied. Its two pictures are in R2.
 
 - **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the

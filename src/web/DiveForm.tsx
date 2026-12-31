@@ -25,7 +25,7 @@ import {
   undoPick,
   withOwnPlace,
 } from "../core/draft";
-import { countPhotos, photosOf } from "../core/photos";
+import { countPhotos, photosLostWith } from "../core/photos";
 import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
@@ -196,7 +196,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const { photos: allPhotos } = useLog();
-  const photos = dive ? photosOf(dive, allPhotos).length : 0;
+  const photos = dive ? photosLostWith(dive, dives ?? [], allPhotos).length : 0;
   const deleteQuestion = `Delete this dive${photos > 0 ? ` and ${countPhotos(photos)}` : ""} for good?`;
   /** Whether it was last saved with the button at the top, so what went wrong is said there. */
   const [fromTop, setFromTop] = useState(false);

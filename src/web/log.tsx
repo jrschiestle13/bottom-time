@@ -13,9 +13,8 @@ import {
 import type { Dive, DiveFields } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
 import { type Regroup, regroup } from "../core/match";
-import type { Photo } from "../core/photos";
+import { type Photo, photosLostWith } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
-import { idsOf } from "../core/places";
 import { type StoredDive, toDive } from "../core/source";
 import * as api from "./api";
 import { isInstalled, keepLog, readLog } from "./offline";
@@ -242,13 +241,10 @@ export function LogProvider({ children }: { children: ReactNode }) {
       remove: async (dive) => {
         await change(() => api.deleteDive(dive));
         setDives((all) => all?.filter((other) => other.id !== dive.id));
-        // One of these can also be part of another dive, and then its photos stay.
-        const others = new Set((dives ?? []).filter(({ id }) => id !== dive.id).flatMap(idsOf));
-        const ids = idsOf(dive).filter((id) => !others.has(id));
-        setPhotos((now) => ({
-          ...now,
-          photos: now.photos.filter((one) => !ids.includes(one.dive)),
-        }));
+        setPhotos((now) => {
+          const lost = photosLostWith(dive, dives ?? [], now.photos);
+          return { ...now, photos: now.photos.filter((one) => !lost.includes(one)) };
+        });
       },
       regroup: async (plan) => {
         const { version } = await change(() => api.regroupDives(plan));
