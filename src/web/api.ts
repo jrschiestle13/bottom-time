@@ -255,6 +255,10 @@ export const fetchPhotos = (signal?: AbortSignal) =>
 export const savePhoto = (photo: Photo, small: Blob, large: Blob) =>
   send<void>("PUT", `/photos/${photo.id}`, new Blob([photoHead(photo, small.size), small, large]));
 
+/** Says which animals are in a photo. Can be tried again. */
+export const saveAnimals = ({ id }: Photo, animals: string[]) =>
+  send<void>("PUT", `/photos/${id}/animals`, { animals });
+
 export const deletePhoto = ({ id }: Photo) => send<void>("DELETE", `/photos/${id}`, {});
 
 /** Where a picture is, to be shown. */

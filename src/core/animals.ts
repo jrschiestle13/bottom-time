@@ -1,5 +1,6 @@
 import { type Dive, type DiveFields, LICENCES, PHOTO_ADDRESS, type Species } from "./dive";
 import { oldestFirst, plain } from "./logbook";
+import { type Photo, photosOf } from "./photos";
 
 /** An animal seen on one or more dives, going by its name. */
 export interface Animal {
@@ -30,6 +31,36 @@ export function animalsIn(dives: Dive[]): Animal[] {
     }
   }
   return [...animals.values()];
+}
+
+/**
+ * The animals in a photo, by the names its dive has for them. One that the dive doesn't list, or no longer, doesn't
+ * count: what was seen is up to the dive.
+ */
+export function animalsOn({ animals = [] }: Photo, { wildlife = [] }: Dive): string[] {
+  const tagged = new Set(animals.map(animalKey));
+  return namesIn(wildlife).filter((name) => tagged.has(animalKey(name)));
+}
+
+/** The names of animals, each of them once. */
+export const namesIn = (wildlife: DiveFields["wildlife"] = []): string[] => [
+  ...new Map(wildlife.map(({ name }) => [animalKey(name), name])).values(),
+];
+
+/** The diver's own photos of each animal, by its key. Those of the latest dive come first. */
+export function photosByAnimal(dives: Dive[], photos: Photo[]): Map<string, Photo[]> {
+  const tagged = photos.filter(({ animals }) => animals);
+  const found = new Map<string, Photo[]>();
+  for (const dive of oldestFirst(dives).toReversed()) {
+    for (const photo of photosOf(dive, tagged)) {
+      for (const key of animalsOn(photo, dive).map(animalKey)) {
+        const others = found.get(key) ?? [];
+        // A dive can be here by itself and as a part of another.
+        if (!others.includes(photo)) found.set(key, [...others, photo]);
+      }
+    }
+  }
+  return found;
 }
 
 /** The animals of a dive with a species chosen for one of them, or taken away. */

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
 import { regroupSchema } from "../core/match";
-import { MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
+import { animalNamesSchema, MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
 import { placeGroupsSchema } from "../core/place-groups";
 import { sourceFilesSchema, sourceSchema, typedSchema } from "../core/source";
 import { trainingSchema } from "../core/training";
@@ -19,7 +19,15 @@ import {
 } from "./dives";
 import { getDocument, setDocument } from "./documents";
 import { isLoggedIn, type LoginEnv } from "./login";
-import { addPhoto, clearAway, deletePhoto, getPicture, listPhotos, type Refusal } from "./photos";
+import {
+  addPhoto,
+  clearAway,
+  deletePhoto,
+  getPicture,
+  listPhotos,
+  type Refusal,
+  setAnimals,
+} from "./photos";
 
 export interface Env extends LoginEnv {
   DB: D1Database;
@@ -94,6 +102,7 @@ const trainingUpdateSchema = z.strictObject({
   version: z.number().int().min(0),
   entries: trainingSchema,
 });
+const animalsSchema = z.strictObject({ animals: animalNamesSchema });
 const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {
@@ -118,13 +127,19 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
     return jsonText(`{"isOn":${PHOTOS !== undefined},"photos":${await listPhotos(DB)}}`);
   }
-  const [, id, size] = path.match(/^\/([\w-]{1,64})(?:\/(small|large))?$/) ?? [];
+  const [, id, part] = path.match(/^\/([\w-]{1,64})(?:\/(small|large|animals))?$/) ?? [];
   if (!id) throw new HttpError(404, "There is nothing here.");
   if (!PHOTOS) throw new HttpError(503, "This Bottom Time has no storage for photos.");
 
-  if (size) {
+  if (part === "animals") {
+    if (request.method !== "PUT") throw new HttpError(405, "That can't be done here.");
+    const { animals } = await readBody(request, animalsSchema);
+    if (!(await setAnimals(DB, id, animals))) throw new HttpError(404, "There is no such photo.");
+    return new Response(null, { status: 204 });
+  }
+  if (part) {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
-    const picture = await getPicture(DB, PHOTOS, id, size as PhotoSize);
+    const picture = await getPicture(DB, PHOTOS, id, part as PhotoSize);
     if (!picture) throw new HttpError(404, "There is no such photo.");
     return new Response(await picture.arrayBuffer(), {
       headers: {

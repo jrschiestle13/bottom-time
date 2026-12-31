@@ -6,6 +6,7 @@ diver and the serial number are not. Never put a real export in this folder (see
 | File | What it is |
 | --- | --- |
 | `logbook.ts` | The source: an invented diver's log, from "somewhere, 2009" to full watch data |
+| `training.ts` | Certifications, plans and goals to go with it, for looking at the app |
 | `suunto/bonaire-1-tank-and-route.json` | As large as a real export, with readings every second, a tank and a route |
 | `suunto/bonaire-2-hour-later.json` | The next dive that day. Like all below, with readings every 10 seconds, to keep it small |
 | `suunto/kona-night-tomorrow-in-utc.json` | A dive on another day in UTC than at the site |

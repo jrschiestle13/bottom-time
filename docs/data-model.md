@@ -124,6 +124,31 @@ give them another name. That is kept apart from the dives, which never change by
 - A no holds for that recorded place or that dive, not for the spot: another dive there without a place can still be listed with it.
 - Whatever shows one dive, or sends it elsewhere, uses what is recorded: its page, the code for SSI, UDDF.
 
+## Training
+
+Certifications, plans and goals are entries of one list (`src/core/training.ts`), in the row `training` of `documents`. Like the
+places, it is saved as a whole, with one version. Of each, only `id` and `kind` are always there:
+
+| Field | |
+| --- | --- |
+| `kind` | `earned`, `planned` or `goal` |
+| `name`, `agency`, `place`, `diveCenter`, `instructor`, `number`, `notes` | As typed |
+| `date` | When it was earned, when a plan begins or by when a goal should be reached. As partial as the date of a dive |
+| `days` | How many days a plan takes, if more than one |
+| `link` | A web page, only `http` or `https`. Without one, a course in `src/core/courses.ts` has its agency's page |
+| `todo` | What to do before a plan, each with `isDone` |
+| `isDry` | It is taught without dives |
+| `classwork` | Classroom work, each with `isDone`. All of it is done once it is earned |
+| `dives`, `specialties` | How many a goal asks for |
+
+- **Training dives aren't stored with it.** They are the dives with purpose training and the same course. Names are compared
+  without what says nothing, such as "Diver" or "PADI", and with other names for the same course, so "Deep diving" is "Deep Diver".
+  One with `isDry` never has any.
+- **A goal's progress is counted, not typed.** Dives are those in the log, or the highest dive number if that is more. Specialties are the
+  earned ones of the same agency that `courses.ts` knows as one, each once.
+- **A plan whose last possible day is over** isn't changed by itself. The page asks whether it is finished.
+- Restoring a backup adds the entries whose id isn't here, and changes none that is.
+
 ## Photos
 
 `src/core/photos.ts` says what is known of a photo: its id, the dive it was added to, its size, and when it was taken, by the
@@ -141,7 +166,10 @@ copied. Its two pictures are in R2.
   that dive is changed.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
   two sites can have the same, and choosing it again puts a new copy in the place of the old one.
-- **A photo never changes.** It can only be added and deleted.
+- **The pictures of a photo never change.** They can only be added and deleted. What can change is which animals it is tagged with.
+- **`animals` has names, as the dive has them under Seen** (`src/core/animals.ts`). What was seen is up to the dive, so tagging another
+  animal adds it there first, and a tag counts only while the dive that has the photo lists that animal. If its name is corrected there, the photo
+  has to be tagged again. There is no version: the last change wins.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
   nothing is in R2 that the limit doesn't know of. The next change to photos clears away what is due.
@@ -157,10 +185,11 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `5`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, `3` no training or fun, and `4` no `placeGroups`. All can still be read |
+| `version` | `6`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, `3` no training or fun, `4` no `placeGroups`, and `5` no `training`. All can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 | `placeGroups` | The names that the diver gave places. Missing in older files |
+| `training` | Certifications, plans and goals. Missing in older files |
 
 Restoring adds the dives that aren't in the log yet and never changes one that is, so it can be repeated
 safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if
@@ -179,7 +208,8 @@ Everything about a photo is in its name, `2026-05-01T101230.DIVE.PHOTO.jpg`, or 
 from a ZIP file of ours, from one that another program packed, or one by one. The folder says the date and site for people, and isn't
 read. The small pictures are made again. A reference photo is called
 `reference.DIVE.PHOTO.jpg`, and its credit is in `Reference photos.json` in the same ZIP file. Without that it isn't put back, because it may not be shown. It isn't either if its
-site has one in the log, which was chosen later.
+site has one in the log, which was chosen later. The animals in the diver's own photos are in `Animals in photos.json`, also in the
+same ZIP file. Without that, or put back one by one, photos come back without them. A photo that is in the log already keeps the ones it has.
 A photo whose dive isn't in the log is left out, so dives go back first.
 
 ### UDDF
@@ -192,7 +222,7 @@ The backup page also makes a file in UDDF 3.2.3, the exchange format other dive 
 - **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
   apart takes a list of the diver's own equipment, with the diver's name.
 - **Left out so far because nobody has asked:** water type, boat or shore, training or fun and the course, tank
-  material, suit and dive centre. **No place for them:** highest water temperature and the route.
+  material, suit and dive centre, and certifications. **No place for them:** highest water temperature and the route.
 - **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
   as UDDF gives a site one position. The first dive's is used.
 

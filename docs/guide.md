@@ -13,6 +13,7 @@ empty.
 - [Import from Suunto and SSI](#import-from-suunto-and-ssi)
 - [On your phone](#on-your-phone)
 - [Put old dives on the map](#put-old-dives-on-the-map)
+- [Training](#training)
 - [Wildlife](#wildlife)
 - [Send a dive to SSI](#send-a-dive-to-ssi)
 - [Backup](#backup)
@@ -73,6 +74,9 @@ side. The watch estimates the route and its length from how you moved, so they c
 **Add photos** on a dive's page takes as many as you choose. Press one to see it large, and swipe or use the arrow keys for the next.
 The app keeps smaller copies, up to 2,048 pixels wide or high, so keep your originals. It notes when each was taken and drops everything else that the camera
 wrote into the file, such as where it was. Videos can't be added.
+
+**Tag animals**, on an open photo, says what is in it. Tick what you saw on that dive, or type another animal, which is then added to the
+dive too. The photo then stands for that animal on the [Wildlife](#wildlife) page.
 
 **Photos**, at the foot of every page, shows all of them under their dives. **Choose photos** there takes photos of many dives at once and
 sorts them by when they were taken: to the dive during which that was, or up to 15 minutes before or after. You see which go where first, and can choose
@@ -167,10 +171,30 @@ Choose a known site, or move the map until the pin is right. **Go to a place** f
 
 Map: Sentinel-2 cloudless by EOX, OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.
 
+## Training
+
+**Training**, at the foot of every page, has your certifications, the ones you plan and your goals. **Add a certification or goal**
+starts with one of three: **I have it**, **Planned** or **Goal**. While you type a name, courses of PADI and SSI are suggested. Those
+link to the agency's own page about them, and for any other course you can add a link yourself.
+
+![A calendar of years with certifications framed, and the next plan under it](guide/training.webp)
+
+- **The calendar** has a square for each month with dives, with the deepest one in it. A solid frame is a certification, a dashed one a plan.
+- **Next** counts the days to the first plan, with what you have to do before it. Tick things off right there. When its time is over,
+  the page asks whether you have it now.
+- **Goals** can ask for a number of dives, of specialties or both. The bars fill by themselves, from your log and the
+  certifications you have added. A specialty counts if the app knows it as one of the same agency.
+- **Training dives** show up with a certification if the dive is marked as training for the same course.
+- **Without dives:** for a course such as first aid, set **Taught with** to **Classroom work only**. It has a list of classroom work, and
+  no dives.
+
+<img src="guide/phone-training.webp" alt="A goal with bars for specialties and dives, on a phone" width="32%" />
+
 ## Wildlife
 
 Write what you saw in a dive's **Seen** box. The **Wildlife** page collects it: every animal, and the dives you saw it on.
 You can look up which species it is at [iNaturalist](https://www.inaturalist.org), which adds a reference photo.
+If you have [tagged a photo of your own](#photos) with the animal, the page shows yours instead. Those of your latest dive come first.
 
 ![French angelfish, with a reference photo and the dive it was seen on](guide/wildlife-one.webp)
 
@@ -189,7 +213,7 @@ It works with the SSI app of December 2026.
 
 ## Backup
 
-**Download your dives** saves all dives, everything recorded about them and your names for places in one file. **Choose a backup file** puts back what is
+**Download your dives** saves all dives, everything recorded about them, your names for places and your training in one file. **Choose a backup file** puts back what is
 missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a full date, a time, a dive
 time or a depth altogether.
 
