@@ -78,7 +78,12 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
     if (refused) return Response.json({ error: "No." }, { status: refused });
     if (method === "GET") return new Response(jpeg);
     if (method === "DELETE") photos.photos = photos.photos.filter((one) => one.id !== id);
-    else {
+    else if (address.endsWith("/animals")) {
+      const { animals } = JSON.parse(String(body));
+      photos.photos = photos.photos.map(({ animals: _, ...one }) =>
+        one.id === id ? { ...one, ...(animals.length > 0 && { animals }) } : one,
+      );
+    } else {
       const sent = new Uint8Array(await (body as unknown as Blob).arrayBuffer());
       photos.photos.push((readPhoto(id, sent) as NonNullable<ReturnType<typeof readPhoto>>).photo);
     }
@@ -2147,6 +2152,56 @@ describe("photos of a dive", () => {
     expect(document.activeElement?.textContent).toBe("Add photos");
   });
 
+  it("can be tagged with an animal of the dive, and with one that then is on the dive too", async () => {
+    log = [dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }] })];
+    photos.photos = [photo("a")];
+    const user = open("/dives/reef");
+    await user.click((await screen.findAllByRole("button", { name: /^1 of 1/ }))[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Tag animals" }));
+    const box = screen.getByRole<HTMLInputElement>("checkbox", { name: "Seahorse" });
+    expect(box.checked).toBe(false);
+    expect(document.activeElement).toBe(box);
+    await user.click(box);
+    await user.type(screen.getByLabelText("Another animal"), "Green turtle");
+    refusedPhotos.set("a", 500);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("No.");
+    // The dive has it by now, and trying again doesn't add it twice.
+    refusedPhotos.clear();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText("1 of 1 · no time recorded · Seahorse, Green turtle"),
+    ).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Tag animals");
+    expect(photos.photos[0]?.animals).toEqual(["Seahorse", "Green turtle"]);
+    expect(log[0]?.fields.wildlife).toEqual([{ name: "Seahorse" }, { name: "Green turtle" }]);
+  });
+
+  it("stand for an animal in place of the reference photo, until they are no longer tagged", async () => {
+    const url = "https://inaturalist-open-data.s3.amazonaws.com/photos/1/medium.jpg";
+    const species = {
+      taxonId: 1,
+      latin: "Hippocampus",
+      photo: { url, by: "Ana", licence: "CC BY" as const },
+    };
+    log = [dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse", species }] })];
+    photos.photos = [{ ...photo("a"), animals: ["seahorse"] }];
+    const user = open("/wildlife");
+    const link = await screen.findByRole("link", { name: /Seahorse/ });
+    expect(link.querySelector("img")?.getAttribute("src")).toBe("/api/photos/a/small");
+    expect(screen.queryByText(/reference photo/i)).toBeNull();
+    await user.click(link);
+    expect(screen.queryByText(/reference photo/i)).toBeNull();
+    await user.click(grid()[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Tag animals" }));
+    await user.click(screen.getByRole("checkbox", { name: "Seahorse" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/^Reference photo, not from your dive/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Seahorse");
+    expect(photos.photos).toEqual([photo("a")]);
+  });
+
   it("aren't mentioned where there is no storage for them", async () => {
     photos.isOn = false;
     open("/dives/reef");
@@ -2231,11 +2286,8 @@ describe("photos of a dive", () => {
   });
 
   it("can be saved to a file and put back from it", async () => {
-    photos.photos = [
-      photo("a", "2026-05-01T10:00:00"),
-      photo("b"),
-      photo("lost", undefined, "gone"),
-    ];
+    const tagged = { ...photo("a", "2026-05-01T10:00:00"), animals: ["Seahorse"] };
+    photos.photos = [tagged, photo("b"), photo("lost", undefined, "gone")];
     let content = new Blob();
     URL.createObjectURL = (blob) => {
       content = blob as Blob;
@@ -2259,7 +2311,7 @@ describe("photos of a dive", () => {
         "Added 1 photo. 1 already here. 1 not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first. Not a backup of photos: 1 of the 2 files you chose.",
       ),
     ).toBeTruthy();
-    expect(photos.photos).toEqual([photo("b"), photo("a", "2026-05-01T10:00:00")]);
+    expect(photos.photos).toEqual([photo("b"), tagged]);
   });
 });
 

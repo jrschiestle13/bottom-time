@@ -18,6 +18,9 @@ export const creditSchema = z.strictObject({
 });
 export type Credit = z.infer<typeof creditSchema>;
 
+/** The names of animals in a photo, as the dive has them. More than any photo shows. */
+export const animalNamesSchema = z.array(z.string().trim().min(1).max(500)).max(50);
+
 const photoSchema = z.strictObject({
   id: idSchema,
   /** The dive it was added to, which can be part of another by now. */
@@ -28,6 +31,8 @@ const photoSchema = z.strictObject({
   takenAt: takenSchema.optional(),
   /** Only for a reference photo, which isn't the diver's own. */
   credit: creditSchema.optional(),
+  /** What the diver says is in it. Only counts for animals that its dive has too: see `animalsOn`. */
+  animals: animalNamesSchema.optional(),
 });
 
 /** What is known of a photo. The pictures are apart. */
@@ -42,7 +47,7 @@ export const MOST_PHOTO_BYTES = 5_000_000;
 
 const headSchema = photoSchema.omit({ id: true }).extend({ small: z.number().int().min(1) });
 /** Several times what that takes. */
-const MOST_HEAD_BYTES = 10_000;
+const MOST_HEAD_BYTES = 200_000;
 
 /** One line that says what comes, to go before the small and then the large picture. */
 export const photoHead = ({ id: _, ...rest }: Photo, small: number): string =>
@@ -85,7 +90,8 @@ export function photosOf(dive: Dive, photos: Photo[]): Photo[] {
 
 /**
  * The name of a photo in a backup. It says everything about it, so that the files can be put back from wherever they
- * end up: `2026-05-01T101230.DIVE.PHOTO.jpg`. Except for the credit of a reference photo, which is in a list beside it.
+ * end up: `2026-05-01T101230.DIVE.PHOTO.jpg`. Except for the credit of a reference photo and the animals in one of the
+ * diver's own, which are in lists beside it.
  */
 export const fileNameOf = ({ id, dive, takenAt, credit }: Photo): string =>
   `${credit ? "reference" : (takenAt?.replaceAll(":", "") ?? "no-time")}.${dive}.${id}.jpg`;
@@ -120,26 +126,33 @@ export const countPhotos = (photos: number) => `${photos} ${photos === 1 ? "phot
 
 /** The file in a backup that says whose the reference photos in it are. */
 export const CREDITS = "Reference photos.json";
-const creditsSchema = z.record(z.string(), z.unknown());
+/** The one that says which animals are in the diver's own. */
+export const ANIMALS = "Animals in photos.json";
 
-/** By the id of the photo. */
-export const writeCredits = (photos: Photo[]) =>
+/** A list of something about photos, by the id of the photo. Those without it are left out. */
+export const writeList = (photos: Photo[], about: "credit" | "animals") =>
   JSON.stringify(
-    Object.fromEntries(photos.flatMap(({ id, credit }) => (credit ? [[id, credit]] : []))),
+    Object.fromEntries(photos.flatMap((photo) => (photo[about] ? [[photo.id, photo[about]]] : []))),
     null,
     2,
   );
 
-export function readCredits(text: string): Map<string, Credit> {
+const listSchema = z.record(z.string(), z.unknown());
+
+/** Reads such a list. What isn't as it should be is left out. */
+function readList<T>(text: string, schema: z.ZodType<T>): Map<string, T> {
   try {
-    const said = Object.entries(creditsSchema.parse(JSON.parse(text)));
+    const said = Object.entries(listSchema.parse(JSON.parse(text)));
     return new Map(
       said.flatMap(([id, value]) => {
-        const credit = creditSchema.safeParse(value);
-        return credit.success ? [[id, credit.data] as const] : [];
+        const read = schema.safeParse(value);
+        return read.success ? [[id, read.data] as const] : [];
       }),
     );
   } catch {
     return new Map();
   }
 }
+
+export const readCredits = (text: string) => readList(text, creditSchema);
+export const readAnimals = (text: string) => readList(text, animalNamesSchema);

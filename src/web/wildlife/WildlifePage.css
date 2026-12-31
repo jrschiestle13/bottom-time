@@ -91,6 +91,11 @@
   font-weight: 600;
 }
 
+.animal-hint {
+  padding-bottom: var(--space-3);
+  color: var(--muted);
+}
+
 .animal-failure {
   padding-bottom: var(--space-3);
 }

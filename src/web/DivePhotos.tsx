@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { animalsOn } from "../core/animals";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
 import { countPhotos, type Photo, photosOf } from "../core/photos";
+import { idsOf } from "../core/places";
 import { pictureAt } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePhotos.css";
 import { messageOf, useLog } from "./log";
+import { PhotoAnimals } from "./PhotoAnimals";
 import { PICTURES, prepare } from "./pictures";
 
 /** The photos of a dive, and adding more. Not there if there are none and nowhere to keep any. */
@@ -121,7 +125,14 @@ export function PhotoChooser({
 }
 
 /** Small pictures, each of which opens large. */
-export function PhotoGrid({ photos }: { photos: Photo[] }) {
+export function PhotoGrid({
+  photos,
+  leads = false,
+}: {
+  photos: Photo[];
+  /** Whether the first one is shown larger, above the others. */
+  leads?: boolean;
+}) {
   const [shown, setShown] = useState<string>();
   const index = photos.findIndex(({ id }) => id === shown);
   const isOpen = index >= 0;
@@ -140,18 +151,21 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
       if (document.activeElement !== document.body) return;
       const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
       const next = buttons[last.current] ?? buttons.at(-1);
-      (next ?? document.querySelector<HTMLElement>(".photos-add button"))?.focus();
+      const instead =
+        document.querySelector<HTMLElement>(".photos-add button") ??
+        document.querySelector<HTMLElement>("h1[tabindex]");
+      (next ?? instead)?.focus();
     };
   }, [isOpen]);
   if (photos.length === 0) return null;
   return (
     <>
-      <ul className="photo-grid" ref={list}>
+      <ul className={`photo-grid ${leads ? "photo-grid-leads" : ""}`} ref={list}>
         {photos.map((photo, place) => (
           <li key={photo.id}>
             <button type="button" onClick={() => setShown(photo.id)}>
               <img
-                src={pictureAt(photo.id, "small")}
+                src={pictureAt(photo.id, leads && place === 0 ? "large" : "small")}
                 alt={`${place + 1} of ${photos.length}: ${takenText(photo)}`}
                 loading="lazy"
               />
@@ -181,17 +195,26 @@ interface ViewerProps {
 
 /** One photo at a time, over the whole window. */
 function Viewer({ photos, index, show, onClose }: ViewerProps) {
-  const { removePhoto } = useLog();
+  const { dives = [], removePhoto } = useLog();
+  const [isTagging, setIsTagging] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const touch = useRef<number>(undefined);
   useEffect(() => dialog.current?.showModal(), []);
+  const tagButton = useRef<HTMLButtonElement>(null);
   const photo = photos[index] as Photo;
+  const dive = dives.find((one) => idsOf(one).includes(photo.dive));
+  const animals = dive ? animalsOn(photo, dive) : [];
+
+  const stopTagging = () => {
+    flushSync(() => setIsTagging(false));
+    tagButton.current?.focus();
+  };
 
   const step = (by: number) => {
     const next = photos[index + by];
-    if (!next || busy) return;
+    if (!next || busy || isTagging) return;
     setProblem(undefined);
     show(next.id);
   };
@@ -217,6 +240,12 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
       className="photo-viewer deep"
       aria-label="Photo"
       onClose={onClose}
+      onCancel={(event) => {
+        // Escape first leaves what is being filled in.
+        if (!isTagging) return;
+        event.preventDefault();
+        stopTagging();
+      }}
       onKeyDown={({ key }) => {
         if (key === "ArrowLeft") step(-1);
         if (key === "ArrowRight") step(1);
@@ -242,37 +271,57 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
           setProblem("Can't load this photo. Check your connection, or reload the page.")
         }
       />
-      <div className="photo-bar">
-        <p role="status">{problem ?? `${index + 1} of ${photos.length} · ${takenText(photo)}`}</p>
-        <div className="dive-buttons">
-          {photos.length > 1 && (
-            <>
-              <button
-                type="button"
-                className="button"
-                aria-disabled={index === 0}
-                onClick={() => step(-1)}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="button"
-                aria-disabled={index === photos.length - 1}
-                onClick={() => step(1)}
-              >
-                Next
-              </button>
-            </>
+      {dive && isTagging ? (
+        <PhotoAnimals photo={photo} dive={dive} onDone={stopTagging} />
+      ) : (
+        <div className="photo-bar">
+          <p role="status">
+            {problem ??
+              [`${index + 1} of ${photos.length}`, takenText(photo), animals.join(", ")]
+                .filter(Boolean)
+                .join(" · ")}
+          </p>
+          {dive && (
+            <button
+              type="button"
+              className="button"
+              ref={tagButton}
+              aria-disabled={busy}
+              onClick={() => !busy && setIsTagging(true)}
+            >
+              Tag animals
+            </button>
           )}
-          <button type="button" className="button" aria-disabled={busy} onClick={remove}>
-            Delete
-          </button>
-          <button type="button" className="button" onClick={() => dialog.current?.close()}>
-            Close
-          </button>
+          <div className="dive-buttons">
+            {photos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="button"
+                  aria-disabled={index === 0}
+                  onClick={() => step(-1)}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  aria-disabled={index === photos.length - 1}
+                  onClick={() => step(1)}
+                >
+                  Next
+                </button>
+              </>
+            )}
+            <button type="button" className="button" aria-disabled={busy} onClick={remove}>
+              Delete
+            </button>
+            <button type="button" className="button" onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </dialog>
   );
 }
