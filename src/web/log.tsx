@@ -51,6 +51,8 @@ interface Log {
   markDifferent: (dive: StoredDive, other: StoredDive) => Promise<void>;
   saveGroups: (groups: PlaceGroup[]) => Promise<void>;
   addPhoto: (dive: string, ready: Ready) => Promise<void>;
+  /** Says which animals are in it, by the names its dive has for them. */
+  tagPhoto: (photo: Photo, animals: string[]) => Promise<void>;
   removePhoto: (photo: Photo) => Promise<void>;
 }
 
@@ -279,6 +281,15 @@ export function LogProvider({ children }: { children: ReactNode }) {
         setPhotos((now) => ({
           ...now,
           photos: [...now.photos.filter(({ id }) => id !== photo.id), photo],
+        }));
+      },
+      tagPhoto: async (photo, animals) => {
+        await change(() => api.saveAnimals(photo, animals));
+        const { animals: _, ...rest } = photo;
+        const tagged = animals.length > 0 ? { ...rest, animals } : rest;
+        setPhotos((now) => ({
+          ...now,
+          photos: now.photos.map((one) => (one.id === photo.id ? tagged : one)),
         }));
       },
       removePhoto: async (photo) => {

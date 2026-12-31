@@ -144,6 +144,7 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `PUT /api/places` | Replaces all of those. Body: `{ version, groups }`, where `0` stands for none saved yet |
 | `GET /api/photos` | What is known of every photo, whether there is storage for them, and Google's client ID if there is one |
 | `PUT /api/photos/:id` | Saves a photo. Body: a line of JSON, the small picture and the large one. Does nothing if it is there |
+| `PUT /api/photos/:id/animals` | Replaces the animals that a photo is tagged with. Body: `{ animals }`, a list of names |
 | `DELETE /api/photos/:id` | Deletes a photo for good. Body: `{}` |
 | `GET /api/photos/:id/small`, `…/large` | One of its pictures |
 | `POST /api/google-photos/key` | Turns Google's answer into a key for about an hour. Body: `{ code, verifier }` |

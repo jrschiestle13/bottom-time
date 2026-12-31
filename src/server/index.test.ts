@@ -456,6 +456,28 @@ describe("photos", () => {
     expect(await used()).toBe(16);
   });
 
+  it("can be given animals, and lose them again", async () => {
+    const photo = about("one", "reef");
+    await put(photo);
+    const tag = (animals: unknown, id = "one") =>
+      call("PUT", `/api/photos/${id}/animals`, { animals });
+    expect((await tag(["Green turtle", 'A "crab"'])).status).toBe(204);
+    expect(await photos()).toEqual([{ ...photo, animals: ["Green turtle", 'A "crab"'] }]);
+    expect((await tag([])).status).toBe(204);
+    expect(await photos()).toEqual([photo]);
+    expect((await tag(["Crab"], "two")).status).toBe(404);
+    expect((await tag([7])).status).toBe(400);
+    expect((await tag([" "])).status).toBe(400);
+    expect((await call("DELETE", "/api/photos/one/animals", {})).status).toBe(405);
+    expect(await photos()).toEqual([photo]);
+  });
+
+  it("keeps the animals of one that is put back", async () => {
+    const photo = { ...about("one", "reef"), animals: ["Green turtle"] };
+    await put(photo);
+    expect(await photos()).toEqual([photo]);
+  });
+
   it("can be deleted and added again", async () => {
     await put(about("one", "reef"));
     expect((await call("DELETE", "/api/photos/one", {})).status).toBe(204);
