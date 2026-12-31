@@ -13,10 +13,13 @@ import {
 import type { Dive, DiveFields } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
 import { type Regroup, regroup } from "../core/match";
+import type { Photo } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
+import { idsOf } from "../core/places";
 import { type StoredDive, toDive } from "../core/source";
 import * as api from "./api";
 import { isInstalled, keepLog, readLog } from "./offline";
+import type { Ready } from "./pictures";
 
 interface Log {
   /** Every dive, in the order they were added. Undefined until loaded. */
@@ -25,6 +28,10 @@ interface Log {
   problem: string | undefined;
   /** The diver's own names for places. */
   groups: PlaceGroup[];
+  /** Every photo, in the order they were added. */
+  photos: Photo[];
+  /** Whether there is storage for more. */
+  canKeepPhotos: boolean;
   /** Whether the login has run out. */
   isLoggedOut: boolean;
   /** When these dives were loaded, if they are the copy on this device because the log can't be reached. */
@@ -42,6 +49,8 @@ interface Log {
   /** Remembers that two dives that look alike are not the same. */
   markDifferent: (dive: StoredDive, other: StoredDive) => Promise<void>;
   saveGroups: (groups: PlaceGroup[]) => Promise<void>;
+  addPhoto: (dive: string, ready: Ready) => Promise<void>;
+  removePhoto: (photo: Photo) => Promise<void>;
 }
 
 /** How many of the newest dives can be opened without a connection, readings and all, before they were looked at. */
@@ -53,6 +62,7 @@ const PATIENCE = 3000;
 const ONLY_COPY = "Can't reach the log, so nothing can be saved. Try again once it's back.";
 
 const NO_PLACES: api.Places = { version: 0, groups: [] };
+const NO_PHOTOS: api.Photos = { isOn: false, photos: [] };
 
 const LogContext = createContext<Log | undefined>(undefined);
 
@@ -60,6 +70,7 @@ const LogContext = createContext<Log | undefined>(undefined);
 export function LogProvider({ children }: { children: ReactNode }) {
   const [dives, setDives] = useState<Dive[]>();
   const [places, setPlaces] = useState(NO_PLACES);
+  const [photos, setPhotos] = useState(NO_PHOTOS);
   const [problem, setProblem] = useState<string>();
   const [isLoggedOut, setIsLoggedOut] = useState(false);
   const [copyFrom, setCopyFrom] = useState<Date>();
@@ -87,6 +98,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       have.current = "copy";
       setDives(copy.dives.map(toDive));
       setPlaces(copy.places ?? NO_PLACES);
+      setPhotos(copy.photos ?? NO_PHOTOS);
       setCopyFrom(new Date(copy.at));
       setProblem(undefined);
     };
@@ -94,12 +106,14 @@ export function LogProvider({ children }: { children: ReactNode }) {
     try {
       let all: StoredDive[];
       let named: api.Places;
+      let pictured: api.Photos;
       let before: number;
       do {
         before = changes.current;
-        [all, named] = await Promise.all([
+        [all, named, pictured] = await Promise.all([
           api.listDives(mine.signal),
           api.fetchPlaces(mine.signal),
+          api.fetchPhotos(mine.signal),
         ]);
       } while (isLatest() && before !== changes.current);
       if (!isLatest()) return;
@@ -107,6 +121,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       loadedAt.current = new Date();
       setDives(all.map(toDive));
       setPlaces(named);
+      setPhotos(pictured);
       setCopyFrom(undefined);
       setProblem(undefined);
       loggedOut.current = false;
@@ -157,11 +172,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     if (!dives || have.current !== "log" || !isInstalled()) return;
     let isOutdated = false;
     const keep = async () => {
-      await keepLog(
-        dives.map(({ stored }) => stored),
-        places,
-        loadedAt.current,
-      );
+      await keepLog({ dives: dives.map(({ stored }) => stored), places, photos }, loadedAt.current);
       // So that the browser doesn't clear it to make room.
       await navigator.storage?.persist?.();
       for (const { stored } of oldestFirst(dives).slice(-KEPT).toReversed()) {
@@ -174,7 +185,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
     return () => {
       isOutdated = true;
     };
-  }, [dives, places]);
+  }, [dives, places, photos]);
 
   const ready = useCallback(async () => {
     const isCopy = () => have.current === "copy";
@@ -211,6 +222,8 @@ export function LogProvider({ children }: { children: ReactNode }) {
     () => ({
       dives,
       groups: places.groups,
+      photos: photos.photos,
+      canKeepPhotos: photos.isOn,
       problem,
       isLoggedOut,
       copyFrom,
@@ -229,6 +242,13 @@ export function LogProvider({ children }: { children: ReactNode }) {
       remove: async (dive) => {
         await change(() => api.deleteDive(dive));
         setDives((all) => all?.filter((other) => other.id !== dive.id));
+        // One of these can also be part of another dive, and then its photos stay.
+        const others = new Set((dives ?? []).filter(({ id }) => id !== dive.id).flatMap(idsOf));
+        const ids = idsOf(dive).filter((id) => !others.has(id));
+        setPhotos((now) => ({
+          ...now,
+          photos: now.photos.filter((one) => !ids.includes(one.dive)),
+        }));
       },
       regroup: async (plan) => {
         const { version } = await change(() => api.regroupDives(plan));
@@ -254,8 +274,20 @@ export function LogProvider({ children }: { children: ReactNode }) {
       saveGroups: async (groups) => {
         setPlaces(await change(() => api.savePlaces(places, groups)));
       },
+      addPhoto: async (dive, { photo: made, small, large }) => {
+        const photo = { ...made, dive };
+        await change(() => api.savePhoto(photo, small, large));
+        setPhotos((now) => ({
+          ...now,
+          photos: [...now.photos.filter(({ id }) => id !== photo.id), photo],
+        }));
+      },
+      removePhoto: async (photo) => {
+        await change(() => api.deletePhoto(photo));
+        setPhotos((now) => ({ ...now, photos: now.photos.filter(({ id }) => id !== photo.id) }));
+      },
     }),
-    [dives, places, problem, isLoggedOut, copyFrom, reload, ready, change],
+    [dives, places, photos, problem, isLoggedOut, copyFrom, reload, ready, change],
   );
 
   return <LogContext value={log}>{children}</LogContext>;

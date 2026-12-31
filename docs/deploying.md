@@ -103,7 +103,7 @@ without that, go back to step 3. Even then your dives aren't shown, because the 
 
 ## Storage for photos
 
-Optional, and not used by the app yet: photos on dives are being built. They go in R2, Cloudflare's storage for files, which is
+Optional. Photos on dives go in R2, Cloudflare's storage for files, which is
 [free up to 10 GB](https://developers.cloudflare.com/r2/pricing/) and costs money beyond that. Everything else works without.
 
 1. In the dashboard, open **Storage & databases → R2 → Overview** and complete the checkout.
@@ -169,7 +169,9 @@ read, delete and add files in all storage there, which can cost money. Never put
   **Admin** for all Workers.
 - **The page can't be found.** The address may take a few minutes to work the first time.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
-  database back to any time in the last 7 days: `npx cf d1 time-travel --help`.
+  database back to any time in the last 7 days: `npx cf d1 time-travel --help`. Not the pictures of photos: those that were
+  deleted since are listed again but don't show. Delete them, and add them again or restore them from your backup.
+  Those that were added since are no longer listed, but stay in the bucket without being counted towards the limit.
 
-To take it all down, save a backup, then delete the Worker, the database and, if there is one, the bucket
+To take it all down, save a backup of your dives and one of your photos, then delete the Worker, the database and, if there is one, the bucket
 `bottom-time-photos` in the Cloudflare dashboard.

@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare } from "miniflare";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedDive } from "../core/backup";
 import type { Regroup } from "../core/match";
+import { MOST_PHOTO_BYTES, type Photo, photoHead } from "../core/photos";
 import type { StoredDive } from "../core/source";
 import worker, { type Env } from "./index";
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
             mainModule: "index.js",
             modules: { "index.js": { type: "esm", contents: "export default {}" } },
           },
-          env: { DB: { type: "d1", id: "test" } },
+          env: { DB: { type: "d1", id: "test" }, PHOTOS: { type: "r2", name: "test" } },
         },
       },
     ],
@@ -50,6 +51,9 @@ afterAll(() => runtime?.dispose());
 beforeEach(async () => {
   await env.DB.prepare("DELETE FROM dives").run();
   await env.DB.prepare("DELETE FROM documents").run();
+  await env.DB.prepare("DELETE FROM photos").run();
+  await env.DB.prepare("DELETE FROM photo_use WHERE name != 'bytes'").run();
+  await env.DB.prepare("UPDATE photo_use SET amount = 0").run();
 });
 
 const call = (method: string, path: string, body?: unknown) =>
@@ -381,5 +385,230 @@ describe("the diver's own names for places", () => {
 
   it("only reads and replaces them", async () => {
     expect((await call("DELETE", "/api/places", {})).status).toBe(405);
+  });
+});
+
+describe("photos", () => {
+  const jpeg = (text: string) =>
+    new Uint8Array([0xff, 0xd8, 0xff, ...new TextEncoder().encode(text)]);
+  const about = (id: string, dive: string): Photo => ({
+    id,
+    dive,
+    width: 2048,
+    height: 1365,
+    takenAt: "2026-05-01T10:12:30",
+  });
+  const put = async (
+    photo: Photo,
+    {
+      small = jpeg("small"),
+      large = jpeg("large"),
+      type = "application/octet-stream",
+      to = env,
+    } = {},
+  ) =>
+    worker.fetch(
+      new Request(`https://log.test/api/photos/${photo.id}`, {
+        method: "PUT",
+        body: new Blob([photoHead(photo, small.length), small, large]),
+        headers: { "Content-Type": type },
+      }),
+      to,
+    );
+  const photos = async () =>
+    ((await (await call("GET", "/api/photos")).json()) as { photos: Photo[] }).photos;
+  const bucket = () => env.PHOTOS as NonNullable<Env["PHOTOS"]>;
+  const pictures = async () => (await bucket().list()).objects.map(({ key }) => key);
+  const used = async () =>
+    env.DB.prepare("SELECT amount FROM photo_use WHERE name = 'bytes'").first<number>("amount");
+  const use = (name: string, amount: number) =>
+    env.DB.prepare("INSERT OR REPLACE INTO photo_use VALUES (?, ?)").bind(name, amount).run();
+
+  beforeEach(async () => {
+    for (const key of await pictures()) await bucket().delete(key);
+    await add(saved("reef"));
+  });
+
+  it("keeps both pictures and what is known of them", async () => {
+    expect((await put(about("one", "reef"))).status).toBe(204);
+    expect(await photos()).toEqual([about("one", "reef")]);
+    expect(await used()).toBe(16);
+    for (const size of ["small", "large"]) {
+      const picture = await call("GET", `/api/photos/one/${size}`);
+      expect(new Uint8Array(await picture.arrayBuffer())).toEqual(jpeg(size));
+      expect(picture.headers.get("Content-Type")).toBe("image/jpeg");
+      expect(picture.headers.get("Cache-Control")).toBe("no-store");
+    }
+  });
+
+  it("keeps one without a time, and doesn't make one up", async () => {
+    const { takenAt: _, ...photo } = about("one", "reef");
+    await put(photo);
+    expect(await photos()).toEqual([photo]);
+  });
+
+  it("can be sent again without storing it twice, but not for another dive", async () => {
+    await add(saved("wall"));
+    await put(about("one", "reef"));
+    expect((await put(about("one", "reef"))).status).toBe(204);
+    expect((await put(about("one", "wall"))).status).toBe(409);
+    expect(await photos()).toHaveLength(1);
+    expect(await used()).toBe(16);
+  });
+
+  it("can be deleted and added again", async () => {
+    await put(about("one", "reef"));
+    expect((await call("DELETE", "/api/photos/one", {})).status).toBe(204);
+    expect((await call("DELETE", "/api/photos/one", {})).status).toBe(204);
+    expect(await photos()).toEqual([]);
+    expect(await pictures()).toEqual([]);
+    expect(await used()).toBe(0);
+    const picture = await call("GET", "/api/photos/one/small");
+    expect(picture.status).toBe(404);
+    // Or another website could tell by this whether it is there.
+    expect(picture.headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
+    expect((await put(about("one", "reef"))).status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+  });
+
+  it("goes with its dive, also from a dive that is part of another", async () => {
+    await add({
+      ...saved("both"),
+      fields: { combined: [{ id: "part", fields: {}, sources: [], filled: [] }] },
+    });
+    for (const [id, dive] of [
+      ["one", "reef"],
+      ["two", "both"],
+      ["three", "part"],
+    ] as const) {
+      expect((await put(about(id, dive))).status).toBe(204);
+    }
+    // From an old copy, so nothing is deleted.
+    expect((await call("DELETE", "/api/dives/both", { version: 7 })).status).toBe(409);
+    expect(await photos()).toHaveLength(3);
+    expect((await call("DELETE", "/api/dives/both", { version: 1 })).status).toBe(204);
+    expect((await photos()).map(({ id }) => id)).toEqual(["one"]);
+    expect(await pictures()).toHaveLength(2);
+    expect(await used()).toBe(16);
+  });
+
+  it("stays when its dive is also part of another", async () => {
+    await add({
+      ...saved("both"),
+      fields: { combined: [{ id: "reef", fields: {}, sources: [], filled: [] }] },
+    });
+    await put(about("one", "reef"));
+    expect((await call("DELETE", "/api/dives/reef", { version: 1 })).status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+    expect((await call("DELETE", "/api/dives/both", { version: 1 })).status).toBe(204);
+    expect(await photos()).toEqual([]);
+  });
+
+  it("refuses more than is free, and too many in a day", async () => {
+    await use("bytes", 9_000_000_000 - 15);
+    expect((await put(about("one", "reef"))).status).toBe(507);
+    await use("bytes", 9_000_000_000 - 16);
+    expect((await put(about("one", "reef"))).status).toBe(204);
+    await use("bytes", 0);
+    await use(new Date().toISOString().slice(0, 10), 5000);
+    expect((await put(about("two", "reef"))).status).toBe(429);
+    expect(await pictures()).toHaveLength(2);
+  });
+
+  /** Storage that does something else at the moment a picture is written, once. */
+  const during = (happens: () => Promise<unknown>) => {
+    let isFirst = true;
+    const put = async (...sent: Parameters<ReturnType<typeof bucket>["put"]>) => {
+      if (isFirst) {
+        isFirst = false;
+        await happens();
+      }
+      return bucket().put(...sent);
+    };
+    const of = bucket();
+    return {
+      ...env,
+      PHOTOS: { put, delete: of.delete.bind(of) } as unknown as ReturnType<typeof bucket>,
+    };
+  };
+
+  it("leaves nothing behind when its dive is deleted while it is saved", async () => {
+    const to = during(() => call("DELETE", "/api/dives/reef", { version: 1 }));
+    expect((await put(about("one", "reef"), { to })).status).toBe(404);
+    expect(await photos()).toEqual([]);
+    expect(await pictures()).toEqual([]);
+    expect((await call("GET", "/api/photos/one/large")).status).toBe(404);
+    await call("DELETE", "/api/photos/one", {});
+    expect(await used()).toBe(0);
+  });
+
+  it("is there once, with its pictures, when it is saved twice at a time", async () => {
+    const to = during(() => put(about("one", "reef")));
+    expect((await put(about("one", "reef"), { to })).status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+    expect(await pictures()).toHaveLength(2);
+    expect((await call("GET", "/api/photos/one/large")).status).toBe(200);
+  });
+
+  it("stays when an older one is still being cleared away", async () => {
+    await put(about("one", "reef"));
+    const of = bucket();
+    const slow = {
+      ...env,
+      PHOTOS: {
+        delete: async (keys: string[]) => {
+          await of.delete(keys);
+          expect((await put(about("one", "reef"))).status).toBe(204);
+        },
+      } as unknown as typeof of,
+    };
+    const answer = await worker.fetch(
+      new Request("https://log.test/api/photos/one", {
+        method: "DELETE",
+        body: "{}",
+        headers: { "Content-Type": "application/json" },
+      }),
+      slow,
+    );
+    expect(answer.status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+    expect(await pictures()).toHaveLength(2);
+    expect(await used()).toBe(16);
+  });
+
+  it("counts what failed halfway until it is cleared away", async () => {
+    const refuse = () => Promise.reject(new Error("full"));
+    const broken = {
+      ...env,
+      PHOTOS: { put: refuse, delete: refuse } as unknown as ReturnType<typeof bucket>,
+    };
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await put(about("one", "reef"), { to: broken })).status).toBe(500);
+    expect(await photos()).toEqual([]);
+    expect(await used()).toBe(16);
+    expect((await put(about("one", "reef"))).status).toBe(204);
+    expect(await used()).toBe(32);
+    await env.DB.prepare("UPDATE photos SET gone = 1 WHERE gone IS NOT NULL").run();
+    await call("DELETE", "/api/photos/none", {});
+    expect(await used()).toBe(16);
+  });
+
+  it("refuses what isn't a photo of a dive", async () => {
+    expect((await put(about("one", "nowhere"))).status).toBe(404);
+    expect((await put(about("one", "reef"), { type: "text/plain" })).status).toBe(415);
+    const page = new TextEncoder().encode("<script>");
+    expect((await put(about("one", "reef"), { large: page })).status).toBe(400);
+    expect((await put(about("one", "reef"), { small: page })).status).toBe(400);
+    const huge = new Uint8Array(MOST_PHOTO_BYTES);
+    expect((await put(about("one", "reef"), { large: huge })).status).toBe(413);
+    expect(await pictures()).toEqual([]);
+    expect(await used()).toBe(0);
+  });
+
+  it("says so where there is no storage", async () => {
+    const { PHOTOS: _, ...without } = env;
+    const answer = await worker.fetch(new Request("https://log.test/api/photos"), without);
+    expect(await answer.json()).toEqual({ isOn: false, photos: [] });
+    expect((await put(about("one", "reef"), { to: without })).status).toBe(503);
   });
 });

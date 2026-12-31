@@ -1,6 +1,7 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
+import { type Photo, type PhotoSize, photoHead } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
 import { hasLine } from "../core/profile";
 import { lacks } from "../core/reimport";
@@ -48,12 +49,13 @@ export class DamagedReadings extends ApiError {}
  * How long to wait while nothing comes, in milliseconds. A connection can be there and still bring nothing. A change
  * gets as long as a slow connection needs to send it.
  */
-const patience = (body?: string) => (body === undefined ? 30_000 : 20_000 + body.length / 20);
+const patience = (body?: string | Blob) =>
+  body === undefined ? 30_000 : 20_000 + (typeof body === "string" ? body.length : body.size) / 20;
 
 /** Fetches a whole answer. What comes slowly isn't cut off, only what has stopped coming. */
-async function fetchText(
+async function fetchWhole(
   path: string,
-  init: RequestInit & { body?: string },
+  init: RequestInit & { body?: string | Blob },
   signal?: AbortSignal,
 ) {
   const stop = new AbortController();
@@ -63,14 +65,13 @@ async function fetchText(
   try {
     const response = await fetch(path, { ...init, signal: stop.signal });
     const reader = response.body?.getReader();
-    const decoder = new TextDecoder();
-    let text = "";
+    const parts: Uint8Array<ArrayBuffer>[] = [];
     for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
-      text += decoder.decode(part.value, { stream: true });
+      parts.push(part.value);
       clearTimeout(timer);
       timer = setTimeout(giveUp, patience());
     }
-    return { response, text: text + decoder.decode() };
+    return { response, parts };
   } catch {
     throw new Unreachable();
   } finally {
@@ -89,26 +90,37 @@ async function send<T>(
     method,
     // Our own server never sends anyone elsewhere. The login in front does.
     redirect: "manual" as const,
-    ...(content !== undefined && {
-      body: JSON.stringify(content),
-      headers: { "Content-Type": "application/json" },
-    }),
+    ...(content !== undefined &&
+      (content instanceof Blob
+        ? { body: content, headers: { "Content-Type": "application/octet-stream" } }
+        : {
+            body: JSON.stringify(content),
+            headers: { "Content-Type": "application/json" },
+          })),
   };
-  const { response, text } = await fetchText(`/api${path}`, init, signal);
-  const answer = parse(text);
+  const { response, parts } = await fetchAnswer(`/api${path}`, init, signal);
+  if (response.status === 204) return undefined as T;
+  const answer = parse(await new Blob(parts).text());
+  if (answer === undefined) throw new ApiError(NOT_PROPER, response.status);
+  return answer as T;
+}
+
+const NOT_PROPER = "The log didn't answer properly. Try again in a moment.";
+
+/** The same as `fetchWhole`, but refusals and a login that has run out are errors. */
+async function fetchAnswer(...asked: Parameters<typeof fetchWhole>) {
+  const { response, parts } = await fetchWhole(...asked);
+  const isSentElsewhere = response.type === "opaqueredirect";
+  if (response.ok && !isSentElsewhere) return { response, parts };
+  const error = parse(await new Blob(parts).text())?.error;
   // A 403 that isn't from our own server says nothing about the login.
-  const wasOurs = response.status === 403 && answer?.error;
-  if (response.type === "opaqueredirect" || response.status === 401 || wasOurs) {
+  const wasOurs = response.status === 403 && error;
+  if (isSentElsewhere || response.status === 401 || wasOurs) {
     // Only opening a page brings up the login.
     window.dispatchEvent(new Event(LOGGED_OUT));
     throw new ApiError(LOGIN_RAN_OUT);
   }
-  if (response.status === 204) return undefined as T;
-  if (!response.ok || answer === undefined) {
-    const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
-    throw new ApiError(message, response.status);
-  }
-  return answer as T;
+  throw new ApiError(error ?? NOT_PROPER, response.status);
 }
 
 function parse(text: string) {
@@ -203,6 +215,30 @@ export const regroupDives = (change: Regroup) =>
   send<{ version: number }>("POST", "/dives/regroup", change);
 export const deleteDive = ({ id, version }: Dive) =>
   send<void>("DELETE", `/dives/${id}`, { version });
+
+export interface Photos {
+  /** Whether there is storage for them. */
+  isOn: boolean;
+  photos: Photo[];
+}
+
+export const fetchPhotos = (signal?: AbortSignal) =>
+  send<Photos>("GET", "/photos", undefined, signal);
+
+/** Saves a photo with both its pictures. Can be tried again. */
+export const savePhoto = (photo: Photo, small: Blob, large: Blob) =>
+  send<void>("PUT", `/photos/${photo.id}`, new Blob([photoHead(photo, small.size), small, large]));
+
+export const deletePhoto = ({ id }: Photo) => send<void>("DELETE", `/photos/${id}`, {});
+
+/** Where a picture is, to be shown. */
+export const pictureAt = (id: string, size: PhotoSize) => `/api/photos/${id}/${size}`;
+
+/** The large picture itself. */
+export async function fetchPicture(id: string): Promise<Blob> {
+  const { parts } = await fetchAnswer(pictureAt(id, "large"), { redirect: "manual" });
+  return new Blob(parts, { type: "image/jpeg" });
+}
 
 /** Every dive with everything recorded about it, for a backup. */
 export async function fetchEverything(): Promise<SavedDive[]> {

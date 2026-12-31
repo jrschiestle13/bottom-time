@@ -79,7 +79,7 @@ turned down ones the oldest makes room.
 
 ## In the database
 
-Five tables: `dives`, `sources`, `source_files`, `sites` and `documents`. The descriptive fields of the others are one JSON
+Seven tables: `dives`, `sources`, `source_files`, `sites`, `documents`, `photos` and `photo_use`. The descriptive fields of the others are one JSON
 column, so adding an optional field needs no migration. Schemas in `src/core` check dives and sources before
 they are written.
 
@@ -124,6 +124,24 @@ give them another name. That is kept apart from the dives, which never change by
 - A no holds for that recorded place or that dive, not for the spot: another dive there without a place can still be listed with it.
 - Whatever shows one dive, or sends it elsewhere, uses what is recorded: its page, the code for SSI, UDDF.
 
+## Photos
+
+`src/core/photos.ts` says what is known of a photo: its id, the dive it was added to, its size, and when it was taken, by the
+clock of the camera. A photo without a time has none; the date of the file isn't used, because it is often the day it was
+copied. Its two pictures are in R2.
+
+- **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the
+  photos of every dive that is part of it.
+- **The id comes from the content of the file**, so adding the same photo twice does nothing.
+- **A photo never changes.** It can only be added and deleted.
+- **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
+  saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
+  nothing is in R2 that the limit doesn't know of. The next change to photos clears away what is due.
+- **Each try at saving a photo has a row and a place in R2 of its own** (`stored`), and at most one of them ends up in the log.
+  So two at once, or one that comes while an older one is cleared away, can't undo each other.
+- `photo_use` has what is stored and how many were sent each day, for the limits in
+  [architecture.md](architecture.md#photos).
+
 ## Backup file
 
 One JSON file, made and read by `src/core/backup.ts`:
@@ -140,9 +158,18 @@ Restoring adds the dives that aren't in the log yet and never changes one that i
 safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if
 all its imports are. An SSI dive without an id can count so because of another dive at the same time. The page then names
 its date instead of adding it, since it can also be the same dive, read differently. **Whatever a feature adds to
-the database, it adds to this file in the same PR.** That also raises `version`, now that the app is in use,
+the database, it adds to this file in the same PR**, except for [photos](#photos-1). That also raises `version`, now that the app is in use,
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
+
+### Photos
+
+They are apart from the JSON file, because one file can't hold thousands: ZIP files of up to 300 MB, with the large pictures as
+they are and a folder for each dive (`src/web/photo-backup.ts`, `src/core/zip.ts`). Any computer can open them without this app.
+
+Everything about a photo is in its name, `2026-05-01T101230.DIVE.PHOTO.jpg`, or `no-time.DIVE.PHOTO.jpg`. So they can be put back
+from a ZIP file of ours, from one that another program packed, or one by one. The folder says the date and site for people, and isn't
+read. The small pictures are made again. A photo whose dive isn't in the log is left out, so dives go back first.
 
 ### UDDF
 

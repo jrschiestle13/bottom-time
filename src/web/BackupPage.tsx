@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
+import { countPhotos } from "../core/photos";
 import { type PlaceGroup, restoreGroups } from "../core/place-groups";
 import { maybeMissing } from "../core/reimport";
 import { shownFields, toDive } from "../core/source";
@@ -10,6 +11,7 @@ import {
   addDives,
   DamagedReadings,
   fetchEverything,
+  fetchPhotos,
   fetchPlaces,
   fetchSeries,
   listDives,
@@ -17,6 +19,13 @@ import {
 } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
+import { type Restored, restorePhotos, savePhotos } from "./photo-backup";
+
+/** The photos and dives as they are now, in case another device has added something since this page was opened. */
+async function fetchLog() {
+  const [{ photos }, dives] = await Promise.all([fetchPhotos(), listDives()]);
+  return { photos, dives: dives.map(toDive) };
+}
 
 /** Adds the names of places in a backup, and says so. The dives are in the log by then, whatever happens here. */
 async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
@@ -33,12 +42,15 @@ async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
 }
 
 export function BackupPage() {
-  const { reload } = useLog();
+  const { reload, photos, canKeepPhotos, addPhoto } = useLog();
   const [saved, setSaved] = useState<string>();
   const [exported, setExported] = useState<string>();
   const [restored, setRestored] = useState<string>();
+  const [photosSaved, setPhotosSaved] = useState<string>();
+  const [photosRestored, setPhotosRestored] = useState<string>();
   const [busy, setBusy] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
+  const photoChooser = useRef<HTMLInputElement>(null);
 
   const run = async (
     doing: string,
@@ -68,6 +80,45 @@ export function BackupPage() {
       return "Saved, but something in it can't be read back, so it couldn't be restored as it is. Your dives here are fine.";
     }
     return `Saved ${countDives(dives.length)} to your downloads.`;
+  };
+
+  const saveAllPhotos = async () => {
+    const now = new Date();
+    const { photos, dives } = await fetchLog();
+    const { files, saved } = await savePhotos(
+      photos,
+      dives,
+      (content, number) => download([content], "zip", now, `-photos-${number}`),
+      (done) => setPhotosSaved(`Saving ${done + 1} of ${photos.length}…`),
+    );
+    const left = photos.length - saved;
+    const where = files === 1 ? "one file" : `${files} files. Keep them all`;
+    return `Saved ${countPhotos(saved)} to your downloads, in ${where}.${left > 0 ? ` ${left} left out, because their pictures are gone.` : ""}`;
+  };
+
+  const putPhotosBack = async (files: File[]) => {
+    const result: Restored = { added: 0, already: 0, homeless: 0, damaged: 0, other: 0 };
+    let stopped: string | undefined;
+    try {
+      const { photos, dives } = await fetchLog();
+      await restorePhotos(files, photos, dives, addPhoto, result, (done, all) =>
+        setPhotosRestored(`Looking at ${done + 1} of ${all}…`),
+      );
+    } catch (error) {
+      stopped = `Then it stopped. ${messageOf(error)} Choose the files again to add the rest.`;
+    }
+    const { added, already, homeless, damaged, other } = result;
+    return [
+      `Added ${countPhotos(added)}.`,
+      already > 0 && `${already} already here.`,
+      homeless > 0 &&
+        `${homeless} not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first.`,
+      damaged > 0 && `${damaged} can't be opened.`,
+      other > 0 && `Not a backup of photos: ${other} of the ${files.length} files you chose.`,
+      stopped,
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
 
   const exportUddf = async () => {
@@ -151,14 +202,17 @@ export function BackupPage() {
       <div className="backup">
         <section>
           <h2>Save a copy</h2>
-          <p>One file with every dive and everything recorded about it. Keep it somewhere else.</p>
+          <p>
+            One file with every dive and everything recorded about it
+            {photos.length > 0 && ", except photos"}. Keep it somewhere else.
+          </p>
           <button
             type="button"
             className="button"
             aria-disabled={busy}
             onClick={() => run("Saving…", save, setSaved)}
           >
-            Download everything
+            Download your dives
           </button>
           <p role="status">{saved}</p>
         </section>
@@ -187,6 +241,56 @@ export function BackupPage() {
           />
           <p role="status">{restored}</p>
         </section>
+        {(canKeepPhotos || photos.length > 0) && (
+          <>
+            <section>
+              <h2>Save your photos</h2>
+              <p>
+                All photos in the log, with a folder for each dive. They are the smaller copies kept
+                here, so keep your originals too.
+              </p>
+              <button
+                type="button"
+                className="button"
+                aria-disabled={busy || photos.length === 0}
+                onClick={() => photos.length > 0 && run("Saving…", saveAllPhotos, setPhotosSaved)}
+              >
+                Download photos
+              </button>
+              <p role="status">
+                {photosSaved ?? (photos.length === 0 && "There are no photos to save yet.")}
+              </p>
+            </section>
+            <section>
+              <h2>Put photos back</h2>
+              <p>Adds the photos that are missing here. Put your dives back first.</p>
+              <button
+                type="button"
+                className="button"
+                aria-disabled={busy}
+                onClick={() => !busy && photoChooser.current?.click()}
+              >
+                Choose photo files
+              </button>
+              <input
+                ref={photoChooser}
+                type="file"
+                accept=".zip,application/zip,image/jpeg"
+                multiple
+                hidden
+                aria-label="Files with photos"
+                onChange={(event) => {
+                  const files = [...(event.target.files ?? [])];
+                  event.target.value = "";
+                  if (files.length > 0) {
+                    run("Reading…", () => putPhotosBack(files), setPhotosRestored);
+                  }
+                }}
+              />
+              <p role="status">{photosRestored}</p>
+            </section>
+          </>
+        )}
         <section>
           <h2>Take it to another dive program</h2>
           <p>
@@ -208,15 +312,16 @@ export function BackupPage() {
   );
 }
 
+const TYPES = { json: "application/json", uddf: "application/xml", zip: "application/zip" };
+
 /** Saves a file named after today. */
-function download(content: string[], ending: "json" | "uddf", now: Date) {
+function download(content: BlobPart[], ending: keyof typeof TYPES, now: Date, about = "") {
   const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
   const day = parts.map((part) => String(part).padStart(2, "0")).join("-");
-  const type = ending === "json" ? "application/json" : "application/xml";
-  const url = URL.createObjectURL(new Blob(content, { type }));
+  const url = URL.createObjectURL(new Blob(content, { type: TYPES[ending] }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `bottom-time-${day}.${ending}`;
+  link.download = `bottom-time-${day}${about}.${ending}`;
   link.click();
   // The browser needs a moment to start reading it.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

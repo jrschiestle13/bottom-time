@@ -7,13 +7,15 @@ import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeBackup } from "../core/backup";
 import type { DiveFields } from "../core/dive";
+import { readPhoto } from "../core/photos";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
 import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
 import { App } from "./App";
-import type { Places } from "./api";
+import type { Photos, Places } from "./api";
 import { fakeCaches } from "./fake-caches";
 import * as packing from "./pack";
+import * as pictures from "./pictures";
 
 // A busy computer can take longer than the usual second.
 configure({ asyncUtilTimeout: 3000 });
@@ -30,8 +32,10 @@ const keepsReadings = () => {
   stored = { original: "H4sI", series: "H4sI" };
 };
 const suuntoSource = () => (readFile(suuntoFile) as { found: [Found] }).found[0].source;
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
 let log: StoredDive[];
 let places: Places;
+let photos: Photos;
 let calls: string[];
 const siteTable = [
   "name\tplace\tcountry\tlatitude\tlongitude\tother names",
@@ -40,6 +44,8 @@ const siteTable = [
 ].join("\n");
 /** The files of every import. */
 let stored: SourceFiles;
+/** Photos that it refuses to take or show, and the status it says so with. */
+const refusedPhotos = new Map<string, number>();
 /** What the log answers instead, for as long as it is set. */
 let instead: (() => Response | Promise<Response>) | undefined;
 /** Holds back answers until it is called. */
@@ -56,8 +62,22 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   calls.push(`${method} ${address}`);
   if (address.endsWith(".tsv")) return new Response(siteTable);
   await hold;
+  if (address.startsWith("/api/photos/")) {
+    const id = address.split("/")[3] as string;
+    if (instead) return instead();
+    const refused = refusedPhotos.get(id);
+    if (refused) return Response.json({ error: "No." }, { status: refused });
+    if (method === "GET") return new Response(jpeg);
+    if (method === "DELETE") photos.photos = photos.photos.filter((one) => one.id !== id);
+    else {
+      const sent = new Uint8Array(await (body as unknown as Blob).arrayBuffer());
+      photos.photos.push((readPhoto(id, sent) as NonNullable<ReturnType<typeof readPhoto>>).photo);
+    }
+    return new Response(null, { status: 204 });
+  }
   // Loaded together with the dives, so what these tests answer instead is about the dives.
   if (method === "GET" && address === "/api/places") return Response.json(places);
+  if (method === "GET" && address === "/api/photos") return Response.json(photos);
   if (instead) return instead();
   const sent = body ? JSON.parse(String(body)) : undefined;
   if (address.includes("/sources/")) return Response.json(stored);
@@ -108,9 +128,11 @@ beforeEach(() => {
   );
   log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
   places = { version: 0, groups: [] };
+  photos = { isOn: true, photos: [] };
   calls = [];
   stored = { original: "" };
   instead = undefined;
+  refusedPhotos.clear();
   hold = undefined;
   vi.stubGlobal("fetch", answer);
   vi.stubGlobal("matchMedia", () => ({
@@ -862,7 +884,7 @@ describe("without a connection", () => {
     open("/import?shared&toomuch");
     expect(await screen.findByText(/An SSI export can't be shared/)).toBeTruthy();
     expect(screen.getByText(/too much at once/)).toBeTruthy();
-    expect(await shared.keys()).toEqual([]);
+    await waitFor(async () => expect(await shared.keys()).toEqual([]));
     const chooser = document.querySelector<HTMLInputElement>("input[type=file]");
     if (chooser) await userEvent.upload(chooser, new File([file], "ssi.json"));
     expect(await screen.findByRole("button", { name: /^Add 13/ })).toBeTruthy();
@@ -953,7 +975,7 @@ describe("choosing a file whose dive is in the log", () => {
     log = [{ ...dive("known", { notes: "Mantas" }), sources: [known] }];
   };
   const choose = async (text = suuntoFile) => {
-    await screen.findByRole("button", { name: /^Choose/ });
+    await screen.findByRole("button", { name: /^Choose (?!photo)/ });
     const chooser = document.querySelector('input[type="file"]') as Element;
     fireEvent.change(chooser, { target: { files: [new File([text], "one.json")] } });
   };
@@ -1504,6 +1526,7 @@ describe("a dive from a watch", () => {
     const packed = gzipSync(JSON.stringify(series)).toString("base64");
     answer.mockImplementationOnce(async () => Response.json(log));
     answer.mockImplementationOnce(async () => Response.json(places));
+    answer.mockImplementationOnce(async () => Response.json(photos));
     answer.mockImplementationOnce(async () => Response.json({ series: packed }));
     // Unpacking starts with this.
     answer.mockImplementationOnce(async (address) => realFetch(address));
@@ -2024,5 +2047,188 @@ describe("places with names of the diver's own", () => {
     choose();
     expect(await screen.findByText(/Put back your names for places/)).toBeTruthy();
     expect(places.groups).toEqual([group]);
+  });
+});
+
+describe("photos of a dive", () => {
+  const photo = (id: string, takenAt?: string, of = "reef") => ({
+    id,
+    dive: of,
+    width: 2048,
+    height: 1365,
+    ...(takenAt && { takenAt }),
+  });
+  const grid = () => screen.queryAllByRole("button", { name: /^\d of \d/ });
+  const file = (name: string) => new File([name], name, { type: "image/jpeg" });
+
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    // The stand-in for a browser can't draw.
+    const small = new Blob([jpeg]);
+    vi.spyOn(pictures, "prepare").mockImplementation(async (from) => {
+      const { name } = from as File;
+      if (name.endsWith(".txt")) return undefined;
+      const { dive: _, ...made } = photo(name.replace(".jpg", ""), "2026-05-01T10:12:30");
+      return { photo: made, small, large: small };
+    });
+    vi.spyOn(pictures, "prepareAgain").mockImplementation(async (large, known) => ({
+      photo: { ...known, width: 2048, height: 1365 },
+      small,
+      large,
+    }));
+  });
+
+  it("are added, and what can't be is named", async () => {
+    photos.photos = [photo("old")];
+    const user = open("/dives/reef");
+    const input = await screen.findByLabelText("Photos to add");
+    await user.upload(input, [file("one.jpg"), file("old.jpg"), file("one.jpg")]);
+    expect(
+      await screen.findByText("Added 1 photo. In your log already: old.jpg, one.jpg."),
+    ).toBeTruthy();
+    expect(photos.photos.map(({ id, dive }) => [id, dive])).toEqual([
+      ["old", "reef"],
+      ["one", "reef"],
+    ]);
+    expect(grid().map(({ firstChild }) => (firstChild as HTMLImageElement).alt)).toEqual([
+      "1 of 2: 1 May 2026, 10:12",
+      "2 of 2: no time recorded",
+    ]);
+    fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+    expect(await screen.findByText("Can't be opened as a photo: notes.txt.")).toBeTruthy();
+  });
+
+  it("stop at the first one that is refused, and say why", async () => {
+    const user = open("/dives/reef");
+    const input = await screen.findByLabelText("Photos to add");
+    instead = () => Response.json({ error: "There is no room." }, { status: 507 });
+    await user.upload(input, [file("one.jpg"), file("two.jpg")]);
+    expect(
+      await screen.findByText("There is no room. Choose them again to add the rest."),
+    ).toBeTruthy();
+    expect(sent("PUT")).toEqual(["PUT /api/photos/one"]);
+    expect(grid()).toHaveLength(0);
+  });
+
+  it("are shown one at a time, and deleted only after asking", async () => {
+    photos.photos = [photo("b", "2026-05-01T11:00:00"), photo("a", "2026-05-01T10:00:00")];
+    const user = open("/dives/reef");
+    await screen.findByLabelText("Photos to add");
+    await user.click(grid()[0] as HTMLElement);
+    expect(screen.getByText("1 of 2 · 1 May 2026, 10:00")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
+    expect(screen.getByText("2 of 2 · 1 May 2026, 11:00")).toBeTruthy();
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(photos.photos).toHaveLength(2);
+    confirm.mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("1 of 1 · 1 May 2026, 10:00")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(photos.photos).toEqual([]);
+    // The picture that had the focus is gone.
+    expect(document.activeElement?.textContent).toBe("Add photos");
+  });
+
+  it("aren't mentioned where there is no storage for them", async () => {
+    photos.isOn = false;
+    open("/dives/reef");
+    await screen.findByRole("heading", { name: "Salt Pier" });
+    expect(screen.queryByText("Photos")).toBeNull();
+  });
+
+  it("are named when their dive is deleted", async () => {
+    photos.photos = [photo("a"), photo("b")];
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = open("/dives/reef/edit");
+    await screen.findByDisplayValue("Salt Pier");
+    await user.click(screen.getByRole("button", { name: "Delete dive" }));
+    expect(confirm).toHaveBeenCalledWith("Delete this dive and 2 photos for good?");
+  });
+
+  it("are the ones that are there now when they are saved, and not when the page was opened", async () => {
+    photos.photos = [photo("a"), photo("b")];
+    URL.createObjectURL = () => "blob:file";
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = open("/backup");
+    const button = await screen.findByRole("button", { name: "Download photos" });
+    photos.photos = [photo("a"), photo("c"), photo("d")];
+    // Deleted right after the list was read.
+    refusedPhotos.set("a", 404);
+    await user.click(button);
+    expect(
+      await screen.findByText(
+        "Saved 2 photos to your downloads, in one file. 1 left out, because their pictures are gone.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("have a folder for each dive, also for two at one site on one day", async () => {
+    log = [dive("a", { siteName: "Reef" }), dive("b", { siteName: "reef" })];
+    photos.photos = [photo("one", undefined, "a"), photo("two", undefined, "b")];
+    let content = new Blob();
+    URL.createObjectURL = (blob) => {
+      content = blob as Blob;
+      return "blob:file";
+    };
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = open("/backup");
+    await user.click(await screen.findByRole("button", { name: "Download photos" }));
+    await screen.findByText(/^Saved 2 photos/);
+    const text = await content.text();
+    expect(text).toContain("No date Reef/no-time.a.one.jpg");
+    expect(text).toContain("No date reef (2)/no-time.b.two.jpg");
+  });
+
+  it("are put back also when one of them is refused", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    open("/backup");
+    const input = await screen.findByLabelText("Files with photos");
+    refusedPhotos.set("bad", 400);
+    const files = ["a", "bad", "c"].map((id) => new File([jpeg], `no-time.reef.${id}.jpg`));
+    fireEvent.change(input, { target: { files } });
+    expect(await screen.findByText("Added 2 photos. 1 can't be opened.")).toBeTruthy();
+  });
+
+  it("can be saved to a file and put back from it", async () => {
+    photos.photos = [
+      photo("a", "2026-05-01T10:00:00"),
+      photo("b"),
+      photo("lost", undefined, "gone"),
+    ];
+    let content = new Blob();
+    URL.createObjectURL = (blob) => {
+      content = blob as Blob;
+      return "blob:file";
+    };
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = open("/backup");
+    await user.click(await screen.findByRole("button", { name: "Download photos" }));
+    expect(await screen.findByText("Saved 3 photos to your downloads, in one file.")).toBeTruthy();
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    cleanup();
+    photos.photos = [photo("b")];
+    open("/backup");
+    const input = await screen.findByLabelText("Files with photos");
+    const zip = new File([content], "photos.zip", { type: "application/zip" });
+    fireEvent.change(input, { target: { files: [zip, file("other.jpg")] } });
+    expect(
+      await screen.findByText(
+        "Added 1 photo. 1 already here. 1 not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first. Not a backup of photos: 1 of the 2 files you chose.",
+      ),
+    ).toBeTruthy();
+    expect(photos.photos).toEqual([photo("b"), photo("a", "2026-05-01T10:00:00")]);
   });
 });

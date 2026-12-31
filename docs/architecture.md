@@ -41,8 +41,7 @@ The files of the app itself are public anyway, being in this repository.
 
 One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
 in front of everything. Original import files are compressed and kept in D1 too, split across rows if
-one passes the 2 MB row limit. Photos go in R2, where the account has it. Nothing uses it yet:
-see [Photos](#photos-planned).
+one passes the 2 MB row limit. Photos go in R2, where the account has it: see [Photos](#photos).
 
 A server is worth having because the log must be reachable from both a computer and a phone, and
 must survive a cleared browser.
@@ -64,21 +63,24 @@ From Cloudflare's documentation, December 2026:
 | R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
 | Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
-### Photos (planned)
+### Photos
 
 The owner chose this in December 2026. A Worker can't be deployed with storage that isn't there, and not everyone with a copy
 has R2, which has a checkout of its own. So every deploy first looks for the bucket and makes it if needed
 (`tools/photo-storage.ts`). Without R2, or without the right to use it, the app goes online without photos, and says so.
 If it can't tell, it stops, so that a passing fault never takes photos offline. The app must work without `env.PHOTOS`.
 
-- **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and a small one
-  for lists. The originals stay where they are, such as on the phone. No video.
+- **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and one of 640
+  for the dive page (`src/web/pictures.ts`). The originals stay where they are, such as on the phone. No video.
 - **What the camera wrote into the file isn't kept**, such as its position. Only the time it was taken is kept, in the database.
+- **Both pictures come in one request**, after a line of JSON, so that there is never one without the other.
+- **No browser stores them**, like the rest of the log, and the copy for reading offline only knows which there are.
 - **Only through the Worker**, so behind the login. The storage itself is never public.
 - **A limit of our own.** R2 bills beyond its free amount, with no hard cap; Cloudflare's alerts only send a message.
   So the Worker adds up what is stored, and refuses uploads that would go past 9 GB. Writing costs money too, beyond a million
-  a month, which only a fault could reach. So it also limits how many photos can be sent in a day, and how large each is.
-- **Backups** must hold the photos as well. That needs a design of its own first, because one JSON file is too small for them.
+  a month, which only a fault could reach. So it also takes at most 5,000 photos a day, of 5 MB each
+  (`src/server/photos.ts`).
+- **Backups** of photos are files of their own: see [data-model.md](data-model.md#photos-1).
 
 ### Deploying
 
@@ -125,7 +127,7 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
 
 ## Shape of the code
 
-`src/server` is the Worker: a small JSON API and nothing else. `cloudflare.config.ts` describes it, and
+`src/server` is the Worker: a small API in JSON, which also has the pictures of photos, and nothing else. `cloudflare.config.ts` describes it, and
 `migrations/` holds the database changes, applied in order and never edited once live. `tools/` holds what
 is run by hand or by the build, apart from the app, and `data/` what ships with it but isn't ours.
 
@@ -135,16 +137,20 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `POST /api/dives/add` | Adds whole dives with their imports and files, from the form, a file or a backup. Skips what is already here, so that it can be sent again after a lost answer |
 | `POST /api/dives/regroup` | Makes one dive of two, or two of one, moving their imports along. Body: `{ from, to }` |
 | `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
-| `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
+| `DELETE /api/dives/:id` | Deletes the dive, its imports and its photos. Body: `{ version }` |
 | `GET /api/places` | The names that the diver gave places, and their version |
 | `PUT /api/places` | Replaces all of those. Body: `{ version, groups }`, where `0` stands for none saved yet |
+| `GET /api/photos` | What is known of every photo, and whether there is storage for them |
+| `PUT /api/photos/:id` | Saves a photo. Body: a line of JSON, the small picture and the large one. Does nothing if it is there |
+| `DELETE /api/photos/:id` | Deletes a photo for good. Body: `{}` |
+| `GET /api/photos/:id/small`, `…/large` | One of its pictures |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
 | `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ id, key, fields, files }`, with a new id, so that no device takes readings that it kept for the new ones, and an old copy of the log finds nothing to change. If another dive at the same time has the key, because their order in the file changed, the two swap keys |
 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused
-too, so nothing is dropped silently. Writes must be sent as JSON, which stops another website from
-changing dives through the owner's login. `public/_headers` keeps other websites from showing the app in a frame, where they
+too, so nothing is dropped silently. Writes must be sent as JSON, or a photo as `application/octet-stream`. A browser
+asks us before it lets another website send either, and we don't allow it, so none can change the log through the owner's login. `public/_headers` keeps other websites from showing the app in a frame, where they
 could trick someone into pressing a button.
 
 The app loads every dive once and keeps them in memory, since a whole log without its time series is small.
