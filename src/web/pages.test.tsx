@@ -884,7 +884,7 @@ describe("without a connection", () => {
     open("/import?shared&toomuch");
     expect(await screen.findByText(/An SSI export can't be shared/)).toBeTruthy();
     expect(screen.getByText(/too much at once/)).toBeTruthy();
-    expect(await shared.keys()).toEqual([]);
+    await waitFor(async () => expect(await shared.keys()).toEqual([]));
     const chooser = document.querySelector<HTMLInputElement>("input[type=file]");
     if (chooser) await userEvent.upload(chooser, new File([file], "ssi.json"));
     expect(await screen.findByRole("button", { name: /^Add 13/ })).toBeTruthy();
