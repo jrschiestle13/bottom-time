@@ -150,9 +150,10 @@ function Footer() {
   return (
     <footer className="footer">
       {link("/wildlife", "Wildlife")}
-      {(canKeepPhotos || photos.length > 0) && link("/photos", "Photos")}
       {link("/import", "Import")}
       {link("/backup", "Backup")}
+      {/* Last, so that the others stay in place when it is known. */}
+      {(canKeepPhotos || photos.length > 0) && link("/photos", "Photos")}
     </footer>
   );
 }

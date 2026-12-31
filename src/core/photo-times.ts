@@ -27,27 +27,34 @@ const spansOf = (dives: Dive[]): Span[] =>
       : { dive, start, end: start + (dive.durationSeconds || SHORT_DIVE) };
   });
 
-/** The dive that is nearest, and how many seconds before or after it that was. */
-function nearestTo(time: number, spans: Span[]): { dive: Dive; away: number } | undefined {
-  let nearest: { dive: Dive; away: number } | undefined;
-  for (const { dive, start, end } of spans) {
-    const away = Math.max(start - time, time - end, 0);
-    if (away <= AROUND && (!nearest || away < nearest.away)) nearest = { dive, away };
-  }
-  return nearest;
+interface Found {
+  dive: Dive;
+  /** Seconds before or after the dive. Infinite if only the day is known. */
+  away: number;
 }
 
 /**
- * The dive during which a photo was taken, or shortly before or after. A dive without a time gets those of its day if
- * it is the only one then.
+ * Finds the dive during which a photo was taken, or shortly before or after. A dive without a time gets those of its
+ * day if it is the only one then.
  */
-export function diveAt(takenAt: string, dives: Dive[]): Dive | undefined {
-  const time = secondsOf(takenAt);
-  const nearest = nearestTo(time, spansOf(dives));
-  if (nearest) return nearest.dive;
-  const sameDay = dives.filter((dive) => dayOf(dive) === Math.floor(time / (24 * HOUR)));
-  const [only] = sameDay;
-  return sameDay.length === 1 && only && startOf(only) === undefined ? only : undefined;
+export function finderIn(dives: Dive[]): (takenAt: string) => Found | undefined {
+  const spans = spansOf(dives);
+  /** The only dive of a day, or nothing for a day with more. */
+  const alone = new Map<number | undefined, Dive | undefined>();
+  for (const dive of dives) alone.set(dayOf(dive), alone.has(dayOf(dive)) ? undefined : dive);
+  return (takenAt) => {
+    const time = secondsOf(takenAt);
+    let nearest: Found | undefined;
+    for (const { dive, start, end } of spans) {
+      const away = Math.max(start - time, time - end, 0);
+      if (away <= AROUND && (!nearest || away < nearest.away)) nearest = { dive, away };
+    }
+    if (nearest) return nearest;
+    const only = alone.get(Math.floor(time / (24 * HOUR)));
+    return only && startOf(only) === undefined
+      ? { dive: only, away: Number.POSITIVE_INFINITY }
+      : undefined;
+  };
 }
 
 /** How far a clock on the time of another zone can be off. Most zones are whole hours apart. */
@@ -56,14 +63,13 @@ const SHIFTS = [1, 0.5].flatMap((first) =>
 );
 
 /**
- * How many hours to add to the camera's clock, which often stays on the time at home, to have clearly more photos taken
- * during a dive. Nothing if the clock seems right.
+ * How many hours to add to the camera's clock, which often stays on the time at home, to have clearly more photos fit
+ * a dive. Nothing if the clock seems right.
  */
 export function likelyShift(times: string[], dives: Dive[]): number | undefined {
-  const seconds = times.map(secondsOf);
-  const spans = spansOf(dives);
+  const find = finderIn(dives);
   const tryOut = (hours: number) => {
-    const found = seconds.flatMap((time) => nearestTo(time + hours * HOUR, spans) ?? []);
+    const found = times.flatMap((time) => find(shift(time, hours)) ?? []);
     // During a dive says more than beside one.
     const during = found.filter(({ away }) => away === 0).length;
     return { hours, count: found.length, score: found.length + during };

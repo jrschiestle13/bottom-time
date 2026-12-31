@@ -39,7 +39,8 @@
   min-height: var(--touch);
   padding: 0;
   border: 0;
-  border-bottom: 1px solid var(--ink);
+  width: 100%;
+  border-bottom: 1px solid var(--line);
   border-radius: 0;
   background: var(--bg);
   color: var(--ink);

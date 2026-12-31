@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -2305,10 +2313,44 @@ describe("the page with all photos", () => {
     expect(
       screen.getAllByRole("link", { name: /1 May 2026/ }).map((one) => one.textContent),
     ).toEqual(["Karpata, 1 May 2026, 13:00", "Salt Pier, 1 May 2026, 10:00"]);
-    await user.selectOptions(screen.getByLabelText("Dive"), "noon");
+    await user.selectOptions(screen.getByLabelText("Dive for: No time recorded"), "noon");
     await user.click(screen.getByRole("button", { name: "Add 1 photo" }));
     expect(await screen.findByText("Added 1 photo.")).toBeTruthy();
     expect(saved().at(-1)).toEqual(["untimed", "noon", undefined]);
+    // The dive picked for those isn't meant for the next ones.
+    await choose("later");
+    expect(await screen.findByText(/1 photo without a dive/)).toBeTruthy();
+  });
+
+  it("keeps those that were left out, so they can go to another dive", async () => {
+    const user = open("/photos");
+    await choose("untimed-1", "untimed-2");
+    const press = async (name: RegExp) =>
+      user.click((await screen.findAllByRole("button", { name }))[0] as HTMLElement);
+    await press(/^No time$/);
+    const box = () => screen.getByLabelText(/^Dive for: /) as HTMLSelectElement;
+    await user.selectOptions(box(), "noon");
+    await press(/^Add 1 photo$/);
+    await screen.findByText("Added 1 photo.");
+    expect(box().value).toBe("");
+    await press(/left out/);
+    await user.selectOptions(box(), "morning");
+    await press(/^Add 1 photo$/);
+    await waitFor(() =>
+      expect(saved().map(([id, on]) => [id, on])).toEqual([
+        ["untimed-2", "noon"],
+        ["untimed-1", "morning"],
+      ]),
+    );
+  });
+
+  it("adds the others when one of them is refused", async () => {
+    const user = open("/photos");
+    refusedPhotos.set("1010", 409);
+    await choose("1010", "1020");
+    await user.click(await screen.findByRole("button", { name: "Add 2 photos" }));
+    expect(await screen.findByText("Added 1 photo. 1 photo not added. No.")).toBeTruthy();
+    expect(saved()).toEqual([["1020", "morning", "10:20:00"]]);
   });
 
   it("keeps what couldn't be added, and asks before it is dropped", async () => {
@@ -2322,6 +2364,14 @@ describe("the page with all photos", () => {
     await user.click(screen.getByRole("link", { name: "Wildlife" }));
     expect(confirm).toHaveBeenCalledWith("Leave without adding the photos you chose?");
     expect(screen.getByRole("heading", { name: "Photos" })).toBeTruthy();
+  });
+
+  it("says what to do first when there are no dives", async () => {
+    log = [];
+    open("/photos");
+    const notice = within(await screen.findByText(/so add those first/));
+    expect(notice.getByRole("link", { name: "Add dive" }).getAttribute("href")).toBe("/dives/new");
+    expect(screen.queryByLabelText("Photos to add")).toBeNull();
   });
 
   it("isn't linked where there is no storage for them", async () => {

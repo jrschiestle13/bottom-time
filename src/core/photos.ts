@@ -3,7 +3,7 @@ import type { Dive } from "./dive";
 import { idsOf } from "./places";
 import { idSchema } from "./source";
 
-/** The time a camera wrote down, by its own clock. */
+/** The time a camera wrote down, by its own clock, or as it was corrected to the clock at the dive site. */
 const takenSchema = z.iso.datetime({ local: true, precision: 0 }).regex(/\d$/);
 
 const photoSchema = z.strictObject({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DiveFields } from "./dive";
-import { diveAt, likelyShift, shift } from "./photo-times";
+import type { Dive, DiveFields } from "./dive";
+import { finderIn, likelyShift, shift } from "./photo-times";
 import { toDive } from "./source";
 
 const dive = (id: string, fields: DiveFields) => toDive({ id, version: 1, fields, sources: [] });
@@ -9,6 +9,7 @@ const morning = dive("morning", { date, entryTime: "09:00", durationSeconds: 300
 const noon = dive("noon", { date, entryTime: "11:00", durationSeconds: 3000 });
 const night = dive("night", { date, entryTime: "23:40", durationSeconds: 2400 });
 const dives = [morning, noon, night];
+const diveAt = (takenAt: string, among: Dive[]) => finderIn(among)(takenAt)?.dive;
 const at = (time: string, day = date) => diveAt(`${day}T${time}`, dives)?.id;
 
 describe("the dive of a photo", () => {
@@ -50,6 +51,13 @@ describe("a camera's clock that is off", () => {
         ),
       ).toBe(hours);
     }
+  });
+
+  it("isn't suggested when they already fit a dive without a time", () => {
+    const evening = dive("evening", { date: "2026-04-30" });
+    const times = ["21:10:00", "21:20:00", "21:30:00"].map((time) => `2026-04-30T${time}`);
+    expect(likelyShift(times, [morning])).toBe(12);
+    expect(likelyShift(times, [morning, evening])).toBeUndefined();
   });
 
   it("isn't guessed from a single photo", () => {

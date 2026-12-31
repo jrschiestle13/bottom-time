@@ -14,7 +14,6 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   const photos = photosOf(dive, all);
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const chooser = useRef<HTMLInputElement>(null);
   const isHere = useRef(false);
   useEffect(() => {
     isHere.current = true;
@@ -70,32 +69,54 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
       <PhotoGrid photos={photos} />
       {canKeepPhotos && (
         <div className="photos-add">
-          <button
-            type="button"
-            className="button"
-            aria-disabled={busy}
-            onClick={() => !busy && chooser.current?.click()}
-          >
+          <PhotoChooser busy={busy} onChoose={add}>
             Add photos
-          </button>
-          <input
-            ref={chooser}
-            type="file"
-            accept={PICTURES}
-            multiple
-            hidden
-            aria-label="Photos to add"
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])];
-              // So that choosing the same ones again counts as a change.
-              event.target.value = "";
-              if (files.length > 0) add(files);
-            }}
-          />
+          </PhotoChooser>
           <p role="status">{message}</p>
         </div>
       )}
     </section>
+  );
+}
+
+/** The button that asks for photos on this device. */
+export function PhotoChooser({
+  busy,
+  isMain = false,
+  onChoose,
+  children,
+}: {
+  busy: boolean;
+  isMain?: boolean;
+  onChoose: (files: File[]) => void;
+  children: string;
+}) {
+  const chooser = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className={`button ${isMain ? "button-main" : ""}`}
+        aria-disabled={busy}
+        onClick={() => !busy && chooser.current?.click()}
+      >
+        {children}
+      </button>
+      <input
+        ref={chooser}
+        type="file"
+        accept={PICTURES}
+        multiple
+        hidden
+        aria-label="Photos to add"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          // So that choosing the same ones again counts as a change.
+          event.target.value = "";
+          if (files.length > 0) onChoose(files);
+        }}
+      />
+    </>
   );
 }
 
@@ -112,7 +133,9 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
   }, [isOpen, index]);
   useEffect(() => {
     if (!isOpen) return;
+    const page = window.location.pathname;
     return () => {
+      if (window.location.pathname !== page) return;
       // The picture that was pressed may be deleted by now, and the focus with it.
       if (document.activeElement !== document.body) return;
       const buttons = [...(list.current?.querySelectorAll("button") ?? [])];

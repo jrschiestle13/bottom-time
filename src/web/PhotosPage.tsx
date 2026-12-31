@@ -3,14 +3,16 @@ import { Link } from "wouter";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
-import { diveAt, likelyShift, shift } from "../core/photo-times";
+import { finderIn, likelyShift, shift } from "../core/photo-times";
 import { countPhotos, photosOf } from "../core/photos";
+import { ApiError } from "./api";
 import type { PageProps } from "./DiveForm";
-import { PhotoGrid } from "./DivePhotos";
+import { PhotoChooser, PhotoGrid } from "./DivePhotos";
+import { titleOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import "./PhotosPage.css";
-import { PICTURES, prepare, type Ready } from "./pictures";
+import { prepare, type Ready } from "./pictures";
 
 /** Every photo in the log, under its dive, and adding many at once. */
 export function PhotosPage({ setUnsaved }: PageProps) {
@@ -21,7 +23,20 @@ export function PhotosPage({ setUnsaved }: PageProps) {
       <title>Photos · Bottom Time</title>
       <h1 className="heading">Photos</h1>
       <LoadProblem />
-      {dives && canKeepPhotos && <AddPhotos dives={newest} setUnsaved={setUnsaved} />}
+      {dives?.length === 0 && canKeepPhotos && (
+        <p className="notice">
+          Photos go with your dives, so add those first.
+          <Link href="/dives/new" className="button button-main">
+            Add dive
+          </Link>
+          <Link href="/import" className="button">
+            Import dives
+          </Link>
+        </p>
+      )}
+      {dives && dives.length > 0 && canKeepPhotos && (
+        <AddPhotos dives={newest} setUnsaved={setUnsaved} />
+      )}
       {dives && !canKeepPhotos && (
         <p className="photos-page">This Bottom Time has no storage for photos.</p>
       )}
@@ -31,7 +46,7 @@ export function PhotosPage({ setUnsaved }: PageProps) {
         return (
           <section key={dive.id} className="photos-page">
             <h2>
-              <Link href={`/dives/${dive.id}`}>{nameOf(dive)}</Link>
+              <Link href={`/dives/${dive.id}`}>{titleOf(dive)}</Link>
             </h2>
             <PhotoGrid photos={own} />
           </section>
@@ -40,12 +55,6 @@ export function PhotosPage({ setUnsaved }: PageProps) {
     </>
   );
 }
-
-/** Such as "Karpata, 1 May 2026, 10:00". */
-const nameOf = ({ siteName, date, entryTime }: Dive) =>
-  [siteName ?? "Site not recorded", date ? formatDate(date) : "no date", entryTime]
-    .filter(Boolean)
-    .join(", ");
 
 interface Chosen {
   ready: Ready;
@@ -66,10 +75,9 @@ const SHIFTS = Array.from({ length: 57 }, (_, index) => index / 2 - 14);
 
 /** Such as "5 h 30 min later". */
 function shiftText(hours: number): string {
-  if (hours === 0) return "Right";
-  const minutes = hours % 1 === 0 ? "" : " 30 min";
-  const whole = Math.trunc(Math.abs(hours));
-  return `${[whole > 0 && `${whole} h`, minutes.trim()].filter(Boolean).join(" ")} ${hours > 0 ? "later" : "earlier"}`;
+  const [whole, half] = [Math.trunc(Math.abs(hours)), hours % 1 !== 0];
+  const long = [whole > 0 && `${whole} h`, half && "30 min"].filter(Boolean).join(" ");
+  return `${long} ${hours > 0 ? "later" : "earlier"}`;
 }
 
 function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
@@ -80,7 +88,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
   const [message, setMessage] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const chooser = useRef<HTMLInputElement>(null);
+  const clock = useRef<HTMLSelectElement>(null);
+  const buttons = useRef<HTMLDivElement>(null);
   const isHere = useRef(false);
   const urls = useRef<string[]>([]);
   useEffect(() => {
@@ -91,7 +100,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     };
   }, []);
 
-  const wouldLose = busy || chosen.length > 0;
+  const wouldLose = busy || chosen.some(({ isLeftOut }) => !isLeftOut);
   useEffect(() => {
     if (!wouldLose) return;
     setUnsaved("Leave without adding the photos you chose?");
@@ -100,7 +109,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
 
   const timeOf = ({ ready }: Chosen) =>
     ready.photo.takenAt === undefined ? undefined : shift(ready.photo.takenAt, hours);
-  const groups = groupUp(chosen, dives, timeOf, picked);
+  const find = useMemo(() => finderIn(dives), [dives]);
+  const groups = groupUp(chosen, dives, find, timeOf, picked);
   const suggested = useMemo(() => {
     const times = chosen.flatMap(({ ready }) => ready.photo.takenAt ?? []);
     return hours === 0 && !busy ? likelyShift(times, dives) : undefined;
@@ -111,6 +121,12 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
   const homeless = groups
     .filter(({ dive }) => !dive)
     .reduce((sum, { photos: some }) => sum + some.filter((one) => !one.isLeftOut).length, 0);
+
+  /** Sorts them anew, so what was picked by hand for the groups before is no longer meant. */
+  const correct = (to: number) => {
+    setHours(to);
+    setPicked(new Map());
+  };
 
   const choose = async (files: File[]) => {
     setBusy(true);
@@ -147,13 +163,23 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     setBusy(true);
     let added = 0;
     let stopped: string | undefined;
+    const refused: string[] = [];
+    let done = 0;
     try {
       for (const { dive, one } of toAdd) {
-        setMessage(`Adding ${added + 1} of ${toAdd.length}…`);
+        setMessage(`Adding ${++done} of ${toAdd.length}…`);
         const takenAt = timeOf(one);
         const photo = { ...one.ready.photo, ...(takenAt && { takenAt }) };
-        await addPhoto(dive.id, { ...one.ready, photo });
-        added++;
+        try {
+          await addPhoto(dive.id, { ...one.ready, photo });
+          added++;
+        } catch (error) {
+          // Something about this one, such as that another device has put it on another dive. The others can still go.
+          const isOnlyThis =
+            error instanceof ApiError && [400, 409, 413].includes(error.status ?? 0);
+          if (!isOnlyThis) throw error;
+          refused.push(error.message);
+        }
         if (!isHere.current) return;
         setChosen((all) => all.filter((other) => other !== one));
       }
@@ -162,10 +188,14 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     }
     if (!isHere.current) return;
     if (!stopped) {
-      // What was left out is done with. What has no dive yet stays.
-      setChosen((all) => all.filter(({ isLeftOut }) => !isLeftOut));
+      // The next ones may go elsewhere, and so may those that were left out.
+      setPicked(new Map());
+      // The button for adding goes away with the last of them.
+      buttons.current?.querySelector("button")?.focus();
     }
-    setMessage([`Added ${countPhotos(added)}.`, stopped].filter(Boolean).join(" "));
+    const why = [...new Set(refused)].join(" ");
+    const not = refused.length > 0 && `${countPhotos(refused.length)} not added. ${why}`;
+    setMessage([`Added ${countPhotos(added)}.`, not, stopped].filter(Boolean).join(" "));
     setBusy(false);
   };
 
@@ -173,30 +203,12 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     <div className="photos-page">
       <p>
         Choose photos of any of your dives. Their times say which dive each was taken on, and you
-        see that before anything is added.
+        see that before anything is added. Press one to leave it out.
       </p>
-      <div className="photos-add">
-        <button
-          type="button"
-          className={`button ${toAdd.length === 0 ? "button-main" : ""}`}
-          aria-disabled={busy}
-          onClick={() => !busy && chooser.current?.click()}
-        >
+      <div className="photos-add" ref={buttons}>
+        <PhotoChooser busy={busy} isMain={toAdd.length === 0} onChoose={choose}>
           {chosen.length === 0 ? "Choose photos" : "Choose more photos"}
-        </button>
-        <input
-          ref={chooser}
-          type="file"
-          accept={PICTURES}
-          multiple
-          hidden
-          aria-label="Photos to add"
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = "";
-            if (files.length > 0) choose(files);
-          }}
-        />
+        </PhotoChooser>
         {toAdd.length > 0 && (
           <button
             type="button"
@@ -204,7 +216,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
             aria-disabled={busy}
             onClick={() => !busy && add()}
           >
-            Add {countPhotos(toAdd.length)}
+            {busy ? "Adding…" : `Add ${countPhotos(toAdd.length)}`}
           </button>
         )}
         <p role="status">
@@ -217,22 +229,33 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
         <div className="photos-clock">
           <label>
             The camera's clock
-            <select
-              value={hours}
-              disabled={busy}
-              onChange={(event) => setHours(Number(event.target.value))}
-            >
-              {SHIFTS.map((one) => (
-                <option key={one} value={one}>
-                  {one === 0 ? "Right" : `Should be ${shiftText(one)}`}
-                </option>
-              ))}
-            </select>
+            <span className="select">
+              <select
+                ref={clock}
+                value={hours}
+                disabled={busy}
+                onChange={(event) => correct(Number(event.target.value))}
+              >
+                {SHIFTS.map((one) => (
+                  <option key={one} value={one}>
+                    {one === 0 ? "Right" : `Should be ${shiftText(one)}`}
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
           {suggested !== undefined && (
             <p>
-              {`Set ${shiftText(suggested)}, more of these would be during a dive. `}
-              <button type="button" className="photos-link" onClick={() => setHours(suggested)}>
+              {`Set ${shiftText(suggested)}, more of these would fit a dive. `}
+              <button
+                type="button"
+                className="photos-link"
+                onClick={() => {
+                  correct(suggested);
+                  // This button is gone now.
+                  clock.current?.focus();
+                }}
+              >
                 Correct the clock
               </button>
             </p>
@@ -244,18 +267,21 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
           <h2>{title}</h2>
           <label>
             Dive
-            <select
-              value={dive?.id ?? ""}
-              disabled={busy}
-              onChange={(event) => setPicked(new Map(picked).set(key, event.target.value))}
-            >
-              <option value="">None yet</option>
-              {dives.map((one) => (
-                <option key={one.id} value={one.id}>
-                  {nameOf(one)}
-                </option>
-              ))}
-            </select>
+            <span className="select">
+              <select
+                aria-label={`Dive for: ${title}`}
+                value={dive?.id ?? ""}
+                disabled={busy}
+                onChange={(event) => setPicked(new Map(picked).set(key, event.target.value))}
+              >
+                <option value="">None yet</option>
+                {dives.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {titleOf(one)}
+                  </option>
+                ))}
+              </select>
+            </span>
           </label>
           <ul className="photo-grid">
             {some.map((one) => {
@@ -276,7 +302,10 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
                     }}
                   >
                     <img src={one.url} alt="" />
-                    <span>{one.isLeftOut ? "Left out" : (time?.slice(11, 16) ?? "No time")}</span>
+                    <span>
+                      {time?.slice(11, 16) ?? "No time"}
+                      {one.isLeftOut && ", left out"}
+                    </span>
                   </button>
                 </li>
               );
@@ -292,6 +321,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
 function groupUp(
   chosen: Chosen[],
   dives: Dive[],
+  find: ReturnType<typeof finderIn>,
   timeOf: (one: Chosen) => string | undefined,
   picked: ReadonlyMap<string, string>,
 ): Group[] {
@@ -300,14 +330,15 @@ function groupUp(
     .map((one) => ({ one, time: timeOf(one) }))
     .toSorted((a, b) => (a.time ?? "9999").localeCompare(b.time ?? "9999"));
   for (const { one, time } of inOrder) {
-    const found = time ? diveAt(time, dives) : undefined;
+    const found = time ? find(time)?.dive : undefined;
     const day = time?.slice(0, 10);
     const key = found ? `dive ${found.id}` : (day ?? "no time");
-    let title = "No time recorded";
-    if (found) title = found.siteName ?? "Site not recorded";
-    else if (day) title = `${formatDate(day)}, not during a dive`;
     const byHand = picked.get(key);
     const dive = byHand === undefined ? found : dives.find(({ id }) => id === byHand);
+    let title = "No time recorded";
+    if (dive) title = titleOf(dive);
+    else if (found) title = "No dive chosen";
+    else if (day) title = `${formatDate(day)}, not during a dive`;
     const group = groups.get(key) ?? { key, title, dive, photos: [] };
     group.photos.push(one);
     groups.set(key, group);
