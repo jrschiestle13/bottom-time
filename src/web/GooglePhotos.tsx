@@ -9,7 +9,7 @@ export function GooglePhotos({
   onChoose,
 }: {
   busy: boolean;
-  onChoose: (photos: Choice[]) => void;
+  onChoose: (photos: Choice[]) => Promise<void>;
 }) {
   const { googleClient } = useLog();
   const [message, setMessage] = useState<string>();
@@ -24,10 +24,12 @@ export function GooglePhotos({
     setIsWaiting(true);
     setMessage("Pick photos in Google's window. To find an album, search for its name there.");
     try {
-      const photos = await pick(googleClient, mine.signal);
+      const { photos, forget } = await pick(googleClient, mine.signal);
       if (mine.signal.aborted) return;
       setMessage(undefined);
-      if (photos.length > 0) onChoose(photos);
+      setIsWaiting(false);
+      if (photos.length > 0) await onChoose(photos);
+      forget();
     } catch (error) {
       if (mine.signal.aborted) return;
       setMessage(messageOf(error));

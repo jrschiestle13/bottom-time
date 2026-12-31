@@ -3,8 +3,9 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter-tight/wght.css";
 import "./tokens.css";
 import "./base.css";
+import { PICKING } from "../core/google-photos";
 import { App } from "./App";
-import { answerHere, PICKING } from "./google";
+import { answerHere } from "./google";
 import { isInstalled } from "./offline";
 
 const root = document.getElementById("root");

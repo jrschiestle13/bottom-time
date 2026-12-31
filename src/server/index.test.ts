@@ -614,7 +614,18 @@ describe("photos", () => {
 });
 
 describe("photos picked in Google Photos", () => {
-  const ask = (url: string) => call("POST", "/api/google-photos", { url, token: "the-key" });
+  const client = { GOOGLE_CLIENT_ID: "an-id", GOOGLE_CLIENT_SECRET: "a-secret" };
+  const post = (path: string, body: unknown, more: Partial<Env> = client) =>
+    worker.fetch(
+      new Request(`https://log.test/api/google-photos${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      { ...env, ...more },
+    );
+  const ask = (url: string) => post("", { url, token: "the-key" });
+  const answer = { code: "a-code", verifier: "v".repeat(43) };
   const google = vi.fn<typeof fetch>();
   beforeEach(() => vi.stubGlobal("fetch", google.mockReset()));
   afterEach(() => vi.unstubAllGlobals());
@@ -643,6 +654,37 @@ describe("photos picked in Google Photos", () => {
     const photos = async (more: Partial<Env>) =>
       (await worker.fetch(new Request("https://log.test/api/photos"), { ...env, ...more })).json();
     expect(await photos({})).not.toHaveProperty("google");
-    expect(await photos({ GOOGLE_CLIENT_ID: "an-id" })).toMatchObject({ google: "an-id" });
+    expect(await photos({ GOOGLE_CLIENT_ID: "an-id" })).not.toHaveProperty("google");
+    const said = await photos(client);
+    expect(said).toMatchObject({ google: "an-id" });
+    expect(JSON.stringify(said)).not.toContain("a-secret");
+    expect((await post("/key", answer, {})).status).toBe(404);
+    expect(google).not.toHaveBeenCalled();
+  });
+
+  it("need a key, for which Google gets the secret and our page", async () => {
+    google.mockResolvedValue(
+      Response.json({ access_token: "the-key", expires_in: 3599, scope: "photos" }),
+    );
+    expect(await (await post("/key", answer)).json()).toEqual({
+      access_token: "the-key",
+      expires_in: 3599,
+    });
+    const [address, init] = google.mock.calls[0] ?? [];
+    expect(address).toBe("https://oauth2.googleapis.com/token");
+    expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
+      client_id: "an-id",
+      client_secret: "a-secret",
+      code: "a-code",
+      code_verifier: answer.verifier,
+      grant_type: "authorization_code",
+      redirect_uri: "https://log.test/google-photos",
+    });
+  });
+
+  it("stay closed if Google gives no key", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    google.mockResolvedValue(Response.json({ error: "invalid_grant" }, { status: 400 }));
+    expect((await post("/key", answer)).status).toBe(502);
   });
 });

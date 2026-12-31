@@ -11,32 +11,36 @@ export const PICKER_API = "https://photospicker.googleapis.com/v1";
 /** What the setting must look like. It is no secret, unlike the "client secret" beside it at Google. */
 export const CLIENT_ID = /^[\w-]+\.apps\.googleusercontent\.com$/;
 
-/** Where Google asks whether this app may. It sends its answer back to `page`. */
-export function askAt(client: string, page: string, state: string): string {
+/** The page that Google sends its answer to. It has to be known there: see docs/deploying.md. */
+export const PICKING = "/google-photos";
+
+/**
+ * Where Google asks whether this app may. Its answer comes back to our page, and is only of use to whoever also has
+ * what `challenge` was made from, and the secret on our server (OAuth's code flow with PKCE).
+ */
+export function askAt(client: string, page: string, state: string, challenge: string): string {
   const params = {
     client_id: client,
     redirect_uri: page,
-    response_type: "token",
+    response_type: "code",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
     scope: PERMISSION,
     state,
   };
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams(params)}`;
 }
 
-/** What Google wrote behind the `#` of the address it sent the window back to. */
-export function readAnswer(hash: string): {
-  state: string | undefined;
-  token: string | undefined;
-  /** For how long the token works. */
-  seconds: number;
-} {
-  const params = new URLSearchParams(hash.replace(/^#/, ""));
-  return {
-    state: params.get("state") ?? undefined,
-    token: params.get("access_token") ?? undefined,
-    seconds: Number(params.get("expires_in")) || 0,
-  };
-}
+/** What our browser sends to our server, to turn Google's answer into a key. */
+export const answerSchema = z.strictObject({
+  code: z.string().min(1).max(2000),
+  verifier: z.string().regex(/^[\w-]{43,128}$/),
+});
+export type Answer = z.infer<typeof answerSchema>;
+
+/** A key to what is picked, and for how many seconds it works. */
+export const keySchema = z.object({ access_token: z.string().min(1), expires_in: z.number() });
+export type Key = z.infer<typeof keySchema>;
 
 /** Such as "3.5s". */
 const durationSchema = z

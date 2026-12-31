@@ -1,31 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { askAt, CLIENT_ID, pictureSchema, readAnswer, sessionSchema } from "./google-photos";
+import { askAt, CLIENT_ID, pictureSchema, sessionSchema } from "./google-photos";
 
 describe("choosing from Google Photos", () => {
   it("asks only for the photos that are picked, and to come back to our page", () => {
     const { origin, searchParams } = new URL(
-      askAt("1-a.apps.googleusercontent.com", "https://log.test/google-photos", "me"),
+      askAt("1-a.apps.googleusercontent.com", "https://log.test/google-photos", "me", "hash"),
     );
     expect(origin).toBe("https://accounts.google.com");
     expect(Object.fromEntries(searchParams)).toEqual({
       client_id: "1-a.apps.googleusercontent.com",
       redirect_uri: "https://log.test/google-photos",
-      response_type: "token",
+      response_type: "code",
+      code_challenge: "hash",
+      code_challenge_method: "S256",
       scope: "https://www.googleapis.com/auth/photospicker.mediaitems.readonly",
       state: "me",
-    });
-  });
-
-  it("reads Google's answer, also a no", () => {
-    expect(readAnswer("#state=me&access_token=abc&token_type=Bearer&expires_in=3599")).toEqual({
-      state: "me",
-      token: "abc",
-      seconds: 3599,
-    });
-    expect(readAnswer("#error=access_denied&state=me")).toEqual({
-      state: "me",
-      token: undefined,
-      seconds: 0,
     });
   });
 

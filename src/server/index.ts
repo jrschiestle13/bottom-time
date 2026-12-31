@@ -2,7 +2,7 @@ import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
-import { pictureSchema } from "../core/google-photos";
+import { answerSchema, pictureSchema } from "../core/google-photos";
 import { regroupSchema } from "../core/match";
 import { MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
 import { placeGroupsSchema } from "../core/place-groups";
@@ -17,17 +17,15 @@ import {
   replaceSource,
   updateDive,
 } from "./dives";
-import { getPicked } from "./google-photos";
+import { clientOf, type GoogleEnv, getKey, getPicked } from "./google-photos";
 import { isLoggedIn, type LoginEnv } from "./login";
 import { addPhoto, clearAway, deletePhoto, getPicture, listPhotos, type Refusal } from "./photos";
 import { getPlaces, setPlaces } from "./places";
 
-export interface Env extends LoginEnv {
+export interface Env extends LoginEnv, GoogleEnv {
   DB: D1Database;
   /** Not every account has it: see docs/architecture.md. */
   PHOTOS?: R2Bucket;
-  /** Optional: how Google knows this deployment, to choose from Google Photos. See docs/deploying.md. */
-  GOOGLE_CLIENT_ID?: string;
 }
 
 /** Far more than any typed dive needs. */
@@ -112,10 +110,11 @@ const REFUSALS: Record<Refusal, [status: number, message: string]> = {
 };
 
 async function routePhotos(request: Request, env: Env, path: string): Promise<Response> {
-  const { DB, PHOTOS, GOOGLE_CLIENT_ID } = env;
+  const { DB, PHOTOS } = env;
   if (path === "") {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
-    const google = GOOGLE_CLIENT_ID ? `"google":${JSON.stringify(GOOGLE_CLIENT_ID)},` : "";
+    const client = clientOf(env);
+    const google = client ? `"google":${JSON.stringify(client.id)},` : "";
     return jsonText(`{"isOn":${PHOTOS !== undefined},${google}"photos":${await listPhotos(DB)}}`);
   }
   const [, id, size] = path.match(/^\/([\w-]{1,64})(?:\/(small|large))?$/) ?? [];
@@ -157,7 +156,7 @@ async function tidy({ DB, PHOTOS }: Env) {
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const { pathname, origin } = new URL(request.url);
 
   if (pathname === "/api/dives") {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
@@ -199,8 +198,15 @@ async function route(request: Request, env: Env): Promise<Response> {
     return routePhotos(request, env, pathname.slice("/api/photos".length));
   }
 
-  if (pathname === "/api/google-photos") {
+  if (/^\/api\/google-photos(\/key)?$/.test(pathname)) {
+    const client = clientOf(env);
+    if (!client) throw new HttpError(404, "There is nothing here.");
     if (request.method !== "POST") throw new HttpError(405, "That can't be done here.");
+    if (pathname.endsWith("/key")) {
+      const key = await getKey(client, await readBody(request, answerSchema), origin);
+      if (!key) throw new HttpError(502, "Google Photos gave no access. Try again.");
+      return json(key);
+    }
     const picture = await getPicked(await readBody(request, pictureSchema));
     if (!picture) throw new HttpError(502, "Google Photos didn't give this photo.");
     return new Response(picture, {

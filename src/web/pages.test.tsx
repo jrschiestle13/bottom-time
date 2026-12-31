@@ -2412,34 +2412,44 @@ describe("the page with all photos", () => {
     });
     let channel: BroadcastChannel;
     /** What Google's window would do: come back to our page with an answer, and be told where to go. */
-    let answered: string;
+    let answered: boolean;
+    let isBroken: boolean;
     let wentTo: string | undefined;
     let polls: number;
 
     beforeEach(() => {
       photos.google = "1-a.apps.googleusercontent.com";
-      answered = "token";
+      answered = true;
+      isBroken = false;
       wentTo = undefined;
       polls = 0;
       channel = new BroadcastChannel("google-photos");
-      vi.spyOn(window, "open").mockImplementation((address) => {
-        const url = new URL(String(address));
-        const state =
-          url.searchParams.get("state") ?? new URLSearchParams(url.hash.slice(1)).get("state");
+      const arrive = (address: string) => {
+        const state = new URL(address).searchParams.get("state");
         channel.onmessage = ({ data }) => {
           if (data.to === state) wentTo = data.go;
         };
-        // A new key each time, and too short to be used again.
-        const token = answered === "token" ? { token: "the-key", seconds: 60 } : {};
-        channel.postMessage({ state, ...token });
-        return window;
+        channel.postMessage({ state, ...(answered && { code: "a-code" }) });
+      };
+      vi.spyOn(window, "open").mockImplementation((address) => {
+        if (address) arrive(String(address));
+        const location = {
+          set href(to: string) {
+            arrive(to);
+          },
+        };
+        return { location } as unknown as Window;
       });
       vi.stubGlobal(
         "fetch",
         vi.fn(async (address: string, init: RequestInit = {}) => {
+          if (address === "/api/google-photos/key") {
+            // Too short to be used again.
+            return Response.json({ access_token: "the-key", expires_in: 60 });
+          }
           if (address === "/api/google-photos") {
             const { url, token } = JSON.parse(String(init.body));
-            if (url.includes("broken")) return Response.json({ error: "No." }, { status: 502 });
+            if (isBroken) return Response.json({ error: "No photo." }, { status: 502 });
             return new Response(`${token} ${url}`);
           }
           if (!address.startsWith("https://photospicker.googleapis.com/v1/")) {
@@ -2486,15 +2496,23 @@ describe("the page with all photos", () => {
     });
 
     it("says so if it wasn't allowed", async () => {
-      answered = "no";
+      answered = false;
       const user = open("/dives/noon");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
       expect(await screen.findByText(/wasn't allowed, so nothing was chosen/)).toBeTruthy();
       expect(screen.getByRole("button", { name: BUTTON })).toBeTruthy();
     });
 
+    it("stops at a photo that can't be fetched, and says why", async () => {
+      isBroken = true;
+      const user = open("/photos");
+      await user.click(await screen.findByRole("button", { name: BUTTON }));
+      expect(await screen.findByText("No photo. Choose them again for the rest.")).toBeTruthy();
+      expect(sent("PUT")).toEqual([]);
+    });
+
     it("can stop waiting, since closing Google's window can't be seen", async () => {
-      vi.mocked(window.open).mockReturnValue(window);
+      vi.mocked(window.open).mockReturnValue({ location: {} } as Window);
       const user = open("/photos");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
       await user.click(screen.getByRole("button", { name: "Stop waiting for Google" }));

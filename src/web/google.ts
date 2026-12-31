@@ -2,28 +2,25 @@ import {
   askAt,
   FORMS,
   PICKER_API,
+  PICKING,
   type Picked,
   pickedSchema,
-  readAnswer,
   type Session,
   sessionSchema,
 } from "../core/google-photos";
-import { ApiError, fetchPicked } from "./api";
+import { ApiError, fetchKey, fetchPicked } from "./api";
 import { type Choice, nameFor, prepare } from "./pictures";
 
 // Choosing from Google Photos takes a second window, for Google's own pages. It opens at a page of ours, `PICKING`, or
 // goes there after Google has asked whether we may. Google can cut the tie between the two windows on the way, so they
 // talk through a channel that only pages of this app can hear.
 
-/** The page that Google sends the window back to. It has to be known there: see docs/deploying.md. */
-export const PICKING = "/google-photos";
 const CHANNEL = "google-photos";
 
 /** From that window: it is at our page, perhaps with an answer from Google. */
 interface Arrived {
   state: string;
-  token?: string | undefined;
-  seconds?: number;
+  code?: string;
 }
 /** To that window: where to go next, or nowhere. */
 interface Next {
@@ -35,12 +32,11 @@ const isGoogle = (address: string) => new URL(address).origin === "https://photo
 
 /** What the second window does whenever it is at our own page. */
 export function answerHere(root: HTMLElement) {
-  const { hash } = window.location;
-  // The key to the photos shouldn't stay in the address.
+  const params = new URLSearchParams(window.location.search);
+  const [state, code] = [params.get("state"), params.get("code")];
   window.history.replaceState(null, "", PICKING);
   document.title = "Google Photos · Bottom Time";
   root.textContent = "One moment…";
-  const { state, token, seconds } = readAnswer(hash);
   if (!state) {
     root.textContent = "Nothing to do here. You can close this window.";
     return;
@@ -55,7 +51,7 @@ export function answerHere(root: HTMLElement) {
       window.close();
     }
   };
-  channel.postMessage({ state, token, seconds } satisfies Arrived);
+  channel.postMessage({ state, ...(code && { code }) } satisfies Arrived);
 }
 
 /** The key to what was picked, for as long as it works. Never stored. */
@@ -75,14 +71,29 @@ async function ask(method: string, path: string, token: string, signal?: AbortSi
     if (signal?.aborted) throw error;
     throw new ApiError("Can't reach Google Photos. Check your connection.");
   });
-  if (answer.status === 401 || answer.status === 403) {
+  if (answer.status === 401) {
+    key = undefined;
+    throw new ApiError("Google's permission has run out. Try again.");
+  }
+  if (answer.status === 403) {
     key = undefined;
     throw new ApiError(
-      "Google Photos didn't allow it. Try again, and tick the box if Google asks.",
+      "Google Photos refused. If this is the first time, its Picker API may not be switched on yet.",
     );
   }
   if (!answer.ok) throw new ApiError(NO_ANSWER);
-  return answer.json();
+  return answer.json().catch(() => undefined);
+}
+
+const LOOKS = "popup,width=960,height=760";
+
+/** What goes to Google instead of the text itself, which only our server tells it later. */
+async function challengeFor(verifier: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return btoa(String.fromCharCode(...new Uint8Array(hash)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
 }
 
 /** A stop that `signal` can end early. */
@@ -98,8 +109,12 @@ const wait = (seconds: number, signal: AbortSignal) =>
 /**
  * Opens Google's window and waits until photos were picked there. Has to be called right when a button is pressed, or
  * the browser won't open one. `signal` ends the waiting, since nothing says so when that window is closed.
+ * Once the photos were read, `forget` tells Google that we are done with them.
  */
-export async function pick(client: string, signal: AbortSignal): Promise<Choice[]> {
+export async function pick(
+  client: string,
+  signal: AbortSignal,
+): Promise<{ photos: Choice[]; forget: () => void }> {
   const state = crypto.randomUUID();
   const usable = key && key.until - Date.now() > LEAST_LEFT ? key : undefined;
   const page = window.location.origin + PICKING;
@@ -113,21 +128,36 @@ export async function pick(client: string, signal: AbortSignal): Promise<Choice[
       };
       signal.addEventListener("abort", () => fail(signal.reason));
     });
-    const address = usable ? `${page}#state=${state}` : askAt(client, page, state);
-    if (!window.open(address, "_blank", "popup,width=960,height=760")) {
+    // Before anything is waited for.
+    const opened = window.open(usable ? `${page}?state=${state}` : "", "_blank", LOOKS);
+    if (!opened) {
       arrived.catch(() => {});
       throw new ApiError("The browser didn't open Google's window. Allow pop-ups for this page.");
     }
-    const { token = usable?.token, seconds = 0 } = await arrived;
-    if (!token) throw new ApiError("Google Photos wasn't allowed, so nothing was chosen.");
-    if (!usable) key = { token, until: Date.now() + seconds * 1000 };
+    const verifier = crypto.randomUUID() + crypto.randomUUID();
+    if (!usable) opened.location.href = askAt(client, page, state, await challengeFor(verifier));
+    const { code } = await arrived;
+    if (!usable) {
+      if (!code) throw new ApiError("Google Photos wasn't allowed, so nothing was chosen.");
+      const { access_token, expires_in } = await fetchKey({ code, verifier });
+      key = { token: access_token, until: Date.now() + expires_in * 1000 };
+    }
+    const token = (usable ?? key)?.token;
+    if (!token) throw new ApiError(NO_ANSWER);
 
     const session = sessionSchema.safeParse(await ask("POST", "/sessions", token, signal)).data;
     if (!session?.pickerUri) throw new ApiError(NO_ANSWER);
     // With this at the end, the window closes by itself afterwards.
     tell(`${session.pickerUri}/autoclose`);
     await untilPicked(session, token, signal);
-    return (await listPicked(session.id, token, signal)).map((one) => toChoice(one, token));
+    const picked = await listPicked(session.id, token, signal);
+    return {
+      photos: picked.map((one) => toChoice(one, token)),
+      // It does so by itself after a while too.
+      forget: () => {
+        ask("DELETE", `/sessions/${encodeURIComponent(session.id)}`, token).catch(() => {});
+      },
+    };
   } catch (error) {
     // If it is still at our page, it can go.
     tell();

@@ -51,6 +51,11 @@
   overflow-wrap: anywhere;
 }
 
+/* It has to be there before it says something, but shouldn't take a gap. */
+.photos-add p:empty {
+  position: absolute;
+}
+
 .photo-viewer {
   width: 100vw;
   max-width: none;

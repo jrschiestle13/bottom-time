@@ -140,7 +140,8 @@ copied. Its two pictures are in R2.
   country alone doesn't tell (`src/core/site-photo.ts`). 1 km is more than for one site on the map, because the name has to be the same here too. It goes with that dive, since a site isn't a record of its own, and stays with it when the site of
   that dive is changed.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
-  two sites can have the same, and choosing it again puts a new copy in the place of the old one.
+  two sites can have the same, and choosing it again puts a new copy in the place of the old one. One from Google Photos has it from Google's own id for
+  it, so that it is known again before it is fetched. Google leaves the position out of the file, so its content wouldn't match the original's anyway.
 - **A photo never changes.** It can only be added and deleted.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that

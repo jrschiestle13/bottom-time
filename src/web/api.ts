@@ -1,5 +1,6 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
+import type { Answer, Key } from "../core/google-photos";
 import type { Regroup } from "../core/match";
 import { type Photo, type PhotoSize, photoHead } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
@@ -241,6 +242,9 @@ export async function fetchPicture(id: string): Promise<Blob> {
   const { parts } = await fetchAnswer(pictureAt(id, "large"), { redirect: "manual" });
   return new Blob(parts, { type: "image/jpeg" });
 }
+
+/** Turns Google's answer into a key to what is picked there. */
+export const fetchKey = (answer: Answer) => send<Key>("POST", "/google-photos/key", answer);
 
 /** A photo that was picked in Google Photos, by way of our server. */
 export async function fetchPicked(url: string, token: string): Promise<Blob> {
