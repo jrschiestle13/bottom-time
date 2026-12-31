@@ -134,13 +134,13 @@ copied. Its two pictures are in R2.
 
 - **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the
   photos of every dive that is part of it.
-- **A reference photo of a site** is one too, with a `credit`: its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
+- **A reference photo of a site** is one too, with a `credit`. None can be added any more, but those that were stay, and backups with them can be put back. The credit is its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
   chosen on, and every dive at that site without photos of the diver's own shows it, while the dive it was chosen on always does. That site is
   the same if it has the same name and is less than 1 km away. If one of the positions is missing, it has to be in the same recorded place and not in another country; a
   country alone doesn't tell (`src/core/site-photo.ts`). 1 km is more than for one site on the map, because the name has to be the same here too. It goes with that dive, since a site isn't a record of its own, and stays with it when the site of
   that dive is changed.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
-  two sites can have the same, and choosing it again puts a new copy in the place of the old one.
+  two sites can have the same.
 - **A photo never changes.** It can only be added and deleted.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that

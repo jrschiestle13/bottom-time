@@ -2420,92 +2420,51 @@ describe("the page with all photos", () => {
 });
 
 describe("a reference photo of a dive site", () => {
-  const offer = (index: number, License: string) => ({
-    index,
-    title: `File:Reef ${index}.jpg`,
-    imageinfo: [
-      {
-        url: `https://upload.wikimedia.org/commons/${index}.jpg`,
-        thumburl: `https://upload.wikimedia.org/commons/thumb/${index}.jpg/500px-${index}.jpg`,
-        width: 4000,
-        extmetadata: { License: { value: License }, Artist: { value: "<a href='x'>Ana</a>" } },
-      },
-    ],
-  });
-  let asked: string[] = [];
   let credit: Credit | undefined;
 
   beforeEach(() => {
-    asked = [];
     credit = { title: "File:Reef 1.jpg", by: "Ana", licence: "CC BY 4.0" };
-    const small = new Blob([jpeg]);
-    vi.spyOn(pictures, "prepare").mockResolvedValue({
-      photo: { id: "hash", width: 1280, height: 853, takenAt: "2010-01-01T10:00:00" },
-      small,
-      large: small,
-    });
-    const usual = answer.getMockImplementation() as NonNullable<
-      ReturnType<typeof answer.getMockImplementation>
-    >;
-    answer.mockImplementation(async (address, init) => {
-      if (!address.includes("wikimedia.org")) return usual(address, init);
-      asked.push(address);
-      return address.includes("api.php")
-        ? Response.json({ query: { pages: [offer(2, "cc-by-sa-3.0"), offer(1, "cc-by-4.0")] } })
-        : new Response(jpeg);
-    });
     log = [
       dive("reef", { siteName: "Salt Pier", place: "Bonaire" }),
       dive("again", { siteName: "salt pier", place: "Bonaire" }),
       dive("else", { siteName: "Salt Pier", place: "Curaçao" }),
     ];
   });
-  afterEach(() => answer.mockReset());
 
-  it("can be found, is kept with its credit, and shows on every dive there", async () => {
-    const user = open("/dives/reef");
-    await user.click(await screen.findByRole("button", { name: "Find a photo" }));
-    expect(asked).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Look up" }));
-    const found = await screen.findAllByRole("button", { name: /^Reef/ });
-    expect(found.map((one) => one.textContent)).toEqual([
-      "Reef 1By Ana, CC BY 4.0",
-      "Reef 2By Ana, CC BY-SA 3.0",
-    ]);
-    await user.click(found[0] as HTMLElement);
+  it("that was kept shows on every dive there, with its credit", async () => {
+    photos.photos = [{ id: "ref", dive: "reef", width: 1, height: 1, ...(credit && { credit }) }];
+    open("/dives/reef");
     expect(
       await screen.findByText(/^Reference photo, not from your dive. “Reef 1” by Ana/),
     ).toBeTruthy();
-    expect(asked[1]).toBe("https://upload.wikimedia.org/commons/thumb/1.jpg/1280px-1.jpg");
-    expect(photos.photos).toMatchObject([{ dive: "reef", credit }]);
-    expect(photos.photos[0]?.takenAt).toBeUndefined();
     expect(screen.getByRole("link", { name: "CC BY 4.0" }).getAttribute("href")).toBe(
       "https://creativecommons.org/licenses/by/4.0/",
     );
     // It isn't one of the diver's own.
     expect(screen.queryAllByRole("button", { name: /^\d of \d/ })).toHaveLength(0);
-
     cleanup();
     open("/dives/again");
     expect(await screen.findByText(/^Reference photo, not from your dive/)).toBeTruthy();
     cleanup();
     open("/dives/else");
-    expect(await screen.findByRole("button", { name: "Find a photo" })).toBeTruthy();
-    expect(screen.queryByText(/^Reference photo/)).toBeNull();
+    await screen.findByRole("heading", { name: "Salt Pier" });
+    expect(screen.queryByText("Photo of the site")).toBeNull();
   });
 
-  it("can be removed, and isn't offered for a dive with photos of one's own", async () => {
+  it("can be removed, and then the page says so", async () => {
     const own = { id: "own", dive: "else", width: 1, height: 1 };
     photos.photos = [{ ...own, id: "ref", dive: "reef", ...(credit && { credit }) }, own];
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = open("/dives/again");
     await user.click(await screen.findByRole("button", { name: "Remove" }));
     expect(confirm).toHaveBeenCalledWith("Remove it from all your dives at this site?");
-    expect(await screen.findByRole("button", { name: "Find a photo" })).toBeTruthy();
+    expect(await screen.findByText("Removed.")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Photo of the site");
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(photos.photos).toEqual([own]);
     cleanup();
-    open("/dives/else");
-    await screen.findByRole("button", { name: /^1 of 1/ });
+    open("/dives/again");
+    await screen.findByRole("heading", { name: "salt pier" });
     expect(screen.queryByText("Photo of the site")).toBeNull();
   });
 

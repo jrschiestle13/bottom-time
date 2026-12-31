@@ -17,10 +17,8 @@ export function Lookup<Answer>({
   action,
   ask,
   hint,
-  nothing = "Nothing by that name. Try another one.",
   onLook,
   autoFocus,
-  busy = false,
   buttons,
   children,
 }: {
@@ -33,12 +31,8 @@ export function Lookup<Answer>({
   ask: (query: string) => Promise<Answer[]>;
   /** What to do with the answers. */
   hint: string;
-  /** What to say when there are none. */
-  nothing?: string;
   onLook?: () => void;
   autoFocus?: boolean;
-  /** While one of the answers is being used, nothing else can be looked up. */
-  busy?: boolean;
   buttons?: ReactNode;
   children: (found: Answer[]) => ReactNode;
 }) {
@@ -56,7 +50,7 @@ export function Lookup<Answer>({
 
   const look = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !query.trim()) return;
+    if (!query.trim()) return;
     const turn = ++latest.current;
     onLook?.();
     setStatus("Looking…");
@@ -67,7 +61,7 @@ export function Lookup<Answer>({
     let said = `${service} can't be reached. Try again in a moment.`;
     try {
       answer = await ask(query.trim());
-      said = answer.length > 0 ? hint : nothing;
+      said = answer.length > 0 ? hint : "Nothing by that name. Try another one.";
     } catch {}
     if (turn !== latest.current) return;
     setFound(answer);
@@ -87,7 +81,7 @@ export function Lookup<Answer>({
         />
       </label>
       <div className="lookup-buttons">
-        <button type="submit" className="button" aria-disabled={busy}>
+        <button type="submit" className="button">
           {action}
         </button>
         {buttons}
