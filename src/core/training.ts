@@ -70,6 +70,33 @@ export const withEntry = (all: TrainingEntry[], entry: TrainingEntry): TrainingE
     ? all.map((one) => (one.id === entry.id ? entry : one))
     : [...all, entry];
 
+type Step = NonNullable<TrainingEntry["todo"]>[number];
+
+/** The step with this text: the one in the same place, since a text can repeat, or else wherever it is now. */
+const stepLike = (steps: Step[], { text }: Pick<Step, "text">, index: number) =>
+  steps[index]?.text === text ? steps[index] : steps.find((one) => one.text === text);
+
+const unticked = (steps: Step[] | undefined) => steps?.map(({ text }) => text);
+
+/** The same but for its ticks, which are changed beside the form. */
+const isAsBefore = (one: TrainingEntry | undefined, now: TrainingEntry | undefined) =>
+  one && now
+    ? same(
+        { ...one, todo: unticked(one.todo), classwork: unticked(one.classwork) },
+        { ...now, todo: unticked(now.todo), classwork: unticked(now.classwork) },
+      )
+    : one === now;
+
+/** With the ticks as they are now. The classroom work of an earned one is all done. */
+function withTicksOf(now: TrainingEntry | undefined, entry: TrainingEntry): TrainingEntry {
+  const ticked = (of: "todo" | "classwork") => {
+    const steps = entry[of];
+    if (!steps || !now || (of === "classwork" && entry.kind === "earned")) return undefined;
+    return { [of]: steps.map((step, index) => stepLike(now[of] ?? [], step, index) ?? step) };
+  };
+  return { ...entry, ...ticked("todo"), ...ticked("classwork") };
+}
+
 /**
  * Changes one, or takes it out, unless it isn't as it was when the change began: then someone changed it elsewhere,
  * and this returns nothing. `before` is how it may be: as it was opened, or as an earlier try left it.
@@ -81,8 +108,8 @@ export function changeEntry(
   entry: TrainingEntry | undefined,
 ): TrainingEntry[] | undefined {
   const now = all.find((one) => one.id === id);
-  if (!before.some((one) => same(one ?? null, now ?? null))) return undefined;
-  return entry ? withEntry(all, entry) : all.filter((one) => one.id !== id);
+  if (!before.some((one) => isAsBefore(one, now))) return undefined;
+  return entry ? withEntry(all, withTicksOf(now, entry)) : all.filter((one) => one.id !== id);
 }
 
 /** Ticks one step. If the steps were changed elsewhere, it is the one with the same text, wherever that is now. */
@@ -95,8 +122,8 @@ export const tickStep = (
   all.map((entry) => {
     const steps = entry.id === id && entry[of];
     if (!steps) return entry;
-    const at = steps[index]?.text === text ? index : steps.findIndex((one) => one.text === text);
-    return { ...entry, [of]: steps.map((one, n) => (n === at ? { ...one, isDone } : one)) };
+    const ticked = stepLike(steps, { text }, index);
+    return { ...entry, [of]: steps.map((one) => (one === ticked ? { ...one, isDone } : one)) };
   });
 
 /** Adds what isn't here. What is here stays as it is. */

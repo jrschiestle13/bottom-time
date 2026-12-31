@@ -2793,6 +2793,44 @@ describe("training", () => {
     expect(training.entries).toEqual([{ id: "a", kind: "earned", notes: "Elsewhere" }]);
   });
 
+  it("tries again after a lost answer, with or without a change since", async () => {
+    training.entries = [{ id: "a", kind: "earned", name: "Deep Diver" }];
+    const user = open("/training/a/edit");
+    const where = await screen.findByLabelText("Where");
+    const loseAnswer = () =>
+      answer.mockImplementationOnce(async (address, init) => {
+        await answer(address, init);
+        throw new TypeError("Failed to fetch");
+      });
+    await user.type(where, "Gozo");
+    loseAnswer();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(/may not be saved yet/);
+    expect(training.version).toBe(1);
+    await user.type(where, " and Malta");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(training.entries[0]?.place).toBe("Gozo and Malta"));
+    cleanup();
+
+    const again = open("/training/a/edit");
+    await again.type(await screen.findByLabelText("Agency"), "SSI");
+    loseAnswer();
+    await again.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText(/may not be saved yet/);
+    const { version } = training;
+    await again.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/training"));
+    // It was there already, so it wasn't saved again.
+    expect(training.version).toBe(version);
+  });
+
+  it("shows the months of a year with only a goal in one of them", async () => {
+    training.entries = [{ id: "a", kind: "goal", name: "Far", date: "2029-06" }];
+    open("/training");
+    await screen.findByText("Jun");
+    expect(screen.queryByText("No month yet")).toBeNull();
+  });
+
   it("saves beside what was changed in another one elsewhere", async () => {
     training.entries = [{ id: "a", kind: "earned", name: "Deep Diver" }];
     const user = open("/training/a/edit");

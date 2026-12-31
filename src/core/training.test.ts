@@ -201,6 +201,17 @@ describe("changes from two devices", () => {
     expect(changeEntry([other], "a", [plan], plan)).toBeUndefined();
   });
 
+  it("keeps what was ticked since", () => {
+    const ticked = { ...plan, todo: [{ text: "Pack", isDone: true }] };
+    const typed = { ...plan, todo: [...(plan.todo ?? []), { text: "Book", isDone: false }] };
+    expect(changeEntry([ticked], "a", [plan], typed)).toEqual([
+      { ...plan, todo: [...ticked.todo, { text: "Book", isDone: false }] },
+    ]);
+    const undone = { ...plan, classwork: [{ text: "Exam", isDone: false }] };
+    const earned = entry("a", { classwork: [{ text: "Exam", isDone: true }] });
+    expect(changeEntry([undone], "a", [undone], earned)).toEqual([earned]);
+  });
+
   it("ticks a step by its text once others came before it", () => {
     const moved = { ...plan, todo: [{ text: "Book", isDone: false }, ...(plan.todo ?? [])] };
     const tick = { index: 0, text: "Pack", isDone: true };

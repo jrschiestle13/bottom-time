@@ -215,8 +215,10 @@ function Calendar({ years, today }: { years: Year[]; today: string }) {
 function Months({ year, now }: { year: Year; now: number | undefined }) {
   const isKnown = ({ hasDives, isCertified, isPlanned }: Month) =>
     hasDives || isCertified || isPlanned;
+  const isMonthKnown =
+    year.months.some(isKnown) || year.entries.some(({ date }) => date?.includes("-"));
   const hasSome = year.datelessDives > 0 || year.entries.length > 0;
-  if (hasSome && now === undefined && !year.months.some(isKnown)) {
+  if (hasSome && now === undefined && !isMonthKnown) {
     return (
       <div className="calendar-unknown" aria-hidden="true">
         {year.datelessDives > 0 || year.entries.some(({ kind }) => kind === "earned")
