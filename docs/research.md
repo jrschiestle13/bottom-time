@@ -189,13 +189,16 @@ The best place for the 277 is OpenDiving Commons, where others gain from them to
 
 - **Wildlife:** iNaturalist has species search and photos, each with its own licence. Many are
   all-rights-reserved, so filter to Creative Commons. Reported guideline is about 60 requests a minute.
-- **Dive sites:** Wikimedia Commons, whose API returns licence and author with the image. Commons
-  advises against linking directly to its files, so the one that is chosen is kept in R2. Its search answers any website
-  (`origin=*`) and limits how often one address may ask. It makes smaller pictures only at fixed widths, such as 500 and 1,280 pixels.
-  We take public domain, CC0, CC BY and CC BY-SA, which is what it allows apart from a few older licences.
+- **Dive sites:** none. The app could look for one at Wikimedia Commons for a while, but the owner found next to nothing there, so that
+  was dropped. No other source was both allowed and likely to know most sites (looked at in December 2026):
+  - Openverse searches Flickr and Commons for open licences. Without a key it allows ten searches a day, and a key has to be kept secret
+    on the server. We didn't see its answers.
+  - Flickr gives keys only to paying members. PADI's terms forbid automated access without its consent. For SSI we found no way in.
+    We know these from search results, not from reading their terms in full.
+  - iNaturalist can be asked by position, but shows wildlife, mostly from the shore. Of 30 sites, 11 had nothing within 1 km.
 - **How wildlife uses it** (`src/core/animals.ts`): the browser asks iNaturalist only when the owner looks an
   animal up, and the species they pick is kept on every dive that has that name then. Pictures are shown straight
   from iNaturalist's public store on Amazon, because keeping copies needs R2 (see architecture.md).
   Licences that forbid changes are left out, since small pictures are cropped.
-- For both: always show the credit, and mark the image as a reference photo so it is never mistaken for one
+- Always show the credit, and mark the image as a reference photo so it is never mistaken for one
   from the dive. Once there is somewhere to keep them, save a copy with author, licence and source link.

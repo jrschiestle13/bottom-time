@@ -93,9 +93,6 @@ the photo. One without a time, or from before or after the dive, is only in the 
 
 ![Squares on the depth chart where photos were taken, and the nearest photo below](guide/dive-photos.webp)
 
-A dive without photos of your own can have one of its site: **Find a photo** looks at Wikimedia Commons, where anyone can add photos. The one you pick is
-kept in your log, always with its author and licence, and marked as a reference photo. Your other dives at that site show it too.
-
 You only see all this if your copy has [storage for photos](deploying.md#storage-for-photos).
 
 ## Add a dive
@@ -221,12 +218,11 @@ Your dives are in your own database, at Cloudflare. Some things come from elsewh
 - **Go to a place**, when you put dives on the map: OpenStreetMap gets what is in the field when you press Search. It starts with
   the dive's own place.
 - **Looking up a species:** iNaturalist gets what you search for.
-- **Finding a photo of a site:** Wikimedia Commons gets what you search for, and which photos you look at while choosing.
 - **Choosing from Google Photos:** Google knows that Bottom Time asked and which photos you picked, but not for which dives.
 - **Reference photos of species** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
 
-EOX, OpenFreeMap, OpenStreetMap, iNaturalist and Wikimedia Commons also learn the web address of your copy, which doesn't let them in.
+EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
 The dive sites come with the app, so what you type as a dive's site goes nowhere.
 
