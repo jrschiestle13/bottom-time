@@ -93,7 +93,6 @@ export function PhotoAnimals({
             ref={box}
             type="text"
             value={other}
-            maxLength={500}
             autoComplete="off"
             // biome-ignore lint/a11y/noAutofocus: takes the place of the button just pressed
             autoFocus={seen.length === 0}

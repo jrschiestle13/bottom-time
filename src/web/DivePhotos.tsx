@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { animalsOn } from "../core/animals";
 import { formatDate } from "../core/dates";
@@ -212,6 +212,12 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
     tagButton.current?.focus();
   };
 
+  /** Leaves what is being filled in, and not the photo. */
+  const leaveForm = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (!busy) stopTagging();
+  };
+
   const step = (by: number) => {
     const next = photos[index + by];
     if (!next || busy || isTagging) return;
@@ -241,12 +247,13 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
       aria-label="Photo"
       onClose={onClose}
       onCancel={(event) => {
-        // Escape first leaves what is being filled in.
-        if (!isTagging) return;
-        event.preventDefault();
-        if (!busy) stopTagging();
+        // Such as with the button of a phone that goes back.
+        if (isTagging) leaveForm(event);
       }}
-      onKeyDown={({ key }) => {
+      onKeyDown={(event) => {
+        const { key } = event;
+        // A browser lets a page hold back only the first of several.
+        if (key === "Escape" && isTagging) leaveForm(event);
         if (key === "ArrowLeft") step(-1);
         if (key === "ArrowRight") step(1);
       }}
