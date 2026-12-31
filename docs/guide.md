@@ -83,8 +83,11 @@ sorts them by when they were taken: to the dive during which that was, or up to 
 another dive for a group or press a photo to leave it out. If the camera's clock was on the time at home, set how far it was off; the app suggests that when
 it sees it. The photos are then kept with the right time. One that was sent through a chat often has no time any more, so pick its dive by hand.
 
-A dive without photos of your own can have one of its site: **Find a photo** looks at Wikimedia Commons, where anyone can add photos. The one you pick is
-kept in your log, always with its author and licence, and marked as a reference photo. Your other dives at that site show it too.
+On a dive with a file from a dive computer, the photos taken during the dive are white squares on the depth chart. The one nearest to the
+moment you are looking at is shown below it; press it to see it large, with how deep you were. This goes by the camera's clock, so if that is a minute off, so is
+the photo. One without a time, or from before or after the dive, is only in the list of photos.
+
+![Squares on the depth chart where photos were taken, and the nearest photo below](guide/dive-photos.webp)
 
 You only see all this if your copy has [storage for photos](deploying.md#storage-for-photos).
 
@@ -230,11 +233,10 @@ Your dives are in your own database, at Cloudflare. Some things come from elsewh
 - **Go to a place**, when you put dives on the map: OpenStreetMap gets what is in the field when you press Search. It starts with
   the dive's own place.
 - **Looking up a species:** iNaturalist gets what you search for.
-- **Finding a photo of a site:** Wikimedia Commons gets what you search for, and which photos you look at while choosing.
 - **Reference photos of species** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
 
-EOX, OpenFreeMap, OpenStreetMap, iNaturalist and Wikimedia Commons also learn the web address of your copy, which doesn't let them in.
+EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
 
 The dive sites come with the app, so what you type as a dive's site goes nowhere.
 
