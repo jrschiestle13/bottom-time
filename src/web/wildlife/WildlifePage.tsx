@@ -4,6 +4,7 @@ import {
   type Animal,
   animalKey,
   animalsIn,
+  photosByAnimal,
   readSuggestions,
   type Suggestion,
   withSpecies,
@@ -11,6 +12,9 @@ import {
 import { formatDate } from "../../core/dates";
 import { countDives, type Species } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
+import { type Photo as OwnPhoto, photosOf } from "../../core/photos";
+import { pictureAt } from "../api";
+import { PhotoGrid } from "../DivePhotos";
 import { LoadProblem } from "../LoadProblem";
 import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
@@ -21,13 +25,16 @@ export const animalLink = (name: string) => `/wildlife?${new URLSearchParams({ a
 
 /** Everything seen on any dive, or one animal with where and when. */
 export function WildlifePage() {
-  const { dives } = useLog();
+  const { dives, photos } = useLog();
   const [params] = useSearchParams();
   const animals = useMemo(() => animalsIn(dives ?? []), [dives]);
+  const own = useMemo(() => photosByAnimal(dives ?? [], photos), [dives, photos]);
   const wanted = params.get("animal");
   const animal = wanted === null ? undefined : animals.find(({ key }) => key === animalKey(wanted));
 
-  if (animal) return <OneAnimal key={animal.key} animal={animal} />;
+  if (animal) {
+    return <OneAnimal key={animal.key} animal={animal} own={own.get(animal.key) ?? []} />;
+  }
   if (!dives && wanted !== null) {
     return (
       <>
@@ -64,29 +71,30 @@ export function WildlifePage() {
         {animals.map(({ key, name, species, dives }) => (
           <li key={key}>
             <Link href={animalLink(name)} className="animal">
-              {species?.photo ? (
-                <Picture photo={species.photo} />
-              ) : (
-                <span className="animal-blank" />
-              )}
-              <span>{name}</span>
+              <Picture
+                key={own.get(key)?.[0]?.id}
+                url={urlOf(own.get(key)?.[0]) ?? species?.photo?.url}
+              />
+              <span>
+                {name}
+                {!own.has(key) && species?.photo && <small>Reference photo</small>}
+              </span>
               <span>{countDives(dives.length)}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {animals.some(({ species }) => species?.photo) && (
+      {animals.some(({ key, species }) => species?.photo && !own.has(key)) && (
         <p className="animals-about">
-          The pictures are reference photos from iNaturalist, not from your dives. Open one for its
-          credit.
+          Reference photos are from iNaturalist, not from your dives. Open one for its credit.
         </p>
       )}
     </>
   );
 }
 
-function OneAnimal({ animal }: { animal: Animal }) {
-  const { update } = useLog();
+function OneAnimal({ animal, own }: { animal: Animal; own: OwnPhoto[] }) {
+  const { update, photos } = useLog();
   const { key, name, species, dives } = animal;
   const [choosing, setChoosing] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -132,8 +140,16 @@ function OneAnimal({ animal }: { animal: Animal }) {
       </div>
       <div className="animal-page">
         <div>
-          {species?.photo && <Reference name={name} photo={species.photo} />}
-          {species && !species.photo && <p>There is no photo of it that may be shown here.</p>}
+          <PhotoGrid photos={own} leads />
+          {own.length === 0 && species?.photo && <Reference name={name} photo={species.photo} />}
+          {own.length === 0 && species && !species.photo && (
+            <p>There is no photo of it that may be shown here.</p>
+          )}
+          {own.length === 0 && dives.some((dive) => photosOf(dive, photos).length > 0) && (
+            <p className="animal-hint">
+              Have you got a photo of your own? Open it on its dive and press Tag animals.
+            </p>
+          )}
           {failure && (
             <p role="alert" className="animal-failure">
               {failure}
@@ -189,13 +205,15 @@ function OneAnimal({ animal }: { animal: Animal }) {
 
 type Photo = NonNullable<Species["photo"]>;
 
+const urlOf = (photo: OwnPhoto | undefined) => photo && pictureAt(photo.id, "small");
+
 /** Without telling the picture's server which app shows it. */
-function Picture({ photo, alt = "" }: { photo: Photo; alt?: string }) {
+function Picture({ url, alt = "" }: { url: string | undefined; alt?: string }) {
   const [missing, setMissing] = useState(false);
-  if (missing) return <span className="animal-blank" />;
+  if (!url || missing) return <span className="animal-blank" />;
   return (
     <img
-      src={photo.url}
+      src={url}
       alt={alt}
       loading="lazy"
       referrerPolicy="no-referrer"
@@ -209,7 +227,7 @@ function Reference({ name, photo }: { name: string; photo: Photo }) {
   const id = /photos\/(\d+)/.exec(photo.url)?.[1];
   return (
     <figure className="reference">
-      <Picture key={photo.url} photo={photo} alt={`Reference: ${name}`} />
+      <Picture key={photo.url} url={photo.url} alt={`Reference: ${name}`} />
       <figcaption>
         Reference photo, not from your dive. By {photo.by},{" "}
         <a href={`https://www.inaturalist.org/photos/${id}`} rel="noreferrer" target="_blank">
@@ -270,11 +288,7 @@ function Chooser({
                 aria-disabled={busy}
                 onClick={() => onChoose(species)}
               >
-                {species.photo ? (
-                  <Picture photo={species.photo} />
-                ) : (
-                  <span className="animal-blank" />
-                )}
+                <Picture url={species.photo?.url} />
                 <span>
                   {common}
                   {common !== species.latin && <small lang="la">{species.latin}</small>}

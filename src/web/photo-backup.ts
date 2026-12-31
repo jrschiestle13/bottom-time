@@ -1,13 +1,14 @@
 import type { Dive } from "../core/dive";
 import {
+  ANIMALS,
   CREDITS,
-  type Credit,
   fileNameOf,
   MOST_PHOTO_BYTES,
   type Photo,
+  readAnimals,
   readCredits,
   readFileName,
-  writeCredits,
+  writeList,
 } from "../core/photos";
 import { idsOf } from "../core/places";
 import { referencesFor } from "../core/site-photo";
@@ -54,14 +55,19 @@ export async function savePhotos(
   }
   let zip = new ZipWriter();
   let parts: BlobPart[] = [];
-  let references: Photo[] = [];
+  /** What is in the file so far. */
+  let packed: Photo[] = [];
   let [files, saved] = [0, 0];
   const finish = () => {
-    if (references.length > 0) {
-      const credits = new TextEncoder().encode(writeCredits(references));
-      parts.push(zip.add(CREDITS, credits), credits);
-      references = [];
+    for (const [name, about] of [
+      [CREDITS, "credit"],
+      [ANIMALS, "animals"],
+    ] as const) {
+      if (!packed.some((photo) => photo[about])) continue;
+      const list = new TextEncoder().encode(writeList(packed, about));
+      parts.push(zip.add(name, list), list);
     }
+    packed = [];
     onFile(new Blob([...parts, zip.finish()], { type: "application/zip" }), ++files);
     zip = new ZipWriter();
     parts = [];
@@ -76,7 +82,7 @@ export async function savePhotos(
     if (parts.length > 0 && zip.size + picture.size > FILE) finish();
     const name = `${folders.get(photo.dive) ?? "Other dives"}/${fileNameOf(photo)}`;
     parts.push(zip.add(name, new Uint8Array(await picture.arrayBuffer())), picture);
-    if (photo.credit) references.push(photo);
+    packed.push(photo);
     saved++;
   }
   finish();
@@ -84,7 +90,7 @@ export async function savePhotos(
 }
 
 interface Found {
-  known: Pick<Photo, "id" | "dive" | "takenAt" | "credit">;
+  known: Pick<Photo, "id" | "dive" | "takenAt" | "credit" | "animals">;
   open: () => Promise<Blob>;
 }
 
@@ -114,15 +120,20 @@ async function find(
       return entry.isPacked ? unpacked(part) : part;
     };
     // More than one if several backups were packed together.
-    const credits = new Map<string, Credit>();
-    for (const entry of entries ?? []) {
-      if (entry.name.split("/").at(-1) !== CREDITS) continue;
-      const text = await opened(entry).then(
-        (part) => part.text(),
-        () => "",
-      );
-      for (const [id, credit] of readCredits(text)) credits.set(id, credit);
-    }
+    const listed = async <T>(name: string, read: (text: string) => Map<string, T>) => {
+      const all = new Map<string, T>();
+      for (const entry of entries ?? []) {
+        if (entry.name.split("/").at(-1) !== name) continue;
+        const text = await opened(entry).then(
+          (part) => part.text(),
+          () => "",
+        );
+        for (const [id, value] of read(text)) all.set(id, value);
+      }
+      return all;
+    };
+    const credits = await listed(CREDITS, readCredits);
+    const animals = await listed(ANIMALS, readAnimals);
     for (const entry of entries ?? []) {
       const named = readFileName(entry.name);
       if (!named) continue;
@@ -132,7 +143,12 @@ async function find(
         uncredited++;
         continue;
       }
-      const known = { ...named.known, ...(credit && { credit }) };
+      const tagged = named.isReference ? undefined : animals.get(named.known.id);
+      const known = {
+        ...named.known,
+        ...(credit && { credit }),
+        ...(tagged && { animals: tagged }),
+      };
       found.push({ known, open: () => opened(entry) });
     }
   }

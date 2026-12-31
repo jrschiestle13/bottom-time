@@ -136,6 +136,19 @@ export async function getPicture(db: D1Database, bucket: R2Bucket, id: string, s
   return stored ? bucket.get(keyOf(stored, size)) : null;
 }
 
+/** Says which animals are in a photo, in place of what was said before. Returns false if there is no such photo. */
+export async function setAnimals(db: D1Database, id: string, animals: string[]): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE photos SET data = CASE WHEN json_array_length(?2) = 0
+         THEN json_remove(data, '$.animals') ELSE json_set(data, '$.animals', json(?2)) END
+       WHERE id = ?1 AND gone IS NULL`,
+    )
+    .bind(id, JSON.stringify(animals))
+    .run();
+  return meta.changes > 0;
+}
+
 /** Takes a photo out of the log. One that is gone already is fine. */
 export async function deletePhoto(db: D1Database, id: string): Promise<void> {
   await db.prepare("UPDATE photos SET gone = 0 WHERE id = ? AND gone IS NULL").bind(id).run();
