@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { findPhotoStorage, PHOTO_BUCKET } from "./photo-storage";
 
-const error = (status: number | undefined, message: string) => ({
+const error = (status: number | undefined, message: string, errors = [{ code: 10_000 }]) => ({
   ok: false,
-  output: `\n${JSON.stringify({ error: { kind: "api", message, status } })}\n`,
+  output: `\n${JSON.stringify({ error: { kind: "api", message, status, errors } })}\n`,
 });
 const ok = { ok: true, output: `{ "name": "${PHOTO_BUCKET}" }` };
 const missing = error(404, "The specified bucket does not exist.");
@@ -45,9 +45,15 @@ describe("the storage for photos", () => {
     expect(find(missing, notAllowed).result.kind).toBe("off");
   });
 
+  it("says why on one line, since the log of a deploy obeys some lines", () => {
+    const { result } = find(error(403, "No.\n::error::Not this"));
+    expect(result).toEqual({ kind: "off", why: "No. ::error::Not this" });
+  });
+
   it("is not taken for missing when something else went wrong", () => {
     expect(find(error(500, "Internal error")).result.kind).toBe("unknown");
     expect(find(error(undefined, "Request failed: fetch failed")).result.kind).toBe("unknown");
+    expect(find(error(403, "<h1>Blocked</h1>", [])).result.kind).toBe("unknown");
     expect(find({ ok: false, output: "" }).result.kind).toBe("unknown");
     expect(find(missing, error(500, "Internal error")).result.kind).toBe("unknown");
   });

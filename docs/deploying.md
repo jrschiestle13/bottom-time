@@ -94,7 +94,8 @@ but they are nobody's business either: Git ignores this file, so they stay on yo
 npm run deploy
 ```
 
-This builds the app, prepares the database and uploads the app, without asking anything. It refuses to start if
+This looks for [storage for photos](#storage-for-photos), builds the app, prepares the database and uploads the app, without
+asking anything. It refuses to start if
 one of the three values is missing or looks wrong. It can't see whether the login is switched on, so do check:
 
 Open `https://bottom-time.<that name>.workers.dev` in a private window. You should have to log in first. If the app opens
@@ -154,8 +155,8 @@ never deployed, and without the secrets nothing is.
 If a run fails before its **Deploy** step, the version that was online still is. If it fails there, the log of that step says how
 things stand. To try again, choose **Run workflow** on `main`. Running an old run again would put its old version online.
 
-The token can change every Worker and database in your Cloudflare account, your dives included. Never put it in a file in the repository, an issue
-or a chat.
+The token can change every Worker and database in your Cloudflare account, your dives included. With the permission for R2, it can also
+read, delete and add files in all storage there, which can cost money. Never put it in a file in the repository, an issue or a chat.
 
 ## If something goes wrong
 
@@ -170,4 +171,5 @@ or a chat.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
   database back to any time in the last 7 days: `npx cf d1 time-travel --help`.
 
-To take it all down, save a backup, then delete the Worker and the database in the Cloudflare dashboard.
+To take it all down, save a backup, then delete the Worker, the database and, if there is one, the bucket
+`bottom-time-photos` in the Cloudflare dashboard.

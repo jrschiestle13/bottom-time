@@ -23,11 +23,13 @@ export function findPhotoStorage(ask: Ask): PhotoStorage {
 
 interface Problem {
   status: number | undefined;
+  /** Whether Cloudflare's API said it, and not something in between, such as a page that blocks everyone for a while. */
+  isFromApi?: boolean;
   message: string;
 }
 
-const refused = ({ status, message }: Problem): PhotoStorage => ({
-  kind: status === 401 || status === 403 ? "off" : "unknown",
+const refused = ({ status, isFromApi, message }: Problem): PhotoStorage => ({
+  kind: isFromApi && (status === 401 || status === 403) ? "off" : "unknown",
   why: message,
 });
 
@@ -37,7 +39,13 @@ function problemIn(output: string): Problem {
     if (!line.startsWith('{"error"')) continue;
     try {
       const { error } = JSON.parse(line);
-      return { status: error.status, message: String(error.message) };
+      return {
+        status: error.status,
+        // Only its own answers have numbers for what went wrong.
+        isFromApi: Number.isInteger(error.errors?.[0]?.code),
+        // On one line, because GitHub takes a line that starts with "::" for a command.
+        message: String(error.message).replace(/\s+/g, " ").slice(0, 200),
+      };
     } catch {
       break;
     }
