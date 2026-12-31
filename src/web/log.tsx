@@ -242,7 +242,9 @@ export function LogProvider({ children }: { children: ReactNode }) {
       remove: async (dive) => {
         await change(() => api.deleteDive(dive));
         setDives((all) => all?.filter((other) => other.id !== dive.id));
-        const ids = idsOf(dive);
+        // One of these can also be part of another dive, and then its photos stay.
+        const others = new Set((dives ?? []).filter(({ id }) => id !== dive.id).flatMap(idsOf));
+        const ids = idsOf(dive).filter((id) => !others.has(id));
         setPhotos((now) => ({
           ...now,
           photos: now.photos.filter((one) => !ids.includes(one.dive)),

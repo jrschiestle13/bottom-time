@@ -206,7 +206,9 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
         width={photo.width}
         height={photo.height}
         alt={takenText(photo)}
-        onError={() => setProblem("Can't load this photo. Check your connection.")}
+        onError={() =>
+          setProblem("Can't load this photo. Check your connection, or reload the page.")
+        }
       />
       <div className="photo-bar">
         <p role="status">{problem ?? `${index + 1} of ${photos.length} · ${takenText(photo)}`}</p>

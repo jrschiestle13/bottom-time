@@ -98,25 +98,29 @@ async function send<T>(
             headers: { "Content-Type": "application/json" },
           })),
   };
-  const { response, parts } = await fetchWhole(`/api${path}`, init, signal);
-  const answer = parse(await new Blob(parts).text());
-  checkLogin(response, answer);
+  const { response, parts } = await fetchAnswer(`/api${path}`, init, signal);
   if (response.status === 204) return undefined as T;
-  if (!response.ok || answer === undefined) {
-    const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
-    throw new ApiError(message, response.status);
-  }
+  const answer = parse(await new Blob(parts).text());
+  if (answer === undefined) throw new ApiError(NOT_PROPER, response.status);
   return answer as T;
 }
 
-function checkLogin(response: Response, answer?: { error?: string }) {
+const NOT_PROPER = "The log didn't answer properly. Try again in a moment.";
+
+/** The same as `fetchWhole`, but refusals and a login that has run out are errors. */
+async function fetchAnswer(...asked: Parameters<typeof fetchWhole>) {
+  const { response, parts } = await fetchWhole(...asked);
+  const isSentElsewhere = response.type === "opaqueredirect";
+  if (response.ok && !isSentElsewhere) return { response, parts };
+  const error = parse(await new Blob(parts).text())?.error;
   // A 403 that isn't from our own server says nothing about the login.
-  const wasOurs = response.status === 403 && answer?.error;
-  if (response.type === "opaqueredirect" || response.status === 401 || wasOurs) {
+  const wasOurs = response.status === 403 && error;
+  if (isSentElsewhere || response.status === 401 || wasOurs) {
     // Only opening a page brings up the login.
     window.dispatchEvent(new Event(LOGGED_OUT));
     throw new ApiError(LOGIN_RAN_OUT);
   }
+  throw new ApiError(error ?? NOT_PROPER, response.status);
 }
 
 function parse(text: string) {
@@ -232,11 +236,7 @@ export const pictureAt = (id: string, size: PhotoSize) => `/api/photos/${id}/${s
 
 /** The large picture itself. */
 export async function fetchPicture(id: string): Promise<Blob> {
-  const { response, parts } = await fetchWhole(pictureAt(id, "large"), { redirect: "manual" });
-  checkLogin(response);
-  if (!response.ok) {
-    throw new ApiError("One of the photos can't be read. Try again in a moment.", response.status);
-  }
+  const { parts } = await fetchAnswer(pictureAt(id, "large"), { redirect: "manual" });
   return new Blob(parts, { type: "image/jpeg" });
 }
 

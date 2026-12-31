@@ -2088,8 +2088,10 @@ describe("photos of a dive", () => {
     photos.photos = [photo("old")];
     const user = open("/dives/reef");
     const input = await screen.findByLabelText("Photos to add");
-    await user.upload(input, [file("one.jpg"), file("old.jpg")]);
-    expect(await screen.findByText("Added 1 photo. In your log already: old.jpg.")).toBeTruthy();
+    await user.upload(input, [file("one.jpg"), file("old.jpg"), file("one.jpg")]);
+    expect(
+      await screen.findByText("Added 1 photo. In your log already: old.jpg, one.jpg."),
+    ).toBeTruthy();
     expect(photos.photos.map(({ id, dive }) => [id, dive])).toEqual([
       ["old", "reef"],
       ["one", "reef"],
@@ -2163,7 +2165,29 @@ describe("photos of a dive", () => {
     // Deleted right after the list was read.
     refusedPhotos.set("a", 404);
     await user.click(button);
-    expect(await screen.findByText("Saved 2 photos to your downloads, in one file.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Saved 2 photos to your downloads, in one file. 1 left out, because their pictures are gone.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("have a folder for each dive, also for two at one site on one day", async () => {
+    log = [dive("a", { siteName: "Reef" }), dive("b", { siteName: "reef" })];
+    photos.photos = [photo("one", undefined, "a"), photo("two", undefined, "b")];
+    let content = new Blob();
+    URL.createObjectURL = (blob) => {
+      content = blob as Blob;
+      return "blob:file";
+    };
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = open("/backup");
+    await user.click(await screen.findByRole("button", { name: "Download photos" }));
+    await screen.findByText(/^Saved 2 photos/);
+    const text = await content.text();
+    expect(text).toContain("No date Reef/no-time.a.one.jpg");
+    expect(text).toContain("No date reef (2)/no-time.b.two.jpg");
   });
 
   it("are put back also when one of them is refused", async () => {

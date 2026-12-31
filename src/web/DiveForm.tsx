@@ -25,13 +25,12 @@ import {
   undoPick,
   withOwnPlace,
 } from "../core/draft";
-import { photosOf } from "../core/photos";
+import { countPhotos, photosOf } from "../core/photos";
 import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import { askAround } from "./Around";
 import "./DiveForm.css";
-import { countPhotos } from "../core/photos";
 import { Unreachable } from "./api";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "./log";

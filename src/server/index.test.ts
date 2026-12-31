@@ -463,7 +463,10 @@ describe("photos", () => {
     expect(await photos()).toEqual([]);
     expect(await pictures()).toEqual([]);
     expect(await used()).toBe(0);
-    expect((await call("GET", "/api/photos/one/small")).status).toBe(404);
+    const picture = await call("GET", "/api/photos/one/small");
+    expect(picture.status).toBe(404);
+    // Or another website could tell by this whether it is there.
+    expect(picture.headers.get("Cross-Origin-Resource-Policy")).toBe("same-origin");
     expect((await put(about("one", "reef"))).status).toBe(204);
     expect(await photos()).toHaveLength(1);
   });
@@ -487,6 +490,18 @@ describe("photos", () => {
     expect((await photos()).map(({ id }) => id)).toEqual(["one"]);
     expect(await pictures()).toHaveLength(2);
     expect(await used()).toBe(16);
+  });
+
+  it("stays when its dive is also part of another", async () => {
+    await add({
+      ...saved("both"),
+      fields: { combined: [{ id: "reef", fields: {}, sources: [], filled: [] }] },
+    });
+    await put(about("one", "reef"));
+    expect((await call("DELETE", "/api/dives/reef", { version: 1 })).status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+    expect((await call("DELETE", "/api/dives/both", { version: 1 })).status).toBe(204);
+    expect(await photos()).toEqual([]);
   });
 
   it("refuses more than is free, and too many in a day", async () => {

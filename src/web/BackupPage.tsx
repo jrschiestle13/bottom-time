@@ -91,8 +91,9 @@ export function BackupPage() {
       (content, number) => download([content], "zip", now, `-photos-${number}`),
       (done) => setPhotosSaved(`Saving ${done + 1} of ${photos.length}…`),
     );
+    const left = photos.length - saved;
     const where = files === 1 ? "one file" : `${files} files. Keep them all`;
-    return `Saved ${countPhotos(saved)} to your downloads, in ${where}.`;
+    return `Saved ${countPhotos(saved)} to your downloads, in ${where}.${left > 0 ? ` ${left} left out, because their pictures are gone.` : ""}`;
   };
 
   const putPhotosBack = async (files: File[]) => {

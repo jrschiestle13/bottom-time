@@ -53,7 +53,7 @@ export async function addPhoto(
       .prepare(
         `INSERT INTO photos (stored, id, dive_id, data, bytes, gone)
          SELECT ?1, ?2, ?3, ?4, ?5, ?6
-         WHERE ?3 IN (${ALL_DIVES})
+         WHERE ${isDive("?3")}
            AND (SELECT amount FROM photo_use WHERE name = 'bytes') + ?5 <= ?7
            AND (SELECT amount FROM photo_use WHERE name = ?8) <= ?9`,
       )
@@ -85,7 +85,7 @@ export async function addPhoto(
     // Its dive may have been deleted in the meantime, or the same photo saved by another try.
     const { meta } = await db
       .prepare(
-        `UPDATE photos SET gone = NULL WHERE stored = ?1 AND dive_id IN (${ALL_DIVES})
+        `UPDATE photos SET gone = NULL WHERE stored = ?1 AND ${isDive("dive_id")}
          AND NOT EXISTS (SELECT 1 FROM photos WHERE id = ?2 AND gone IS NULL)`,
       )
       .bind(stored, id)
@@ -111,12 +111,15 @@ const diveOf = async (db: D1Database, id: string) =>
 /** The ids of dives, and of those that are now part of them. */
 export const idsIn = (dives: string) => `SELECT id FROM (${dives})
   UNION SELECT part.value FROM (${dives}), json_tree(data, '$.combined') AS part WHERE part.key = 'id'`;
-const ALL_DIVES = idsIn("SELECT * FROM dives");
+
+/** Whether there is a dive with this id. Reads every dive only if it isn't one by itself, since a day's reading is limited. */
+const isDive = (id: string) =>
+  `(EXISTS (SELECT 1 FROM dives WHERE dives.id = ${id}) OR ${id} IN (${idsIn("SELECT * FROM dives")}))`;
 
 async function whyNot(db: D1Database, dive: string, bytes: number): Promise<Refusal> {
   const found = await db
     .prepare(
-      `SELECT ?1 IN (${ALL_DIVES}) AS dive,
+      `SELECT ${isDive("?1")} AS dive,
          (SELECT amount FROM photo_use WHERE name = 'bytes') + ?2 > ?3 AS full`,
     )
     .bind(dive, bytes, MOST_BYTES)
@@ -138,7 +141,10 @@ export async function deletePhoto(db: D1Database, id: string): Promise<void> {
   await db.prepare("UPDATE photos SET gone = 0 WHERE id = ? AND gone IS NULL").bind(id).run();
 }
 
-/** Takes the photos of a dive out of the log, to be done together with deleting that version of it. */
+/**
+ * Takes the photos of a dive out of the log, to be done together with deleting that version of it. Not those of a dive
+ * that is also part of another, as can be after restoring an older backup.
+ */
 export const deletePhotosOf = (
   db: D1Database,
   dive: string,
@@ -147,7 +153,8 @@ export const deletePhotosOf = (
   db
     .prepare(
       `UPDATE photos SET gone = 0 WHERE gone IS NULL AND dive_id IN (
-         ${idsIn("SELECT * FROM dives WHERE id = ?1 AND version = ?2")})`,
+         ${idsIn("SELECT * FROM dives WHERE id = ?1 AND version = ?2")})
+         AND dive_id NOT IN (${idsIn("SELECT * FROM dives WHERE id != ?1")})`,
     )
     .bind(dive, version);
 

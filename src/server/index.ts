@@ -45,8 +45,11 @@ const json = (body: unknown, status = 200) => jsonText(JSON.stringify(body), sta
 const jsonText = (body: string, status = 200) =>
   new Response(body, {
     status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/json", ...PRIVATE },
   });
+
+/** A borrowed computer keeps none of the log. No other website can find out whether a certain photo is here. */
+const PRIVATE = { "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin" };
 
 async function readBytes(request: Request, type: string, maxBytes: number): Promise<ArrayBuffer> {
   // Another website can't send these content types without the browser asking us first, and we never
@@ -122,10 +125,7 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
       headers: {
         "Content-Type": "image/jpeg",
         "X-Content-Type-Options": "nosniff",
-        // Like the rest of the log: a borrowed computer keeps none of it.
-        "Cache-Control": "no-store",
-        // So that no other website can find out whether a certain photo is here.
-        "Cross-Origin-Resource-Policy": "same-origin",
+        ...PRIVATE,
       },
     });
   }
