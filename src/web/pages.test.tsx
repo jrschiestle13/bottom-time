@@ -13,6 +13,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { animalKey, withFavourite } from "../core/animals";
 import { writeBackup } from "../core/backup";
 import type { DiveFields } from "../core/dive";
 import { type Credit, readPhoto } from "../core/photos";
@@ -80,9 +81,15 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
     if (method === "DELETE") photos.photos = photos.photos.filter((one) => one.id !== id);
     else if (address.endsWith("/animals")) {
       const { animals } = JSON.parse(String(body));
-      photos.photos = photos.photos.map(({ animals: _, ...one }) =>
-        one.id === id ? { ...one, ...(animals.length > 0 && { animals }) } : one,
-      );
+      photos.photos = photos.photos.map((photo) => {
+        if (photo.id !== id) return photo;
+        const { animals: _, ...one } = photo;
+        return { ...one, ...(animals.length > 0 && { animals }) };
+      });
+    } else if (address.endsWith("/favourite")) {
+      const { animal, isFavourite } = JSON.parse(String(body));
+      const favourite = isFavourite ? id : undefined;
+      photos.photos = withFavourite(photos.photos, animalKey(animal), favourite);
     } else {
       const sent = new Uint8Array(await (body as unknown as Blob).arrayBuffer());
       photos.photos.push((readPhoto(id, sent) as NonNullable<ReturnType<typeof readPhoto>>).photo);
@@ -2268,6 +2275,41 @@ describe("photos of a dive", () => {
     expect(photos.photos).toEqual([photo("a")]);
   });
 
+  it("can be the favourite of an animal, which then comes first until that is taken back", async () => {
+    log = [dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }] })];
+    const animals = ["Seahorse"];
+    photos.photos = [
+      { ...photo("a", "2026-05-01T10:00:00"), animals },
+      { ...photo("b", "2026-05-01T11:00:00"), animals },
+    ];
+    const user = open("/wildlife?animal=seahorse");
+    const first = () => grid()[0]?.querySelector("img")?.getAttribute("src");
+    await screen.findByText(/^Is another one better/);
+    expect(first()).toBe("/api/photos/a/large");
+    await user.click(grid()[1] as HTMLElement);
+    refusedPhotos.set("b", 500);
+    await user.click(screen.getByRole("button", { name: "Make favourite" }));
+    expect(await screen.findByText("No.")).toBeTruthy();
+    refusedPhotos.clear();
+    await user.click(screen.getByRole("button", { name: "Make favourite" }));
+    expect(
+      await screen.findByText("1 of 2 · 1 May 2026, 11:00 · Seahorse · favourite"),
+    ).toBeTruthy();
+    expect(first()).toBe("/api/photos/b/large");
+    expect(screen.queryByText(/^Is another one better/)).toBeNull();
+    expect(photos.photos[1]?.favouriteOf).toEqual(["seahorse"]);
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("link", { name: "All wildlife" }));
+    const link = screen.getByRole("link", { name: /Seahorse/ });
+    expect(link.querySelector("img")?.getAttribute("src")).toBe("/api/photos/b/small");
+    await user.click(link);
+    await user.click(grid()[0] as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Remove as favourite" }));
+    expect(await screen.findByText("2 of 2 · 1 May 2026, 11:00 · Seahorse")).toBeTruthy();
+    expect(first()).toBe("/api/photos/a/large");
+    expect(photos.photos[1]?.favouriteOf).toBeUndefined();
+  });
+
   it("aren't mentioned where there is no storage for them", async () => {
     photos.isOn = false;
     open("/dives/reef");
@@ -2352,7 +2394,11 @@ describe("photos of a dive", () => {
   });
 
   it("can be saved to a file and put back from it", async () => {
-    const tagged = { ...photo("a", "2026-05-01T10:00:00"), animals: ["Seahorse"] };
+    const tagged = {
+      ...photo("a", "2026-05-01T10:00:00"),
+      animals: ["Seahorse", "Crab"],
+      favouriteOf: ["seahorse", "crab"],
+    };
     photos.photos = [tagged, photo("b"), photo("lost", undefined, "gone")];
     let content = new Blob();
     URL.createObjectURL = (blob) => {
@@ -2367,7 +2413,12 @@ describe("photos of a dive", () => {
 
     vi.spyOn(window, "confirm").mockReturnValue(true);
     cleanup();
-    photos.photos = [photo("b")];
+    // Chosen since. It isn't tagged with the other one any more, so that doesn't count.
+    const newer = { ...photo("b"), animals: ["Crab"], favouriteOf: ["crab", "seahorse"] };
+    log = [
+      dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }, { name: "Crab" }] }),
+    ];
+    photos.photos = [newer];
     open("/backup");
     const input = await screen.findByLabelText("Files with photos");
     const zip = new File([content], "photos.zip", { type: "application/zip" });
@@ -2377,7 +2428,7 @@ describe("photos of a dive", () => {
         "Added 1 photo. 1 already here. 1 not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first. Not a backup of photos: 1 of the 2 files you chose.",
       ),
     ).toBeTruthy();
-    expect(photos.photos).toEqual([photo("b"), tagged]);
+    expect(photos.photos).toEqual([newer, { ...tagged, favouriteOf: ["seahorse"] }]);
   });
 });
 

@@ -1,6 +1,6 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { animalsOn } from "../core/animals";
+import { animalKey, animalsOn, isFavourite } from "../core/animals";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
 import type { Placed } from "../core/photo-times";
@@ -136,7 +136,7 @@ export function PhotoChooser({
 }
 
 /** Small pictures, each of which opens large. */
-export function PhotoGrid(props: { photos: Photo[]; leads?: boolean }) {
+export function PhotoGrid(props: { photos: Photo[]; leads?: boolean; animal?: string }) {
   const [shown, setShown] = useState<string>();
   return <Grid {...props} shown={shown} onShow={setShown} />;
 }
@@ -145,6 +145,7 @@ export function PhotoGrid(props: { photos: Photo[]; leads?: boolean }) {
 function Grid({
   photos,
   leads = false,
+  animal,
   shown,
   onShow,
   placed,
@@ -152,6 +153,8 @@ function Grid({
   photos: Photo[];
   /** Whether the first one is shown larger, above the others. */
   leads?: boolean;
+  /** The one that all of them show, so that one can be its favourite. */
+  animal?: string;
 }) {
   const index = photos.findIndex(({ id }) => id === shown);
   const isOpen = index >= 0;
@@ -196,6 +199,7 @@ function Grid({
         <Viewer
           photos={photos}
           index={index}
+          animal={animal}
           depth={placed?.find(({ photo }) => photo.id === shown)?.depthMeters}
           show={onShow}
           onClose={() => onShow(undefined)}
@@ -214,6 +218,7 @@ const SWIPE = 50;
 interface ViewerProps {
   photos: Photo[];
   index: number;
+  animal: string | undefined;
   /** How deep it was taken, in metres. */
   depth: number | undefined;
   show: (id: string) => void;
@@ -221,9 +226,9 @@ interface ViewerProps {
 }
 
 /** One photo at a time, over the whole window. */
-function Viewer({ photos, index, depth, show, onClose }: ViewerProps) {
+function Viewer({ photos, index, animal, depth, show, onClose }: ViewerProps) {
   const [units] = useUnits();
-  const { dives = [], removePhoto } = useLog();
+  const { dives = [], removePhoto, setFavourite } = useLog();
   const [isTagging, setIsTagging] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -251,6 +256,22 @@ function Viewer({ photos, index, depth, show, onClose }: ViewerProps) {
     if (!next || busy || isTagging) return;
     setProblem(undefined);
     show(next.id);
+  };
+
+  const isBest = animal !== undefined && isFavourite(photo, animalKey(animal));
+
+  const choose = async () => {
+    if (busy || animal === undefined) return;
+    setBusy(true);
+    setProblem(undefined);
+    try {
+      await setFavourite(photo, animal, !isBest);
+      // With a single photo, the button that was pressed is gone.
+      if (photos.length === 1) tagButton.current?.focus();
+    } catch (error) {
+      setProblem(messageOf(error));
+    }
+    setBusy(false);
   };
 
   const remove = async () => {
@@ -323,21 +344,29 @@ function Viewer({ photos, index, depth, show, onClose }: ViewerProps) {
                 takenText(photo),
                 depth !== undefined && format(depth, "depth", units),
                 animals.join(", "),
+                isBest && (animals.length > 1 ? `favourite of ${animal}` : "favourite"),
               ]
                 .filter(Boolean)
                 .join(" · ")}
           </p>
-          {dive && (
-            <button
-              type="button"
-              className="button"
-              ref={tagButton}
-              aria-disabled={busy}
-              onClick={() => !busy && setIsTagging(true)}
-            >
-              Tag animals
-            </button>
-          )}
+          <div className="dive-buttons">
+            {animal !== undefined && (photos.length > 1 || isBest) && (
+              <button type="button" className="button" aria-disabled={busy} onClick={choose}>
+                {isBest ? "Remove as favourite" : "Make favourite"}
+              </button>
+            )}
+            {dive && (
+              <button
+                type="button"
+                className="button"
+                ref={tagButton}
+                aria-disabled={busy}
+                onClick={() => !busy && setIsTagging(true)}
+              >
+                Tag animals
+              </button>
+            )}
+          </div>
           <div className="dive-buttons">
             {photos.length > 1 && (
               <>

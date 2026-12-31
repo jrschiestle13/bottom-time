@@ -4,6 +4,7 @@ import {
   type Animal,
   animalKey,
   animalsIn,
+  isFavourite,
   photosByAnimal,
   readSuggestions,
   type Suggestion,
@@ -140,7 +141,12 @@ function OneAnimal({ animal, own }: { animal: Animal; own: OwnPhoto[] }) {
       </div>
       <div className="animal-page">
         <div>
-          <PhotoGrid photos={own} leads />
+          <PhotoGrid photos={own} leads animal={name} />
+          {own.length > 1 && !own.some((photo) => isFavourite(photo, key)) && (
+            <p className="animal-hint">
+              Is another one better? Open it and press Make favourite, and it comes first.
+            </p>
+          )}
           {own.length === 0 && species?.photo && <Reference name={name} photo={species.photo} />}
           {own.length === 0 && species && !species.photo && (
             <p>There is no photo of it that may be shown here.</p>

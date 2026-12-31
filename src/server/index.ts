@@ -1,5 +1,6 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { z } from "zod";
+import { animalKey } from "../core/animals";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
 import { regroupSchema } from "../core/match";
@@ -25,6 +26,7 @@ import {
   listPhotos,
   type Refusal,
   setAnimals,
+  setFavourite,
 } from "./photos";
 import { getPlaces, setPlaces } from "./places";
 
@@ -98,6 +100,10 @@ const placesSchema = z.strictObject({
   groups: placeGroupsSchema,
 });
 const animalsSchema = z.strictObject({ animals: animalNamesSchema });
+const favouriteSchema = z.strictObject({
+  animal: animalNamesSchema.element,
+  isFavourite: z.boolean(),
+});
 const deleteSchema = z.strictObject({ version: versionSchema });
 
 async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> {
@@ -122,7 +128,7 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
     return jsonText(`{"isOn":${PHOTOS !== undefined},"photos":${await listPhotos(DB)}}`);
   }
-  const [, id, part] = path.match(/^\/([\w-]{1,64})(?:\/(small|large|animals))?$/) ?? [];
+  const [, id, part] = path.match(/^\/([\w-]{1,64})(?:\/(small|large|animals|favourite))?$/) ?? [];
   if (!id) throw new HttpError(404, "There is nothing here.");
   if (!PHOTOS) throw new HttpError(503, "This Bottom Time has no storage for photos.");
 
@@ -130,6 +136,14 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
     if (request.method !== "PUT") throw new HttpError(405, "That can't be done here.");
     const { animals } = await readBody(request, animalsSchema);
     if (!(await setAnimals(DB, id, animals))) throw new HttpError(404, "There is no such photo.");
+    return new Response(null, { status: 204 });
+  }
+  if (part === "favourite") {
+    if (request.method !== "PUT") throw new HttpError(405, "That can't be done here.");
+    const { animal, isFavourite } = await readBody(request, favouriteSchema);
+    if (!(await setFavourite(DB, id, animalKey(animal), isFavourite))) {
+      throw new HttpError(404, "There is no such photo.");
+    }
     return new Response(null, { status: 204 });
   }
   if (part) {
