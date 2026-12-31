@@ -1,8 +1,7 @@
-import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { animalsIn, finishLast, knownAnimals } from "../core/animals";
 import { changedTraits, offersOf } from "../core/around";
-import { MONTHS } from "../core/dates";
 import type { Dive, DiveFields } from "../core/dive";
 import {
   type Draft,
@@ -30,8 +29,8 @@ import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import { askAround } from "./Around";
-import "./DiveForm.css";
 import { Unreachable } from "./api";
+import { MONTH_OPTIONS, SelectField, TextField, type TextProps } from "./Fields";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import { NotFound } from "./NotFound";
@@ -150,11 +149,6 @@ interface FormProps extends PageProps {
   /** Given when the dive already exists. */
   onDelete?: () => Promise<() => void>;
 }
-
-const MONTH_OPTIONS = MONTHS.map((name, month): [string, string] => [
-  String(month + 1).padStart(2, "0"),
-  name,
-]);
 
 const COMMON: FieldKey[] = [
   "siteName",
@@ -555,136 +549,5 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <legend>{title}</legend>
       <div className="fields">{children}</div>
     </fieldset>
-  );
-}
-
-interface FieldProps {
-  label: string;
-  value: string;
-  error?: string | undefined;
-  hint?: string | undefined;
-  unit?: string | undefined;
-  className?: string;
-  onChange: (value: string) => void;
-}
-
-/** A label, whatever `children` draws, and the hint or error that belongs to it. */
-function Field({
-  label,
-  error,
-  hint,
-  unit,
-  className = "",
-  children,
-}: Omit<FieldProps, "value" | "onChange"> & {
-  children: (props: {
-    id: string;
-    "aria-invalid": boolean;
-    "aria-describedby": string | undefined;
-  }) => ReactNode;
-}) {
-  const id = useId();
-  const note = error ?? hint;
-  return (
-    <div className={`field ${className}`}>
-      <label htmlFor={id}>
-        {label}
-        {unit && <span className="field-unit"> ({unit})</span>}
-      </label>
-      {children({
-        id,
-        "aria-invalid": error !== undefined,
-        "aria-describedby": note && `${id}-note`,
-      })}
-      {note && (
-        <p id={`${id}-note`} className={error ? "field-error" : "field-hint"}>
-          {note}
-        </p>
-      )}
-    </div>
-  );
-}
-
-interface TextProps extends FieldProps {
-  type?: "text" | "time";
-  inputMode?: "text" | "numeric" | "decimal";
-  /** More than one line. */
-  rows?: number;
-  /** The text area itself, if it has several rows. */
-  box?: Ref<HTMLTextAreaElement>;
-  /** One line of text that wraps instead of being cut off. */
-  grows?: boolean;
-}
-
-function TextField({
-  value,
-  onChange,
-  type = "text",
-  inputMode,
-  rows,
-  grows,
-  box,
-  ...field
-}: TextProps) {
-  return (
-    <Field {...field}>
-      {(props) =>
-        grows ? (
-          <textarea
-            {...props}
-            rows={1}
-            className="grows"
-            value={value}
-            onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, " "))}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }}
-          />
-        ) : rows ? (
-          <textarea
-            {...props}
-            ref={box}
-            rows={rows}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        ) : (
-          <input
-            {...props}
-            type={type}
-            inputMode={inputMode}
-            autoComplete="off"
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        )
-      }
-    </Field>
-  );
-}
-
-function SelectField({
-  value,
-  onChange,
-  options,
-  ...field
-}: FieldProps & { options: [value: string, label: string][] }) {
-  return (
-    <Field {...field}>
-      {(props) => (
-        <div className="select">
-          <select {...props} value={value} onChange={(event) => onChange(event.target.value)}>
-            <option value="">–</option>
-            {options.map(([option, name]) => (
-              <option key={option} value={option}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-    </Field>
   );
 }

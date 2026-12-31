@@ -1,0 +1,442 @@
+.training-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--gutter) var(--space-4);
+}
+
+.training-add p {
+  max-width: 56ch;
+}
+
+.training-part {
+  padding: 0 var(--gutter) var(--space-5);
+}
+
+.training-part h2,
+.training-dives-title {
+  padding-bottom: var(--space-2);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.training-name {
+  font-size: var(--text-name);
+  /* Large as it is. Larger, it would break within a word. */
+  text-size-adjust: 100%;
+  font-weight: 600;
+  letter-spacing: var(--track-name);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.training-name a,
+a.training-name {
+  text-decoration: none;
+}
+
+/* The calendar */
+
+.calendar {
+  padding: 0 var(--gutter) var(--space-5);
+}
+
+.calendar ol,
+.calendar ul,
+.training-list,
+.training-dives,
+.todo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendar-year {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr) minmax(0, 24em);
+  align-items: center;
+  column-gap: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.calendar-year > b {
+  font-weight: 600;
+}
+
+.calendar-names {
+  border: 0;
+}
+
+/* Small in here only: the columns of the row are as wide as its text is large. */
+.calendar-names > div {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.calendar-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+
+.calendar-month,
+.calendar-unknown {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  margin-block: 6px;
+}
+
+.calendar-month {
+  position: relative;
+  font-weight: 600;
+  letter-spacing: var(--track-lead);
+}
+
+.is-empty::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  background: var(--muted);
+}
+
+/* A frame, clear of the water in it. */
+.is-certified {
+  outline: 3px solid var(--signal);
+  outline-offset: 1px;
+}
+
+.is-planned {
+  outline: 2px dashed var(--signal);
+  outline-offset: -2px;
+}
+
+/* A line where this month begins: what is before it has been. */
+.calendar-now::after {
+  content: "";
+  position: absolute;
+  inset: -6px auto -6px -3px;
+  width: 4px;
+  background: var(--signal);
+}
+
+.calendar-unknown {
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+.calendar-entries {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+}
+
+.calendar-entries li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-entries .calendar-dateless {
+  padding-block: var(--space-2);
+}
+
+.calendar-entries a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+}
+
+.calendar-entries span {
+  color: var(--muted);
+}
+
+.calendar-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-small);
+}
+
+.calendar-key span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calendar-key i {
+  position: relative;
+  width: 20px;
+  height: 20px;
+}
+
+.calendar-key .calendar-now {
+  width: 4px;
+}
+
+.calendar-key .calendar-now::after {
+  inset: 0;
+}
+
+/* The next plan */
+
+.training-next {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-5) calc(2 * var(--gutter));
+}
+
+.training-days {
+  padding-top: var(--space-2);
+  font-size: var(--text-stat);
+  text-size-adjust: 100%;
+  font-weight: 600;
+  letter-spacing: var(--track-name);
+  line-height: 1;
+}
+
+.training-about {
+  padding: var(--space-2) 0 var(--space-3);
+  color: var(--muted);
+}
+
+.training-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.training-out {
+  gap: 0.3em;
+}
+
+.training-steps {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.todo li {
+  border-top: 1px solid var(--line);
+}
+
+.todo label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.todo input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--signal);
+}
+
+.training-problem {
+  padding-top: var(--space-2);
+  font-weight: 600;
+}
+
+.goals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) calc(2 * var(--gutter));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goals > li {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.goals .training-about {
+  padding-bottom: 0;
+}
+
+/* The lists */
+
+.training-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8em 10em 11em 6em;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.training-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.training-made,
+.training-who,
+.training-where {
+  color: var(--muted);
+}
+
+.training-made {
+  padding-top: var(--space-1);
+  font-size: var(--text-small);
+}
+
+.training-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3em;
+  min-height: var(--touch);
+  white-space: nowrap;
+}
+
+.goals .training-link {
+  margin-top: var(--space-1);
+}
+
+.training-row .training-link {
+  grid-column: -2;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+.progress > div,
+.progress > small {
+  grid-column: 1 / -1;
+}
+
+.progress > div {
+  height: 8px;
+  border: 1px solid var(--ink);
+}
+
+.progress > div > div {
+  height: 100%;
+  background: var(--ink);
+}
+
+.progress > small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+
+/* One certification */
+
+.training-back {
+  padding: var(--space-3) var(--gutter) 0;
+}
+
+.training-notes {
+  padding: 0;
+}
+
+.training-dives-title {
+  padding-top: var(--space-4);
+  padding-inline: var(--gutter);
+}
+
+.training-dives {
+  display: flex;
+  overflow-x: auto;
+}
+
+.training-dives li {
+  flex: 1 0 170px;
+}
+
+.training-dives .column-unknown {
+  height: var(--space-4);
+  border: 1px dashed var(--muted);
+  border-top: 0;
+}
+
+.training-dive {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-2) 0 var(--gutter);
+}
+
+.training-dive > :last-child {
+  color: var(--muted);
+}
+
+.training-depth {
+  font-size: var(--text-lead);
+  font-weight: 600;
+  letter-spacing: var(--track-lead);
+}
+
+@media (hover: hover) {
+  .training-name a:hover,
+  a.training-name:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+}
+
+@media (max-width: 1000px) {
+  .training-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+  }
+
+  .training-row > div {
+    flex: 1 1 100%;
+    padding-bottom: var(--space-1);
+  }
+
+  .training-row > span:empty {
+    display: none;
+  }
+
+  .training-when {
+    margin-right: auto;
+  }
+
+  .calendar-year {
+    grid-template-columns: 2.4em minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  .calendar-entries {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 700px) {
+  .training-next,
+  .goals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .calendar-month,
+  .calendar-unknown {
+    height: 32px;
+  }
+
+  .calendar-month {
+    font-size: var(--text-small);
+  }
+}

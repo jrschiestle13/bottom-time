@@ -40,7 +40,7 @@ export function DivePage({ id, setUnsaved }: PageProps & { id: string }) {
 }
 
 /** Steps a long name down, so that it wraps between words and never inside one. */
-function titleClass(name: string) {
+export function titleClass(name: string) {
   const longestWord = Math.max(...name.split(/\s+/).map((word) => word.length));
   if (name.length > 12 || longestWord > 9) return "title-long";
   return longestWord > 6 ? "title-long-on-phone" : "";
@@ -210,7 +210,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   );
 }
 
-function Table({ rows, className }: { rows: Rows; className: string }) {
+export function Table({ rows, className }: { rows: Rows; className: string }) {
   return (
     <dl className={className}>
       {rows.map(([label, value]) => (

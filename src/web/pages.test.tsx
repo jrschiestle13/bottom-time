@@ -21,7 +21,7 @@ import { readFile } from "../core/read";
 import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
 import { ZipWriter } from "../core/zip";
 import { App } from "./App";
-import type { Photos, Places } from "./api";
+import type { Photos, Places, Training } from "./api";
 import { fakeCaches } from "./fake-caches";
 import * as packing from "./pack";
 import * as pictures from "./pictures";
@@ -45,6 +45,7 @@ const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1]);
 let log: StoredDive[];
 let places: Places;
 let photos: Photos;
+let training: Training;
 let calls: string[];
 const siteTable = [
   "name\tplace\tcountry\tlatitude\tlongitude\tother names",
@@ -87,6 +88,7 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   // Loaded together with the dives, so what these tests answer instead is about the dives.
   if (method === "GET" && address === "/api/places") return Response.json(places);
   if (method === "GET" && address === "/api/photos") return Response.json(photos);
+  if (method === "GET" && address === "/api/training") return Response.json(training);
   if (instead) return instead();
   const sent = body ? JSON.parse(String(body)) : undefined;
   if (address.includes("/sources/")) return Response.json(stored);
@@ -96,6 +98,13 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
     }
     places = { version: places.version + 1, groups: sent.groups };
     return Response.json({ version: places.version });
+  }
+  if (address === "/api/training") {
+    if (sent.version !== training.version) {
+      return Response.json({ error: "Your training was changed somewhere else." }, { status: 409 });
+    }
+    training = { version: training.version + 1, entries: sent.entries };
+    return Response.json({ version: training.version });
   }
   if (method === "GET") return Response.json(log);
   if (method === "POST") {
@@ -138,6 +147,7 @@ beforeEach(() => {
   log = [dive("reef", { siteName: "Salt Pier", place: "Bonaire", maxDepthMeters: 17.8 })];
   places = { version: 0, groups: [] };
   photos = { isOn: true, photos: [] };
+  training = { version: 0, entries: [] };
   calls = [];
   stored = { original: "" };
   instead = undefined;
@@ -1254,6 +1264,7 @@ describe("choosing a file whose dive is in the log", () => {
             sources: one.sources.map((source) => ({ ...source, files: { original: "H4sI" } })),
           })),
           [],
+          [],
           new Date(),
         );
       answer.mockImplementation(async (address, init) =>
@@ -1536,6 +1547,7 @@ describe("a dive from a watch", () => {
     answer.mockImplementationOnce(async () => Response.json(log));
     answer.mockImplementationOnce(async () => Response.json(places));
     answer.mockImplementationOnce(async () => Response.json(photos));
+    answer.mockImplementationOnce(async () => Response.json(training));
     answer.mockImplementationOnce(async () => Response.json({ series: packed }));
     // Unpacking starts with this.
     answer.mockImplementationOnce(async (address) => realFetch(address));
@@ -2042,7 +2054,7 @@ describe("places with names of the diver's own", () => {
     const recorded = [{ name: "Għawdex", country: "Malta" }];
     const nobody = { places: [], dives: [] };
     const group = { ...nobody, id: "group", name: "Gozo", places: recorded, apart: nobody };
-    const file = new File([writeBackup([], [group], new Date())], "backup.json");
+    const file = new File([writeBackup([], [group], [], new Date())], "backup.json");
     open("/backup");
     const choose = () => {
       const input = document.querySelector<HTMLInputElement>('input[type="file"]');
@@ -2582,5 +2594,150 @@ describe("a reference photo of a dive site", () => {
     await screen.findByDisplayValue("Salt Pier");
     await user.click(screen.getByRole("button", { name: "Delete dive" }));
     expect(confirm).toHaveBeenCalledWith("Delete this dive and its photo of the site for good?");
+  });
+});
+
+describe("training", () => {
+  const course = (id: string, fields: DiveFields = {}) =>
+    dive(id, { purpose: "training", course: "Rescue", ...fields });
+
+  it("adds a certification from the list of courses, with a link to it", async () => {
+    log = [];
+    const user = open("/training");
+    await user.click(await screen.findByRole("link", { name: "Add a certification or goal" }));
+    await user.type(screen.getByLabelText("Certification or goal"), "deep");
+    await user.click(await screen.findByRole("button", { name: "Deep Diver, PADI" }));
+    await user.type(screen.getByLabelText("Year"), "2019");
+    await user.type(screen.getByLabelText("Where"), "Gozo");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { name: "Since 2019" })).toBeTruthy();
+    expect(training.entries).toEqual([
+      {
+        id: expect.any(String),
+        kind: "earned",
+        name: "Deep Diver",
+        agency: "PADI",
+        place: "Gozo",
+        date: "2019",
+      },
+    ]);
+    const link = screen.getByRole("link", { name: /^Deep Diver: at PADI/ });
+    expect(link.getAttribute("href")).toBe("https://www.padi.com/courses/deep-diver");
+  });
+
+  it("saves one with nothing filled in", async () => {
+    const user = open("/training/new");
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("link", { name: "Name not recorded" })).toBeTruthy();
+    expect(training.entries).toEqual([{ id: expect.any(String), kind: "earned" }]);
+  });
+
+  it("offers to add a course that dives were made for, and then shows them with it", async () => {
+    log = [course("one", { siteName: "The quarry", maxDepthMeters: 9, date: "2020-05-02" })];
+    const user = open("/training");
+    await screen.findByText(/^You have training dives for Rescue/);
+    await user.click(screen.getByRole("link", { name: "Add it" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("link", { name: "Rescue" }));
+    expect(await screen.findByRole("heading", { name: "1 training dive" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "The quarry" })).toBeTruthy();
+  });
+
+  it("ticks off what to do first", async () => {
+    const todo = [
+      { text: "Medical form", isDone: false },
+      { text: "Theory", isDone: true },
+    ];
+    training.entries = [{ id: "plan", kind: "planned", name: "Rescue Diver", todo }];
+    const user = open("/training");
+    await user.click(await screen.findByRole("checkbox", { name: "Medical form" }));
+    await waitFor(() => expect(training.entries[0]?.todo?.[0]?.isDone).toBe(true));
+    // The form keeps what was ticked.
+    await user.click(screen.getByRole("link", { name: "Change the plan" }));
+    await user.type(screen.getByLabelText("To do first"), "\nPack");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(training.entries[0]?.todo).toEqual([
+        { text: "Medical form", isDone: true },
+        { text: "Theory", isDone: true },
+        { text: "Pack", isDone: false },
+      ]),
+    );
+  });
+
+  it("asks about a plan whose time has passed", async () => {
+    training.entries = [{ id: "plan", kind: "planned", name: "Rescue Diver", date: "2020-03" }];
+    const user = open("/training");
+    await screen.findByText("Did you finish Rescue Diver? It was planned for March 2020.");
+    await user.click(screen.getByRole("link", { name: "Yes, I have it" }));
+    await user.click(await screen.findByRole("button", { name: "Save" }));
+    await screen.findByRole("heading", { name: "1 earned" });
+    expect(training.entries).toMatchObject([{ kind: "earned", date: "2020-03" }]);
+  });
+
+  it("keeps classroom work, and no dives, for one that is taught without them", async () => {
+    log = [course("one", { course: "EFR" })];
+    const user = open("/training/new");
+    await user.type(await screen.findByLabelText("Certification or goal"), "first resp");
+    await user.click(await screen.findByRole("button", { name: /^Emergency First Response/ }));
+    await user.type(screen.getByLabelText("Classroom work"), "Theory\nExam");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Classroom only")).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "Emergency First Response" }));
+    expect(await screen.findByRole("heading", { name: "Classroom work" })).toBeTruthy();
+    expect(screen.getByText("Exam")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /training dive/i })).toBeNull();
+  });
+
+  it("shows how far a goal is", async () => {
+    training.entries = [
+      {
+        id: "goal",
+        kind: "goal",
+        name: "Master Scuba Diver",
+        agency: "PADI",
+        dives: 50,
+        specialties: 5,
+      },
+      { id: "deep", kind: "earned", name: "Deep Diver", agency: "PADI" },
+    ];
+    open("/training");
+    expect(await screen.findByText("1 of 50")).toBeTruthy();
+    expect(screen.getByText("1 of 5")).toBeTruthy();
+  });
+
+  it("says what is wrong, and deletes only after asking", async () => {
+    training.entries = [{ id: "a", kind: "earned", name: "Deep Diver" }];
+    const user = open("/training/a/edit");
+    await user.type(await screen.findByLabelText("Day"), "3");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Add the year too.")).toBeTruthy();
+    expect(training.version).toBe(0);
+    vi.stubGlobal("confirm", () => false);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(training.entries).toHaveLength(1);
+    vi.stubGlobal("confirm", () => true);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(training.entries).toEqual([]));
+  });
+
+  it("comes back from a backup, and leaves what is here", async () => {
+    training = { version: 1, entries: [{ id: "a", kind: "earned", name: "Mine" }] };
+    const user = open("/backup");
+    const backup = writeBackup(
+      [],
+      [],
+      [
+        { id: "a", kind: "earned", name: "Old" },
+        { id: "b", kind: "goal", dives: 100 },
+      ],
+      new Date(),
+    );
+    await user.upload(
+      document.querySelector('input[type="file"]') as HTMLInputElement,
+      new File([backup], "backup.json", { type: "application/json" }),
+    );
+    await screen.findByText(/Put back your training/);
+    expect(training.entries.map(({ name }) => name)).toEqual(["Mine", undefined]);
   });
 });

@@ -182,15 +182,9 @@ export function fromDraft(
   const tanks = hasTank || otherTanks.length ? [tank, ...otherTanks] : undefined;
   put(fields, "tanks", tanks);
 
-  const year = texts.year.trim();
-  const day = texts.day.trim();
-  if (year && !/^\d{4}$/.test(year)) errors.year = "Use four digits, such as 2014.";
-  else if (!year && (texts.month || day)) errors.year = "Add the year too.";
-  if (day && !texts.month) errors.month = "Add the month too.";
-  if (day && !/^([1-9]|[12]\d|3[01])$/.test(day.replace(/^0/, ""))) errors.day = NO_SUCH_DAY;
-  const dateIsWrong = errors.year || errors.month || errors.day;
-  const date = [year, texts.month, day ? day.padStart(2, "0") : ""].filter(Boolean).join("-");
-  put(fields, "date", dateIsWrong ? undefined : date);
+  const { date, errors: inDate } = readDate(texts);
+  Object.assign(errors, inDate);
+  put(fields, "date", date);
 
   // Checked even if something above is wrong, so that every mistake is shown at once.
   const result = diveFieldsSchema.safeParse(fields);
@@ -203,7 +197,30 @@ export function fromDraft(
   return result.success && Object.keys(errors).length === 0 ? { fields: result.data } : { errors };
 }
 
-const NO_SUCH_DAY = "There is no such day in that month.";
+export const NO_SUCH_DAY = "There is no such day in that month.";
+
+export interface DateTexts {
+  year: string;
+  month: string;
+  day: string;
+}
+
+/** A date as precise as it was typed, or what is wrong with it. Whether that month has the day is for the schema. */
+export function readDate(texts: DateTexts): {
+  date?: string | undefined;
+  errors: Partial<DateTexts>;
+} {
+  const errors: Partial<DateTexts> = {};
+  const year = texts.year.trim();
+  const day = texts.day.trim();
+  if (year && !/^\d{4}$/.test(year)) errors.year = "Use four digits, such as 2014.";
+  else if (!year && (texts.month || day)) errors.year = "Add the year too.";
+  if (day && !texts.month) errors.month = "Add the month too.";
+  if (day && !/^([1-9]|[12]\d|3[01])$/.test(day.replace(/^0/, ""))) errors.day = NO_SUCH_DAY;
+  if (Object.keys(errors).length > 0) return { errors };
+  const parts = [year, texts.month, day ? day.padStart(2, "0") : ""];
+  return { date: parts.filter(Boolean).join("-") || undefined, errors };
+}
 
 function explain(issue: z.core.$ZodIssue): string {
   if (issue.code === "invalid_type") return "Use a whole number.";

@@ -17,6 +17,7 @@ import {
   typedFrom,
 } from "../core/source";
 import { ssiSiteOf } from "../core/ssi";
+import type { TrainingEntry } from "../core/training";
 import { keepReadings, readReadings } from "./offline";
 import { unpack } from "./pack";
 
@@ -152,6 +153,31 @@ export async function savePlaces({ version }: Places, groups: PlaceGroup[]): Pro
     if (!(error instanceof ApiError) || error.status !== 409) throw error;
     const now = await fetchPlaces();
     if (same(now.groups, JSON.parse(JSON.stringify(groups)))) return now;
+    throw error;
+  }
+}
+
+/** Certifications, plans and goals. They are saved together. */
+export interface Training {
+  version: number;
+  entries: TrainingEntry[];
+}
+
+export const fetchTraining = (signal?: AbortSignal) =>
+  send<Training>("GET", "/training", undefined, signal);
+
+/** Can be tried again, like `savePlaces`. */
+export async function saveTraining(
+  { version }: Training,
+  entries: TrainingEntry[],
+): Promise<Training> {
+  try {
+    const saved = await send<{ version: number }>("PUT", "/training", { version, entries });
+    return { version: saved.version, entries };
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    const now = await fetchTraining();
+    if (same(now.entries, JSON.parse(JSON.stringify(entries)))) return now;
     throw error;
   }
 }
