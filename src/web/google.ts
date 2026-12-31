@@ -241,7 +241,7 @@ function toChoice({ id, type, mediaFile }: Picked, token: string): Choice {
     fetchPicked(mediaFile.baseUrl + FORMS[form], token).catch((error) => {
       if (error instanceof NotGiven || !(error instanceof ApiError)) throw error;
       // The others wait for this one then, so it helps to know which it is.
-      throw new ApiError(`${error.message} That was at ${name}.`, error.status);
+      throw new ApiError(`Stopped at ${name}. ${error.message}`, error.status);
     });
   return {
     id,

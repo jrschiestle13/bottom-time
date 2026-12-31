@@ -2689,13 +2689,17 @@ describe("the page with all photos", () => {
       refusal = { of: "/a=", status: 502 };
       const user = open("/photos");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
-      expect(await screen.findByText(/Google Photos didn't give: a.jpg.$/)).toBeTruthy();
+      expect(
+        await screen.findByText(/Couldn't be fetched from Google Photos: a.jpg. Try again.$/),
+      ).toBeTruthy();
       expect(screen.getByRole("button", { name: "Add 1 photo" })).toBeTruthy();
       cleanup();
       open("/dives/noon");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
       expect(
-        await screen.findByText(/^Added 1 photo.*Google Photos didn't give: a.jpg.$/),
+        await screen.findByText(
+          /^Added 1 photo.*Couldn't be fetched from Google Photos: a.jpg. Try again.$/,
+        ),
       ).toBeTruthy();
       expect(saved().map(([, of]) => of)).toEqual(["noon"]);
     });
@@ -2727,6 +2731,47 @@ describe("the page with all photos", () => {
       expect(forgotten).toBe(1);
     });
 
+    it.each(["/dives/noon", "/photos"])("says what became of both lots at %s", async (page) => {
+      refusal = { of: "/a=", status: 502 };
+      const readGoogle = vi.mocked(pictures.prepare).getMockImplementation();
+      vi.mocked(pictures.prepare).mockImplementation(async (from, known) => {
+        await new Promise((done) => setTimeout(done, 300));
+        return known && readGoogle?.(from, known);
+      });
+      const user = open(page);
+      const input = await screen.findByLabelText("Photos to add");
+      await user.click(screen.getByRole("button", { name: BUTTON }));
+      await screen.findByText(/^(Adding|Reading) 2 of/, undefined, { timeout: 2500 });
+      fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+      expect(
+        await screen.findByText(
+          /Google Photos: a.jpg. Try again. Can't be opened as a photo: notes.txt.$/,
+          undefined,
+          { timeout: 2000 },
+        ),
+      ).toBeTruthy();
+    });
+
+    it("says what Google refused beside what became of photos that were being read", async () => {
+      let finish = () => {};
+      vi.mocked(pictures.prepare).mockImplementation(
+        () => new Promise((done) => (finish = () => done(undefined))),
+      );
+      const user = open("/dives/noon");
+      const input = await screen.findByLabelText("Photos to add");
+      vi.mocked(window.open).mockImplementation(() => {
+        // The device's own window was open already, and gives its photo first.
+        fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+        return null;
+      });
+      await user.click(screen.getByRole("button", { name: BUTTON }));
+      await screen.findByText("Adding 1 of 1…");
+      expect(screen.queryByText(/^The browser didn't open/)).toBeNull();
+      finish();
+      const both = await screen.findByText(/Can't be opened as a photo: notes.txt./);
+      expect(both.textContent).toMatch(/The browser didn't open Google's window/);
+    });
+
     it("keeps what became of photos from this device beside what Google said", async () => {
       vi.mocked(window.open).mockReturnValue(null);
       const user = open("/dives/noon");
@@ -2756,7 +2801,7 @@ describe("the page with all photos", () => {
       const user = open("/photos");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
       expect(
-        await screen.findByText("No photo. That was at a.jpg. Choose the rest again."),
+        await screen.findByText("Stopped at a.jpg. No photo. Choose it and the rest again."),
       ).toBeTruthy();
       expect(screen.queryByRole("button", { name: /^Add \d/ })).toBeNull();
     });

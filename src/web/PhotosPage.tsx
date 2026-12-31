@@ -14,7 +14,7 @@ import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import "./PhotosPage.css";
 import type { Choice, Ready } from "./pictures";
-import { useTurns } from "./turns";
+import { andSay, useTurns } from "./turns";
 
 /** Every photo in the log, under its dive, and adding many at once. */
 export function PhotosPage({ setUnsaved }: PageProps) {
@@ -96,7 +96,9 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
   const [chosen, setChosen] = useState<Chosen[]>([]);
   const [hours, setHours] = useState(0);
   const [message, setMessage] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  /** Shown instead of the message, so that what is said meanwhile isn't lost. */
+  const [progress, setProgress] = useState<string>();
+  const busy = progress !== undefined;
   const clock = useRef<HTMLSelectElement>(null);
   const buttons = useRef<HTMLDivElement>(null);
   const isHere = useRef(false);
@@ -137,8 +139,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     setChosen((all) => all.map(withoutPick));
   };
 
-  const choose = async (files: Choice[]) => {
-    setBusy(true);
+  const choose = async (files: Choice[], hasWaited: boolean) => {
+    if (!hasWaited) setMessage(undefined);
     const known = new Set(
       [...photos, ...chosen.map(({ ready }) => ready.photo)].map(({ id }) => id),
     );
@@ -148,7 +150,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     let stopped: string | undefined;
     for (const [index, file] of files.entries()) {
       if (!isHere.current) return;
-      setMessage(`Reading ${index + 1} of ${files.length}…`);
+      setProgress(`Reading ${index + 1} of ${files.length}…`);
       if (file.id && known.has(file.id)) {
         already++;
         continue;
@@ -162,7 +164,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
           continue;
         }
         // Such as no connection, so the next one can't be fetched either.
-        if (error instanceof ApiError) stopped = `${error.message} Choose the rest again.`;
+        if (error instanceof ApiError) stopped = `${error.message} Choose it and the rest again.`;
       }
       if (!isHere.current) return;
       if (stopped) break;
@@ -176,22 +178,21 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
       }
     }
     setMessage(
-      [
+      andSay([
         already > 0 && `${countPhotos(already)} in your log or in this list already.`,
         unread.length > 0 && `Can't be opened as a photo: ${unread.join(", ")}.`,
-        missing.length > 0 && `Google Photos didn't give: ${missing.join(", ")}.`,
+        missing.length > 0 &&
+          `Couldn't be fetched from Google Photos: ${missing.join(", ")}. Try again.`,
         stopped,
-      ]
-        .filter(Boolean)
-        .join(" "),
+      ]),
     );
-    setBusy(false);
+    setProgress(undefined);
   };
 
   const takeTurn = useTurns(busy, choose);
 
   const add = async () => {
-    setBusy(true);
+    setMessage(undefined);
     let added = 0;
     let stopped: string | undefined;
     const refused: string[] = [];
@@ -201,7 +202,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     try {
       for (const { dive, one } of toAdd) {
         if (!isHere.current) return;
-        setMessage(`Adding ${++done} of ${toAdd.length}…`);
+        setProgress(`Adding ${++done} of ${toAdd.length}…`);
         const takenAt = timeOf(one);
         const photo = { ...one.ready.photo, ...(takenAt && { takenAt }) };
         try {
@@ -238,8 +239,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     }
     const why = [...new Set(refused)].join(" ");
     const not = refused.length > 0 && `${countPhotos(refused.length)} not added. ${why}`;
-    setMessage([`Added ${countPhotos(added)}.`, not, stopped].filter(Boolean).join(" "));
-    setBusy(false);
+    setMessage(andSay([`Added ${countPhotos(added)}.`, not, stopped]));
+    setProgress(undefined);
   };
 
   return (
@@ -264,7 +265,10 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
           </button>
         )}
         <p role="status">
-          {[message, !busy && homeless > 0 && `${countPhotos(homeless)} without a dive. See below.`]
+          {[
+            progress ?? message,
+            !busy && homeless > 0 && `${countPhotos(homeless)} without a dive. See below.`,
+          ]
             .filter(Boolean)
             .join(" ")}
         </p>

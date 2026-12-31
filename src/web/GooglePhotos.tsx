@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 
 import { pick } from "./google";
 import { messageOf, useLog } from "./log";
 import type { Choice } from "./pictures";
+import { andSay } from "./turns";
 
 const HINT = "Pick photos in Google's window. To find an album, search for its name there.";
 
@@ -20,14 +21,7 @@ export function GooglePhotos({
   const { googleClient } = useLog();
   const waiting = useRef<AbortController>(undefined);
   const [isWaiting, setIsWaiting] = useState(false);
-  const [problem, setProblem] = useState<string>();
   useEffect(() => () => waiting.current?.abort(), []);
-  // Photos from this device may still be on their way, and what became of them has to be said too.
-  useEffect(() => {
-    if (!problem || busy) return;
-    setProblem(undefined);
-    say((now) => (now && now !== HINT ? `${now} ${problem}` : problem));
-  }, [problem, busy, say]);
   if (!googleClient) return null;
 
   const dropHint = () => say((now) => (now === HINT ? undefined : now));
@@ -49,7 +43,8 @@ export function GooglePhotos({
     } catch (error) {
       if (mine.signal.aborted) return;
       setIsWaiting(false);
-      setProblem(messageOf(error));
+      dropHint();
+      say(andSay([messageOf(error)]));
     }
   };
   const stop = () => {

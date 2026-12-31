@@ -14,7 +14,7 @@ import { GooglePhotos } from "./GooglePhotos";
 import { messageOf, useLog } from "./log";
 import { PhotoAnimals } from "./PhotoAnimals";
 import { type Choice, PICTURES, prepare } from "./pictures";
-import { useTurns } from "./turns";
+import { andSay, useTurns } from "./turns";
 import { useUnits } from "./units";
 
 interface Shown {
@@ -30,7 +30,9 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
   const { photos: all, canKeepPhotos, addPhoto } = useLog();
   const photos = photosOf(dive, all);
   const [message, setMessage] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  /** Shown instead of the message, so that what is said meanwhile isn't lost. */
+  const [progress, setProgress] = useState<string>();
+  const busy = progress !== undefined;
   const isHere = useRef(false);
   useEffect(() => {
     isHere.current = true;
@@ -40,8 +42,8 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     };
   }, [setUnsaved]);
 
-  const add = async (files: Choice[]) => {
-    setBusy(true);
+  const add = async (files: Choice[], hasWaited: boolean) => {
+    if (!hasWaited) setMessage(undefined);
     setUnsaved("Leave while photos are being added? Those not reached yet won't be.");
     const [already, unread]: [string[], string[]] = [[], []];
     const missing: string[] = [];
@@ -51,7 +53,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     try {
       for (const [index, file] of files.entries()) {
         if (!isHere.current) return;
-        setMessage(`Adding ${index + 1} of ${files.length}…`);
+        setProgress(`Adding ${index + 1} of ${files.length}…`);
         const ready =
           file.id && known.has(file.id)
             ? "already"
@@ -73,17 +75,16 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     }
     if (!isHere.current) return;
     setMessage(
-      [
+      andSay([
         added > 0 && `Added ${countPhotos(added)}.`,
         already.length > 0 && `In your log already: ${already.join(", ")}.`,
         unread.length > 0 && `Can't be opened as a photo: ${unread.join(", ")}.`,
-        missing.length > 0 && `Google Photos didn't give: ${missing.join(", ")}.`,
+        missing.length > 0 &&
+          `Couldn't be fetched from Google Photos: ${missing.join(", ")}. Try again.`,
         stopped,
-      ]
-        .filter(Boolean)
-        .join(" "),
+      ]),
     );
-    setBusy(false);
+    setProgress(undefined);
     setUnsaved(undefined);
   };
 
@@ -100,7 +101,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
             Add photos
           </PhotoChooser>
           <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
-          <p role="status">{message}</p>
+          <p role="status">{progress ?? message}</p>
         </div>
       )}
     </section>
