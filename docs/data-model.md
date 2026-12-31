@@ -129,12 +129,18 @@ give them another name. That is kept apart from the dives, which never change by
 `src/core/photos.ts` says what is known of a photo: its id, the dive it was added to, its size, and when it was taken, by the
 clock of the camera. A correction for a camera on the time of another zone is made before
 it is saved. When many are added at once, a photo goes to the dive during which it was taken, or else to the nearest one within 15 minutes of it, or to the
-only dive of that day if that has no time. A correction is suggested if it puts at least two more on dives with a time, and more than half of those that aren't on a dive without a time (`src/core/photo-times.ts`). A photo without a time has none; the date of the file isn't used, because it is often the day it was
+only dive of that day if that has no time. A correction is suggested if it puts at least two more on dives with a time, more than half of those that aren't on a dive without a time, and leaves no fewer on a dive in all (`src/core/photo-times.ts`). A photo without a time has none; the date of the file isn't used, because it is often the day it was
 copied. Its two pictures are in R2.
 
 - **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the
   photos of every dive that is part of it.
-- **The id comes from the content of the file**, so adding the same photo twice does nothing.
+- **A reference photo of a site** is one too, with a `credit`: its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
+  chosen on, and every dive at that site without photos of the diver's own shows it, while the dive it was chosen on always does. That site is
+  the same if it has the same name and is less than 1 km away. If one of the positions is missing, it has to be in the same recorded place and not in another country; a
+  country alone doesn't tell (`src/core/site-photo.ts`). 1 km is more than for one site on the map, because the name has to be the same here too. It goes with that dive, since a site isn't a record of its own, and stays with it when the site of
+  that dive is changed.
+- **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
+  two sites can have the same, and choosing it again puts a new copy in the place of the old one.
 - **A photo never changes.** It can only be added and deleted.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
@@ -171,7 +177,10 @@ they are and a folder for each dive (`src/web/photo-backup.ts`, `src/core/zip.ts
 
 Everything about a photo is in its name, `2026-05-01T101230.DIVE.PHOTO.jpg`, or `no-time.DIVE.PHOTO.jpg`. So they can be put back
 from a ZIP file of ours, from one that another program packed, or one by one. The folder says the date and site for people, and isn't
-read. The small pictures are made again. A photo whose dive isn't in the log is left out, so dives go back first.
+read. The small pictures are made again. A reference photo is called
+`reference.DIVE.PHOTO.jpg`, and its credit is in `Reference photos.json` in the same ZIP file. Without that it isn't put back, because it may not be shown. It isn't either if its
+site has one in the log, which was chosen later.
+A photo whose dive isn't in the log is left out, so dives go back first.
 
 ### UDDF
 

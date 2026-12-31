@@ -85,6 +85,8 @@ function shiftText(hours: number): string {
   return `${long} ${hours > 0 ? "later" : "earlier"}`;
 }
 
+const withoutPick = ({ ready, url, isLeftOut }: Chosen): Chosen => ({ ready, url, isLeftOut });
+
 const NO_DIVE = "Their dive isn't in your log anymore.";
 
 function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
@@ -127,12 +129,10 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     .filter(({ dive }) => !dive)
     .reduce((sum, { photos: some }) => sum + some.filter((one) => !one.isLeftOut).length, 0);
 
-  const forgetPicks = () =>
-    setChosen((all) => all.map(({ ready, url, isLeftOut }) => ({ ready, url, isLeftOut })));
   /** Sorts them anew, so what was picked by hand for the groups before is no longer meant. */
   const correct = (to: number) => {
     setHours(to);
-    forgetPicks();
+    setChosen((all) => all.map(withoutPick));
   };
 
   const choose = async (files: File[]) => {
@@ -176,6 +176,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     let done = 0;
     try {
       for (const { dive, one } of toAdd) {
+        if (!isHere.current) return;
         setMessage(`Adding ${++done} of ${toAdd.length}…`);
         const takenAt = timeOf(one);
         const photo = { ...one.ready.photo, ...(takenAt && { takenAt }) };
@@ -206,8 +207,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     }
     if (!isHere.current) return;
     if (!stopped) {
-      // The next ones may go elsewhere, and so may those that were left out.
-      forgetPicks();
+      // Those that were left out may go elsewhere. That some go to no dive yet still holds.
+      setChosen((all) => all.map((one) => (one.picked?.dive ? withoutPick(one) : one)));
       // The button for adding goes away with the last of them.
       buttons.current?.querySelector("button")?.focus();
     }

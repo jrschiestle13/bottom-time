@@ -6,6 +6,18 @@ import { idSchema } from "./source";
 /** The time a camera wrote down, by its own clock, or as it was corrected to the clock at the dive site. */
 const takenSchema = z.iso.datetime({ local: true, precision: 0 }).regex(/\d$/);
 
+/** Without halves of characters, which can't be part of an address. */
+const wholeText = z.string().regex(/^\P{Surrogate}*$/u);
+
+/** Whose photo it is, for one from Wikimedia Commons that shows a dive site. Always shown with it. */
+export const creditSchema = z.strictObject({
+  /** Its page there, such as `File:Blue Hole.jpg`. */
+  title: wholeText.max(300).startsWith("File:"),
+  by: wholeText.min(1).max(500),
+  licence: z.string().regex(/^(Public domain|CC0|CC BY(-SA)? \d\.\d( [A-Z]{2})?)$/),
+});
+export type Credit = z.infer<typeof creditSchema>;
+
 const photoSchema = z.strictObject({
   id: idSchema,
   /** The dive it was added to, which can be part of another by now. */
@@ -14,6 +26,8 @@ const photoSchema = z.strictObject({
   width: z.number().int().min(1).max(10_000),
   height: z.number().int().min(1).max(10_000),
   takenAt: takenSchema.optional(),
+  /** Only for a reference photo, which isn't the diver's own. */
+  credit: creditSchema.optional(),
 });
 
 /** What is known of a photo. The pictures are apart. */
@@ -28,7 +42,7 @@ export const MOST_PHOTO_BYTES = 5_000_000;
 
 const headSchema = photoSchema.omit({ id: true }).extend({ small: z.number().int().min(1) });
 /** Several times what that takes. */
-const MOST_HEAD_BYTES = 1000;
+const MOST_HEAD_BYTES = 10_000;
 
 /** One line that says what comes, to go before the small and then the large picture. */
 export const photoHead = ({ id: _, ...rest }: Photo, small: number): string =>
@@ -58,35 +72,40 @@ export function readPhoto(
 
 const isJpeg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 
-/** The photos of a dive and of those combined into it, in the order they were taken. Without a time, they come last. */
+/**
+ * The diver's own photos of a dive and of those combined into it, in the order they were taken. Without a time, they come
+ * last.
+ */
 export function photosOf(dive: Dive, photos: Photo[]): Photo[] {
   const ids = idsOf(dive);
   return photos
-    .filter((photo) => ids.includes(photo.dive))
+    .filter((photo) => !photo.credit && ids.includes(photo.dive))
     .toSorted((a, b) => (a.takenAt ?? "9999").localeCompare(b.takenAt ?? "9999"));
 }
 
 /**
  * The name of a photo in a backup. It says everything about it, so that the files can be put back from wherever they
- * end up: `2026-05-01T101230.DIVE.PHOTO.jpg`.
+ * end up: `2026-05-01T101230.DIVE.PHOTO.jpg`. Except for the credit of a reference photo, which is in a list beside it.
  */
-export const fileNameOf = ({ id, dive, takenAt }: Photo): string =>
-  `${takenAt?.replaceAll(":", "") ?? "no-time"}.${dive}.${id}.jpg`;
+export const fileNameOf = ({ id, dive, takenAt, credit }: Photo): string =>
+  `${credit ? "reference" : (takenAt?.replaceAll(":", "") ?? "no-time")}.${dive}.${id}.jpg`;
 
 /** Reads such a name, with or without folders before it. */
-export function readFileName(path: string): Pick<Photo, "id" | "dive" | "takenAt"> | undefined {
+export function readFileName(
+  path: string,
+): { known: Pick<Photo, "id" | "dive" | "takenAt">; isReference: boolean } | undefined {
   const name = path.split("/").at(-1) ?? "";
   const match = name.match(
-    /^(?:(\d{4}-\d\d-\d\dT\d\d)(\d\d)(\d\d)|no-time)\.([^.]+)\.([^.]+)\.jpg$/,
+    /^(?:(\d{4}-\d\d-\d\dT\d\d)(\d\d)(\d\d)|no-time|(reference))\.([^.]+)\.([^.]+)\.jpg$/,
   );
   if (!match) return undefined;
-  const [, hour, minute, second, dive, id] = match;
+  const [, hour, minute, second, reference, dive, id] = match;
   const found = photoSchema.pick({ id: true, dive: true, takenAt: true }).safeParse({
     id,
     dive,
     ...(hour && { takenAt: `${hour}:${minute}:${second}` }),
   });
-  return found.success ? found.data : undefined;
+  return found.success ? { known: found.data, isReference: reference !== undefined } : undefined;
 }
 
 /** The photos that go when a dive is deleted. Not those of a part of it that is also in another dive. */
@@ -98,3 +117,29 @@ export function photosLostWith(dive: Dive, dives: Dive[], photos: Photo[]): Phot
 
 /** "1 photo", "2 photos". */
 export const countPhotos = (photos: number) => `${photos} ${photos === 1 ? "photo" : "photos"}`;
+
+/** The file in a backup that says whose the reference photos in it are. */
+export const CREDITS = "Reference photos.json";
+const creditsSchema = z.record(z.string(), z.unknown());
+
+/** By the id of the photo. */
+export const writeCredits = (photos: Photo[]) =>
+  JSON.stringify(
+    Object.fromEntries(photos.flatMap(({ id, credit }) => (credit ? [[id, credit]] : []))),
+    null,
+    2,
+  );
+
+export function readCredits(text: string): Map<string, Credit> {
+  try {
+    const said = Object.entries(creditsSchema.parse(JSON.parse(text)));
+    return new Map(
+      said.flatMap(([id, value]) => {
+        const credit = creditSchema.safeParse(value);
+        return credit.success ? [[id, credit.data] as const] : [];
+      }),
+    );
+  } catch {
+    return new Map();
+  }
+}

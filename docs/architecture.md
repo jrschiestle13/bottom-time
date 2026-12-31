@@ -80,6 +80,8 @@ If it can't tell, it stops, so that a passing fault never takes photos offline. 
   So the Worker adds up what is stored, and refuses uploads that would go past 9 GB. Writing costs money too, beyond a million
   a month, which only a fault could reach. So it also takes at most 5,000 photos a day, of 5 MB each
   (`src/server/photos.ts`).
+- **Reference photos of dive sites** are kept in the same way. The browser gets them from Wikimedia Commons once, when one is chosen,
+  so that their servers aren't used each time it is shown.
 - **Backups** of photos are files of their own: see [data-model.md](data-model.md#photos-1).
 
 ### Deploying
@@ -195,6 +197,12 @@ an import can be previewed before anything is saved.
   credit. So it is sent what is in the field, which starts as the dive's own place, but only when the button is pressed.
 - Its rules want to know which app asks, so here the browser does send the app's address (as `Referer` and `Origin`).
 - **An answer moves the map, and no more.** The pin only counts at once if the answer is a single spot, not an area.
+
+### Photos of dive sites
+
+- **Looking for one** sends what is in the search field to `commons.wikimedia.org`, and the app's address with it (as `Origin`).
+  That happens only when the button is pressed. The field starts as the site's name.
+- **The pictures to choose from** come straight from `upload.wikimedia.org`. The chosen one is copied from there once and kept.
 
 ### Wildlife
 

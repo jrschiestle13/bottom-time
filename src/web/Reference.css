@@ -1,0 +1,30 @@
+/* Someone else's photo, always with its credit. */
+.reference {
+  margin: 0 0 var(--space-3);
+}
+
+.reference img,
+.reference-missing {
+  display: block;
+  /* Fixed, so that nothing below moves when it arrives. */
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  max-width: 640px;
+  object-fit: cover;
+  margin: 0;
+}
+
+.reference .animal-blank {
+  display: block;
+}
+
+.reference figcaption {
+  padding-top: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.reference a {
+  color: inherit;
+}

@@ -15,10 +15,11 @@ import { encode } from "uqr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeBackup } from "../core/backup";
 import type { DiveFields } from "../core/dive";
-import { readPhoto } from "../core/photos";
+import { type Credit, readPhoto } from "../core/photos";
 import type { Position } from "../core/places";
 import { readFile } from "../core/read";
 import type { Found, Series, SourceFiles, StoredDive } from "../core/source";
+import { ZipWriter } from "../core/zip";
 import { App } from "./App";
 import type { Photos, Places } from "./api";
 import { fakeCaches } from "./fake-caches";
@@ -2344,6 +2345,8 @@ describe("the page with all photos", () => {
     await user.click(screen.getByRole("button", { name: "Add 2 photos" }));
     await screen.findByText(/^Added 2 photos/);
     expect(saved().map(([id]) => id)).toEqual(["1010", "1030"]);
+    // It isn't offered for that dive again.
+    expect(screen.queryByRole("button", { name: /^Add \d/ })).toBeNull();
   });
 
   it("keeps photos whose dive was deleted on another device, and adds the others", async () => {
@@ -2413,5 +2416,171 @@ describe("the page with all photos", () => {
     open("/dives");
     await screen.findByText("Karpata");
     expect(screen.queryByRole("link", { name: "Photos" })).toBeNull();
+  });
+});
+
+describe("a reference photo of a dive site", () => {
+  const offer = (index: number, License: string) => ({
+    index,
+    title: `File:Reef ${index}.jpg`,
+    imageinfo: [
+      {
+        url: `https://upload.wikimedia.org/commons/${index}.jpg`,
+        thumburl: `https://upload.wikimedia.org/commons/thumb/${index}.jpg/500px-${index}.jpg`,
+        width: 4000,
+        extmetadata: { License: { value: License }, Artist: { value: "<a href='x'>Ana</a>" } },
+      },
+    ],
+  });
+  let asked: string[] = [];
+  let credit: Credit | undefined;
+
+  beforeEach(() => {
+    asked = [];
+    credit = { title: "File:Reef 1.jpg", by: "Ana", licence: "CC BY 4.0" };
+    const small = new Blob([jpeg]);
+    vi.spyOn(pictures, "prepare").mockResolvedValue({
+      photo: { id: "hash", width: 1280, height: 853, takenAt: "2010-01-01T10:00:00" },
+      small,
+      large: small,
+    });
+    const usual = answer.getMockImplementation() as NonNullable<
+      ReturnType<typeof answer.getMockImplementation>
+    >;
+    answer.mockImplementation(async (address, init) => {
+      if (!address.includes("wikimedia.org")) return usual(address, init);
+      asked.push(address);
+      return address.includes("api.php")
+        ? Response.json({ query: { pages: [offer(2, "cc-by-sa-3.0"), offer(1, "cc-by-4.0")] } })
+        : new Response(jpeg);
+    });
+    log = [
+      dive("reef", { siteName: "Salt Pier", place: "Bonaire" }),
+      dive("again", { siteName: "salt pier", place: "Bonaire" }),
+      dive("else", { siteName: "Salt Pier", place: "Curaçao" }),
+    ];
+  });
+  afterEach(() => answer.mockReset());
+
+  it("can be found, is kept with its credit, and shows on every dive there", async () => {
+    const user = open("/dives/reef");
+    await user.click(await screen.findByRole("button", { name: "Find a photo" }));
+    expect(asked).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    const found = await screen.findAllByRole("button", { name: /^Reef/ });
+    expect(found.map((one) => one.textContent)).toEqual([
+      "Reef 1By Ana, CC BY 4.0",
+      "Reef 2By Ana, CC BY-SA 3.0",
+    ]);
+    await user.click(found[0] as HTMLElement);
+    expect(
+      await screen.findByText(/^Reference photo, not from your dive. “Reef 1” by Ana/),
+    ).toBeTruthy();
+    expect(asked[1]).toBe("https://upload.wikimedia.org/commons/thumb/1.jpg/1280px-1.jpg");
+    expect(photos.photos).toMatchObject([{ dive: "reef", credit }]);
+    expect(photos.photos[0]?.takenAt).toBeUndefined();
+    expect(screen.getByRole("link", { name: "CC BY 4.0" }).getAttribute("href")).toBe(
+      "https://creativecommons.org/licenses/by/4.0/",
+    );
+    // It isn't one of the diver's own.
+    expect(screen.queryAllByRole("button", { name: /^\d of \d/ })).toHaveLength(0);
+
+    cleanup();
+    open("/dives/again");
+    expect(await screen.findByText(/^Reference photo, not from your dive/)).toBeTruthy();
+    cleanup();
+    open("/dives/else");
+    expect(await screen.findByRole("button", { name: "Find a photo" })).toBeTruthy();
+    expect(screen.queryByText(/^Reference photo/)).toBeNull();
+  });
+
+  it("can be removed, and isn't offered for a dive with photos of one's own", async () => {
+    const own = { id: "own", dive: "else", width: 1, height: 1 };
+    photos.photos = [{ ...own, id: "ref", dive: "reef", ...(credit && { credit }) }, own];
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = open("/dives/again");
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(confirm).toHaveBeenCalledWith("Remove it from all your dives at this site?");
+    expect(await screen.findByRole("button", { name: "Find a photo" })).toBeTruthy();
+    expect(photos.photos).toEqual([own]);
+    cleanup();
+    open("/dives/else");
+    await screen.findByRole("button", { name: /^1 of 1/ });
+    expect(screen.queryByText("Photo of the site")).toBeNull();
+  });
+
+  it("shows on a dive with photos of one's own only if it was chosen there", async () => {
+    const own = (of: string) => ({ id: `own-${of}`, dive: of, width: 1, height: 1 });
+    photos.photos = [
+      { ...own("reef"), id: "ref", ...(credit && { credit }) },
+      own("reef"),
+      own("again"),
+    ];
+    open("/dives/reef");
+    expect(await screen.findByText(/^Reference photo/)).toBeTruthy();
+    cleanup();
+    open("/dives/again");
+    await screen.findByRole("button", { name: /^1 of 1/ });
+    expect(screen.queryByText("Photo of the site")).toBeNull();
+  });
+
+  it("is in the backup with its credit", async () => {
+    const photo = { id: "ref", dive: "reef", width: 2048, height: 1365, ...(credit && { credit }) };
+    photos.photos = [photo];
+    vi.spyOn(pictures, "prepareAgain").mockImplementation(async (large, known) => ({
+      photo: { ...known, width: 2048, height: 1365 },
+      small: new Blob([jpeg]),
+      large,
+    }));
+    let content = new Blob();
+    URL.createObjectURL = (blob) => {
+      content = blob as Blob;
+      return "blob:file";
+    };
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = open("/backup");
+    await user.click(await screen.findByRole("button", { name: "Download photos" }));
+    await screen.findByText("Saved 1 photo to your downloads, in one file.");
+    photos.photos = [];
+    const zip = new File([content], "photos.zip");
+    fireEvent.change(screen.getByLabelText("Files with photos"), { target: { files: [zip] } });
+    expect(await screen.findByText("Added 1 photo.")).toBeTruthy();
+    expect(photos.photos).toEqual([photo]);
+
+    // One that was chosen since isn't replaced by an older one.
+    photos.photos = [{ ...photo, id: "newer", dive: "again" }];
+    cleanup();
+    open("/backup");
+    fireEvent.change(await screen.findByLabelText("Files with photos"), {
+      target: { files: [zip] },
+    });
+    expect(await screen.findByText("Added 0 photos. 1 already here.")).toBeTruthy();
+  });
+
+  it("isn't put back without its credit, and the page says so", async () => {
+    log = [dive("reef", {})];
+    const writer = new ZipWriter();
+    const name = "x/reference.reef.ref.jpg";
+    const parts = [writer.add(name, jpeg), jpeg, writer.finish()] as BlobPart[];
+    open("/backup");
+    fireEvent.change(await screen.findByLabelText("Files with photos"), {
+      target: { files: [new File(parts, "photos.zip")] },
+    });
+    expect(
+      await screen.findByText(
+        "Added 0 photos. 1 not added, because the file doesn't say who took it.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("is named before its dive is deleted", async () => {
+    photos.photos = [{ id: "ref", dive: "reef", width: 1, height: 1, ...(credit && { credit }) }];
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const user = open("/dives/reef/edit");
+    await screen.findByDisplayValue("Salt Pier");
+    await user.click(screen.getByRole("button", { name: "Delete dive" }));
+    expect(confirm).toHaveBeenCalledWith("Delete this dive and its photo of the site for good?");
   });
 });

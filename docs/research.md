@@ -190,7 +190,9 @@ The best place for the 277 is OpenDiving Commons, where others gain from them to
 - **Wildlife:** iNaturalist has species search and photos, each with its own licence. Many are
   all-rights-reserved, so filter to Creative Commons. Reported guideline is about 60 requests a minute.
 - **Dive sites:** Wikimedia Commons, whose API returns licence and author with the image. Commons
-  advises against linking directly to its files.
+  advises against linking directly to its files, so the one that is chosen is kept in R2. Its search answers any website
+  (`origin=*`) and limits how often one address may ask. It makes smaller pictures only at fixed widths, such as 500 and 1,280 pixels.
+  We take public domain, CC0, CC BY and CC BY-SA, which is what it allows apart from a few older licences.
 - **How wildlife uses it** (`src/core/animals.ts`): the browser asks iNaturalist only when the owner looks an
   animal up, and the species they pick is kept on every dive that has that name then. Pictures are shown straight
   from iNaturalist's public store on Amazon, because keeping copies needs R2 (see architecture.md).

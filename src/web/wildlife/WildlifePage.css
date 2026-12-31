@@ -112,33 +112,6 @@
   overflow-wrap: anywhere;
 }
 
-.reference {
-  margin: 0 0 var(--space-3);
-}
-
-.reference img {
-  display: block;
-  /* Fixed, so that nothing below moves when it arrives. */
-  aspect-ratio: 4 / 3;
-  width: 100%;
-  max-width: 640px;
-  object-fit: cover;
-}
-
-.reference .animal-blank {
-  display: block;
-}
-
-.reference figcaption {
-  padding-top: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-small);
-}
-
-.reference a {
-  color: inherit;
-}
-
 @media (hover: hover) {
   .animal:hover > :nth-child(2),
   .animal-dives a:hover > :first-child {

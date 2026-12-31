@@ -80,8 +80,11 @@ export function likelyShift(times: string[], dives: Dive[]): number | undefined 
     const during = found.filter(({ away }) => away === 0).length;
     return { hours, count: found.length, score: found.length + during };
   };
+  const placed = (hours: number) => times.filter((time) => find(shift(time, hours))).length;
   const now = tryOut(0);
   const best = SHIFTS.map(tryOut).reduce((a, b) => (b.score > a.score ? b : a), now);
   // One photo more can be chance.
-  return best.count > open.length / 2 && best.count >= now.count + 2 ? best.hours : undefined;
+  const isClear = best.count > open.length / 2 && best.count >= now.count + 2;
+  // It moves those on a dive without a time too, and mustn't take away more than it brings.
+  return isClear && placed(best.hours) >= placed(0) ? best.hours : undefined;
 }

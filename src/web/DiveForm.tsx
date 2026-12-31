@@ -196,8 +196,10 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
   const { photos: allPhotos } = useLog();
-  const photos = dive ? photosLostWith(dive, dives ?? [], allPhotos).length : 0;
-  const deleteQuestion = `Delete this dive${photos > 0 ? ` and ${countPhotos(photos)}` : ""} for good?`;
+  const lost = dive ? photosLostWith(dive, dives ?? [], allPhotos) : [];
+  const own = lost.filter(({ credit }) => !credit).length;
+  const alsoGone = [own > 0 && countPhotos(own), own < lost.length && "its photo of the site"];
+  const deleteQuestion = `${["Delete this dive", ...alsoGone].filter(Boolean).join(" and ")} for good?`;
   /** Whether it was last saved with the button at the top, so what went wrong is said there. */
   const [fromTop, setFromTop] = useState(false);
   const shown = useRef(true);
