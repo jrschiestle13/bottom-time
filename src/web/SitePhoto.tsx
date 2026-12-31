@@ -17,19 +17,20 @@ export function SitePhoto({ dive }: { dive: Dive }) {
   const [busy, setBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const hasOwn = photosOf(dive, photos).length > 0;
-  const shown = referencesFor(dive, dives, photos)
-    .filter((photo) => !hasOwn || idsOf(dive).includes(photo.dive))
-    .at(-1);
+  const references = referencesFor(dive, dives, photos).filter(
+    (photo) => !hasOwn || idsOf(dive).includes(photo.dive),
+  );
+  const shown = references.at(-1);
   // What became of it is still said once it is gone.
   if (!shown && !message) return null;
 
   const remove = async (photo: Photo) => {
-    if (busy || !window.confirm("Remove it from all your dives at this site?")) return;
+    if (busy || !window.confirm("Remove it from all your dives at this site for good?")) return;
     setBusy(true);
     setMessage("Removing…");
     try {
       await removePhoto(photo);
-      setMessage("Removed.");
+      setMessage(references.length > 1 ? "Removed. This is an older one." : "Removed.");
       // The button that was pressed is gone.
       heading.current?.focus();
     } catch (error) {

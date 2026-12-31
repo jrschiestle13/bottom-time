@@ -2457,7 +2457,7 @@ describe("a reference photo of a dive site", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = open("/dives/again");
     await user.click(await screen.findByRole("button", { name: "Remove" }));
-    expect(confirm).toHaveBeenCalledWith("Remove it from all your dives at this site?");
+    expect(confirm).toHaveBeenCalledWith("Remove it from all your dives at this site for good?");
     expect(await screen.findByText("Removed.")).toBeTruthy();
     expect(document.activeElement?.textContent).toBe("Photo of the site");
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
@@ -2466,6 +2466,19 @@ describe("a reference photo of a dive site", () => {
     open("/dives/again");
     await screen.findByRole("heading", { name: "salt pier" });
     expect(screen.queryByText("Photo of the site")).toBeNull();
+  });
+
+  it("makes way for an older one when it is removed, and the page says so", async () => {
+    const kept = { width: 1, height: 1, ...(credit && { credit }) };
+    photos.photos = [
+      { ...kept, id: "old", dive: "reef" },
+      { ...kept, id: "new", dive: "again" },
+    ];
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const user = open("/dives/reef");
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("Removed. This is an older one.")).toBeTruthy();
+    expect(photos.photos.map(({ id }) => id)).toEqual(["old"]);
   });
 
   it("shows on a dive with photos of one's own only if it was chosen there", async () => {
