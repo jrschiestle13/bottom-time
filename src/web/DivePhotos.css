@@ -100,7 +100,8 @@
 }
 
 .photo-bar p {
-  flex: 1;
+  /* The buttons go below it before it gets narrower than this. */
+  flex: 1 1 calc(3 * var(--touch));
   min-width: 0;
   overflow-wrap: anywhere;
 }

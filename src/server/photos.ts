@@ -149,6 +149,39 @@ export async function setAnimals(db: D1Database, id: string, animals: string[]):
   return meta.changes > 0;
 }
 
+/**
+ * Makes a photo the favourite of an animal, in place of any other, or no longer. Returns false if there is no such
+ * photo.
+ */
+export async function setFavourite(
+  db: D1Database,
+  id: string,
+  key: string,
+  isFavourite: boolean,
+): Promise<boolean> {
+  const [, set] = await db.batch([
+    db
+      .prepare(
+        `UPDATE photos SET data = CASE WHEN json_array_length(data, '$.favouriteOf') = 1
+           THEN json_remove(data, '$.favouriteOf')
+           ELSE json_set(data, '$.favouriteOf', json((SELECT json_group_array(value)
+             FROM json_each(data, '$.favouriteOf') WHERE value != ?2))) END
+         WHERE gone IS NULL AND (?3 OR id = ?1)
+           AND EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND gone IS NULL)
+           AND EXISTS (SELECT 1 FROM json_each(data, '$.favouriteOf') WHERE value = ?2)`,
+      )
+      .bind(id, key, Number(isFavourite)),
+    db
+      .prepare(
+        `UPDATE photos SET data = CASE WHEN ?3 THEN json_set(data, '$.favouriteOf',
+           json_insert(coalesce(json_extract(data, '$.favouriteOf'), '[]'), '$[#]', ?2)) ELSE data END
+         WHERE id = ?1 AND gone IS NULL`,
+      )
+      .bind(id, key, Number(isFavourite)),
+  ]);
+  return (set?.meta.changes ?? 0) > 0;
+}
+
 /** Takes a photo out of the log. One that is gone already is fine. */
 export async function deletePhoto(db: D1Database, id: string): Promise<void> {
   await db.prepare("UPDATE photos SET gone = 0 WHERE id = ? AND gone IS NULL").bind(id).run();

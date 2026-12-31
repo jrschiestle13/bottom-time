@@ -6,6 +6,7 @@ import {
   knownAnimals,
   photosByAnimal,
   readSuggestions,
+  withFavourite,
   withSpecies,
 } from "./animals";
 import { type Dive, type DiveFields, diveFieldsSchema, type Species } from "./dive";
@@ -59,6 +60,16 @@ describe("animals", () => {
       ["green turtle", ["2", "1"]],
       ["some kind of ray", ["1"]],
     ]);
+    const order = (all: Photo[]) =>
+      photosByAnimal(dives, all)
+        .get("green turtle")
+        ?.map(({ id }) => id);
+    const chosen = withFavourite(photos, "green turtle", "1");
+    expect(order(chosen)).toEqual(["1", "2"]);
+    expect(order(withFavourite(chosen, "green turtle", "2"))).toEqual(["2", "1"]);
+    expect(withFavourite(chosen, "green turtle")).toEqual(photos);
+    // It isn't tagged with that one.
+    expect(order(withFavourite(photos, "green turtle", "3"))).toEqual(["2", "1"]);
     expect(animalsOn(photo("1", "a", "SOME kind of ray"), dives[0] as Dive)).toEqual([
       "Some kind of ray",
     ]);

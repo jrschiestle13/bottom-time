@@ -472,6 +472,28 @@ describe("photos", () => {
     expect(await photos()).toEqual([photo]);
   });
 
+  it("has one favourite for each animal", async () => {
+    await put(about("one", "reef"));
+    await put(about("two", "reef"));
+    const set = async (id: string, animal: string, isFavourite = true) =>
+      (await call("PUT", `/api/photos/${id}/favourite`, { animal, isFavourite })).status;
+    const favourites = async () => (await photos()).map(({ favouriteOf }) => favouriteOf);
+    expect(await set("one", "Green  turtle")).toBe(204);
+    expect(await set("one", 'A "crab"')).toBe(204);
+    expect(await set("one", 'A "crab"')).toBe(204);
+    expect(await favourites()).toEqual([["green turtle", 'a "crab"'], undefined]);
+    expect(await set("two", "green turtle")).toBe(204);
+    expect(await favourites()).toEqual([['a "crab"'], ["green turtle"]]);
+    // Not the favourite any more, so there is nothing to take away.
+    expect(await set("one", "green turtle", false)).toBe(204);
+    expect(await set("three", "green turtle")).toBe(404);
+    expect(await favourites()).toEqual([['a "crab"'], ["green turtle"]]);
+    expect(await set("two", "green turtle", false)).toBe(204);
+    expect(await set("one", 'a "crab"', false)).toBe(204);
+    expect(await photos()).toEqual([about("one", "reef"), about("two", "reef")]);
+    expect(await set("one", " ")).toBe(400);
+  });
+
   it("keeps the animals of one that is put back", async () => {
     const photo = { ...about("one", "reef"), animals: ["Green turtle"] };
     await put(photo);

@@ -33,6 +33,8 @@ const photoSchema = z.strictObject({
   credit: creditSchema.optional(),
   /** What the diver says is in it. Only counts for animals that its dive has too: see `animalsOn`. */
   animals: animalNamesSchema.optional(),
+  /** The animals, by `animalKey`, whose main picture it is. At most one photo is for each. */
+  favouriteOf: animalNamesSchema.optional(),
 });
 
 /** What is known of a photo. The pictures are apart. */
@@ -46,8 +48,8 @@ export type PhotoSize = keyof typeof SIDES;
 export const MOST_PHOTO_BYTES = 5_000_000;
 
 const headSchema = photoSchema.omit({ id: true }).extend({ small: z.number().int().min(1) });
-/** More than a whole dive may have, and so more than the names of its animals. */
-const MOST_HEAD_BYTES = 300_000;
+/** More than twice what a whole dive may have, and so than the names of its animals. */
+const MOST_HEAD_BYTES = 600_000;
 
 /** One line that says what comes, to go before the small and then the large picture. */
 export const photoHead = ({ id: _, ...rest }: Photo, small: number): string =>
@@ -90,8 +92,8 @@ export function photosOf(dive: Dive, photos: Photo[]): Photo[] {
 
 /**
  * The name of a photo in a backup. It says everything about it, so that the files can be put back from wherever they
- * end up: `2026-05-01T101230.DIVE.PHOTO.jpg`. Except for the credit of a reference photo and the animals in one of the
- * diver's own, which are in lists beside it.
+ * end up: `2026-05-01T101230.DIVE.PHOTO.jpg`. Except for the credit of a reference photo, and the animals in one of the
+ * diver's own and whether it is a favourite, which are in lists beside it.
  */
 export const fileNameOf = ({ id, dive, takenAt, credit }: Photo): string =>
   `${credit ? "reference" : (takenAt?.replaceAll(":", "") ?? "no-time")}.${dive}.${id}.jpg`;
@@ -128,9 +130,11 @@ export const countPhotos = (photos: number) => `${photos} ${photos === 1 ? "phot
 export const CREDITS = "Reference photos.json";
 /** The one that says which animals are in the diver's own. */
 export const ANIMALS = "Animals in photos.json";
+/** The one that says which of those are the favourites, and of which animals. */
+export const FAVOURITES = "Favourite photos.json";
 
 /** A list of something about photos, by the id of the photo. Those without it are left out. */
-export const writeList = (photos: Photo[], about: "credit" | "animals") =>
+export const writeList = (photos: Photo[], about: "credit" | "animals" | "favouriteOf") =>
   JSON.stringify(
     Object.fromEntries(photos.flatMap((photo) => (photo[about] ? [[photo.id, photo[about]]] : []))),
     null,

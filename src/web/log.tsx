@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { animalKey, withFavourite } from "../core/animals";
 import type { Dive, DiveFields } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
 import { type Regroup, regroup } from "../core/match";
@@ -51,6 +52,8 @@ interface Log {
   addPhoto: (dive: string, ready: Ready) => Promise<void>;
   /** Says which animals are in it, by the names its dive has for them. */
   tagPhoto: (photo: Photo, animals: string[]) => Promise<void>;
+  /** Makes it the favourite of an animal instead of any other, or no longer. */
+  setFavourite: (photo: Photo, animal: string, isFavourite: boolean) => Promise<void>;
   removePhoto: (photo: Photo) => Promise<void>;
 }
 
@@ -287,6 +290,14 @@ export function LogProvider({ children }: { children: ReactNode }) {
         setPhotos((now) => ({
           ...now,
           photos: now.photos.map((one) => (one.id === photo.id ? tagged : one)),
+        }));
+      },
+      setFavourite: async (photo, animal, isFavourite) => {
+        await change(() => api.saveFavourite(photo, animal, isFavourite));
+        const favourite = isFavourite ? photo.id : undefined;
+        setPhotos((now) => ({
+          ...now,
+          photos: withFavourite(now.photos, animalKey(animal), favourite),
         }));
       },
       removePhoto: async (photo) => {
