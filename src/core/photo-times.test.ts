@@ -113,6 +113,9 @@ describe("the photos taken during a dive", () => {
     expect(during(["15:01:10"], { date, entryTime: "15:00" })).toEqual([["150110", 29.5, 5.9]]);
     expect(during(["09:01:10"], { date, entryTime: "08:50" })).toEqual([["090110", 29.5, 5.9]]);
     expect(during(["09:01:10"], { date, entryTime: "15:00" })).toEqual([]);
+    expect(during(["15:01:10"], { date, entryTime: "15:03" })).toEqual([["150110", 29.5, 5.9]]);
+    for (const entryTime of ["08:36", "08:40", "08:45", "09:15", "09:20", "09:24"])
+      expect(during(["09:01:10"], { date, entryTime })).toEqual([["090110", 29.5, 5.9]]);
   });
 
   it("go by the length of the dive until there are readings", () => {

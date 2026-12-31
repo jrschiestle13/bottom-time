@@ -87,6 +87,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   ]);
   const loading = useSeries(dive);
   const own = photosOf(dive, photos);
+  // Two imports from a watch are never combined, so the readings are from this one.
   const [source] = withReadings(dive.stored);
   const placed =
     source && loading.series !== null
@@ -172,7 +173,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
           </div>
         )}
         {loading.series !== null && !loading.problem && (
-          <Dial {...loading} series={loading.series} />
+          <Dial {...loading} series={loading.series} isHeld={shownPhoto !== undefined} />
         )}
         <div className="dive-facts">
           {stats.length > 0 && <Table rows={stats} className="stats" />}

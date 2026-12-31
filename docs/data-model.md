@@ -136,7 +136,8 @@ copied. Its two pictures are in R2.
   photos of every dive that is part of it.
 - **Where in the dive it was taken** isn't stored, but worked out from its time and the readings (`src/core/photo-times.ts`). The dive has its
   time in minutes only, so the seconds come from the key of the import. If another time was typed for the dive, that moves the readings by whole
-  or half hours, as for a watch on the time of another zone; smaller differences are taken for a guess, and the watch's minutes hold.
+  or half hours if it is within 5 minutes of that, as for a watch on the time of another zone. Any other difference is taken for a guess, and
+  the watch's time holds.
 - **A reference photo of a site** is one too, with a `credit`: its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
   chosen on, and every dive at that site without photos of the diver's own shows it, while the dive it was chosen on always does. That site is
   the same if it has the same name and is less than 1 km away. If one of the positions is missing, it has to be in the same recorded place and not in another country; a

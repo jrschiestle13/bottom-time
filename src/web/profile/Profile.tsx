@@ -118,9 +118,12 @@ export function Profile({
           </div>
         );
       })}
-      {photos.map(({ photo, second, depthMeters = 0 }) => (
-        <span key={photo.id} className="profile-photo" style={place(second, depthMeters)} />
-      ))}
+      {photos.map(
+        ({ photo, second, depthMeters }) =>
+          depthMeters !== undefined && (
+            <span key={photo.id} className="profile-photo" style={place(second, depthMeters)} />
+          ),
+      )}
       {depth !== undefined && <span className="profile-here" style={place(moment, depth)} />}
     </div>
   );

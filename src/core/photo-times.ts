@@ -60,18 +60,21 @@ export function finderIn(dives: Dive[]): (takenAt: string) => Found | undefined 
   };
 }
 
+/** How well a typed time fits another zone for it to be a correction of that. In seconds. */
+const CLOSE = 5 * 60;
 /** The key of an import from Suunto ends with the moment the dive started, in UTC. */
 const SECONDS_IN_KEY = /@.+:(\d\d(?:\.\d+)?)Z$/;
 
 /**
  * When the readings of an import began, by the clock at the dive site, to the second. A time typed for the dive only
- * corrects the zone the watch was on, which is off by whole or half hours. The minutes are better known to the watch.
+ * corrects the zone the watch was on, so if it is about whole or half hours away. Otherwise the watch knows better.
  */
 function startOfReadings(dive: Dive, { key, fields }: Source): number | undefined {
   const [shown, read] = [startOf(dive), startOf(fields)];
   if (shown === undefined || read === undefined) return undefined;
   const zones = Math.round((shown - read) / (HOUR / 2)) * (HOUR / 2);
-  return read + zones + Number(SECONDS_IN_KEY.exec(key)?.[1] ?? 0);
+  const isZone = Math.abs(shown - read - zones) <= CLOSE;
+  return read + (isZone ? zones : 0) + Number(SECONDS_IN_KEY.exec(key)?.[1] ?? 0);
 }
 
 /** A photo taken during a dive. */

@@ -4,7 +4,7 @@ import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
 import { finderIn, likelyShift, shift } from "../core/photo-times";
-import { countPhotos, photosOf } from "../core/photos";
+import { countPhotos, type Photo, photosOf } from "../core/photos";
 import { ApiError } from "./api";
 import type { PageProps } from "./DiveForm";
 import { PhotoChooser, PhotoGrid } from "./DivePhotos";
@@ -18,7 +18,6 @@ import { prepare, type Ready } from "./pictures";
 export function PhotosPage({ setUnsaved }: PageProps) {
   const { dives, photos, canKeepPhotos } = useLog();
   const newest = useMemo(() => oldestFirst(dives ?? []).toReversed(), [dives]);
-  const [shown, setShown] = useState<string>();
   return (
     <>
       <title>Photos · Bottom Time</title>
@@ -44,16 +43,22 @@ export function PhotosPage({ setUnsaved }: PageProps) {
       {newest.map((dive) => {
         const own = photosOf(dive, photos);
         if (own.length === 0) return null;
-        return (
-          <section key={dive.id} className="photos-page">
-            <h2>
-              <Link href={`/dives/${dive.id}`}>{titleOf(dive)}</Link>
-            </h2>
-            <PhotoGrid photos={own} shown={shown} onShow={setShown} />
-          </section>
-        );
+        return <OfDive key={dive.id} dive={dive} photos={own} />;
       })}
     </>
+  );
+}
+
+/** Each has its own open photo, because two dives can share a part, and its photos with it. */
+function OfDive({ dive, photos }: { dive: Dive; photos: Photo[] }) {
+  const [shown, setShown] = useState<string>();
+  return (
+    <section className="photos-page">
+      <h2>
+        <Link href={`/dives/${dive.id}`}>{titleOf(dive)}</Link>
+      </h2>
+      <PhotoGrid photos={photos} shown={shown} onShow={setShown} />
+    </section>
   );
 }
 
