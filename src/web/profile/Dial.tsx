@@ -28,10 +28,12 @@ const NOTHING: Series = {};
 
 interface Props extends Moment {
   series: Series | undefined;
+  /** Whether playing waits, such as while a photo is open. */
+  isHeld: boolean;
 }
 
 /** The whole dive once around, longer marks for deeper, and the route in the middle. */
-export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
+export function Dial({ series = NOTHING, end, moment, onMove, isHeld }: Props) {
   const { depthMeters: depth } = series;
   const route = useMemo(() => routeOf(series), [series]);
   const [view, setView] = useState(ABOVE);
@@ -57,7 +59,7 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
   const now = useRef({ moment, onMove });
   now.current = { moment, onMove };
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || isHeld) return;
     let last: number | undefined;
     let frame = requestAnimationFrame(function step(time) {
       const next = now.current.moment + ((time - (last ?? time)) / 1000 / PLAY_SECONDS) * end;
@@ -67,7 +69,7 @@ export function Dial({ series = NOTHING, end, moment, onMove }: Props) {
       else frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, end]);
+  }, [playing, isHeld, end]);
 
   const scale = MIDDLE / reachOf(route);
   const seen = route.map((point) => {

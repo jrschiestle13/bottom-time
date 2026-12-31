@@ -2152,6 +2152,42 @@ describe("photos of a dive", () => {
     expect(document.activeElement?.textContent).toBe("Add photos");
   });
 
+  it("are on the depth chart when they were taken during the dive", async () => {
+    keepsReadings();
+    const source = { id: "import", ...suuntoSource() };
+    log = [{ ...dive("reef", {}), sources: [source] }];
+    const { date, entryTime } = source.fields;
+    const minutesIn = (minutes: number) =>
+      new Date(Date.parse(`${date}T${entryTime}:00Z`) + minutes * 60_000)
+        .toISOString()
+        .slice(0, 19);
+    photos.photos = [
+      photo("a", minutesIn(10)),
+      photo("b", minutesIn(20)),
+      photo("boat", minutesIn(-30)),
+    ];
+    const user = open("/dives/reef");
+    const slider = await screen.findByRole("slider");
+    const near = () => screen.getByRole("button", { name: /^Open the photo taken/ });
+    expect(document.querySelectorAll(".profile-photo")).toHaveLength(2);
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(near().firstElementChild?.getAttribute("src")).toContain("/a/");
+    fireEvent.change(slider, { target: { value: "1300" } });
+    expect(near().firstElementChild?.getAttribute("src")).toContain("/b/");
+
+    // Large, it says how deep that was, and going to another moves the chart along.
+    await user.click(near());
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("status").textContent).toMatch(/^3 of 3 · .* · [\d.]+ m$/);
+    fireEvent.keyDown(dialog, { key: "ArrowLeft" });
+    expect(near().firstElementChild?.getAttribute("src")).toContain("/a/");
+    const there = Number((slider as HTMLInputElement).value);
+    expect(Math.abs(there - 600)).toBeLessThan(60);
+    fireEvent.keyDown(dialog, { key: "ArrowLeft" });
+    expect(within(dialog).getByRole("status").textContent).toMatch(/^1 of 3 · .*\d\d:\d\d$/);
+    expect(Number((slider as HTMLInputElement).value)).toBe(there);
+  });
+
   it("can be tagged with an animal of the dive, and with one that then is on the dive too", async () => {
     log = [dive("reef", { siteName: "Salt Pier", wildlife: [{ name: "Seahorse" }] })];
     photos.photos = [photo("a")];
