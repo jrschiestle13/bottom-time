@@ -1,7 +1,9 @@
+import { isFavourite, photosByAnimal } from "../core/animals";
 import type { Dive } from "../core/dive";
 import {
   ANIMALS,
   CREDITS,
+  FAVOURITES,
   fileNameOf,
   MOST_PHOTO_BYTES,
   type Photo,
@@ -62,6 +64,7 @@ export async function savePhotos(
     for (const [name, about] of [
       [CREDITS, "credit"],
       [ANIMALS, "animals"],
+      [FAVOURITES, "favouriteOf"],
     ] as const) {
       if (!packed.some((photo) => photo[about])) continue;
       const list = new TextEncoder().encode(writeList(packed, about));
@@ -90,7 +93,7 @@ export async function savePhotos(
 }
 
 interface Found {
-  known: Pick<Photo, "id" | "dive" | "takenAt" | "credit" | "animals">;
+  known: Pick<Photo, "id" | "dive" | "takenAt" | "credit" | "animals" | "favouriteOf">;
   open: () => Promise<Blob>;
 }
 
@@ -134,6 +137,7 @@ async function find(
     };
     const credits = await listed(CREDITS, readCredits);
     const animals = await listed(ANIMALS, readAnimals);
+    const favourites = await listed(FAVOURITES, readAnimals);
     for (const entry of entries ?? []) {
       const named = readFileName(entry.name);
       if (!named) continue;
@@ -144,10 +148,12 @@ async function find(
         continue;
       }
       const tagged = named.isReference ? undefined : animals.get(named.known.id);
+      const favouriteOf = named.isReference ? undefined : favourites.get(named.known.id);
       const known = {
         ...named.known,
         ...(credit && { credit }),
         ...(tagged && { animals: tagged }),
+        ...(favouriteOf && { favouriteOf }),
       };
       found.push({ known, open: () => opened(entry) });
     }
@@ -196,10 +202,17 @@ export async function restorePhotos(
   Object.assign(result, { other, uncredited });
   const here = new Set(photos.map(({ id }) => id));
   const references = photos.filter(({ credit }) => credit);
+  const chosen = new Set<string>();
+  for (const [key, [first]] of photosByAnimal(dives, photos)) {
+    if (first && isFavourite(first, key)) chosen.add(key);
+  }
   const diveOf = new Map(dives.flatMap((one) => idsOf(one).map((id) => [id, one] as const)));
   for (const [index, photo] of found.entries()) {
     tell(index, found.length);
-    const { dive, ...rest } = photo.known;
+    const { dive, favouriteOf, ...known } = photo.known;
+    // An animal has one favourite too, and the one in the log was chosen later.
+    const still = favouriteOf?.filter((animal) => !chosen.has(animal)) ?? [];
+    const rest = { ...known, ...(still.length > 0 && { favouriteOf: still }) };
     const place = diveOf.get(dive);
     // A site has one reference photo. The one in the log was chosen later.
     const isReplaced = rest.credit && place && referencesFor(place, dives, references).length > 0;
@@ -222,6 +235,7 @@ export async function restorePhotos(
         ));
       if (isAdded) {
         here.add(rest.id);
+        for (const animal of still) chosen.add(animal);
         result.added++;
       } else result.damaged++;
     }

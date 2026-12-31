@@ -253,6 +253,10 @@ export const savePhoto = (photo: Photo, small: Blob, large: Blob) =>
 export const saveAnimals = ({ id }: Photo, animals: string[]) =>
   send<void>("PUT", `/photos/${id}/animals`, { animals });
 
+/** Makes a photo the favourite of an animal, or leaves the animal without one. Can be tried again. */
+export const saveFavourite = ({ id }: Photo, animal: string, isFavourite: boolean) =>
+  send<void>("PUT", `/photos/${id}/favourite`, { animal, isFavourite });
+
 export const deletePhoto = ({ id }: Photo) => send<void>("DELETE", `/photos/${id}`, {});
 
 /** Where a picture is, to be shown. */
