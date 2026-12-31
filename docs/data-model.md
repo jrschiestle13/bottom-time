@@ -146,10 +146,12 @@ copied. Its two pictures are in R2.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
   two sites can have the same. One from Google Photos has it from Google's own id for
   it, so that it is known again before it is fetched. Google leaves the position out of the file, so its content wouldn't match the original's anyway.
-- **The pictures of a photo never change.** They can only be added and deleted. What can change is which animals it is tagged with.
+- **The pictures of a photo never change.** They can only be added and deleted. What can change is which animals it is tagged with, and of which it is the favourite.
 - **`animals` has names, as the dive has them under Seen** (`src/core/animals.ts`). What was seen is up to the dive, so tagging another
   animal adds it there first, and a tag counts only while the dive that has the photo lists that animal. If its name is corrected there, the photo
   has to be tagged again. There is no version: the last change wins.
+- **`favouriteOf` has the animals whose main picture it is**, by their name without capitals and accents (`animalKey`). Choosing one, or putting one
+  back, takes the animal from any other photo. It counts only while the photo is tagged with that animal. Without a favourite, the first photo of the latest dive is the main picture.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
   nothing is in R2 that the limit doesn't know of. The next change to photos clears away what is due.
@@ -189,6 +191,7 @@ read. The small pictures are made again. A reference photo is called
 `reference.DIVE.PHOTO.jpg`, and its credit is in `Reference photos.json` in the same ZIP file. Without that it isn't put back, because it may not be shown. It isn't either if its
 site has one in the log, which was chosen later. The animals in the diver's own photos are in `Animals in photos.json`, also in the
 same ZIP file. Without that, or put back one by one, photos come back without them. A photo that is in the log already keeps the ones it has.
+Favourites are in `Favourite photos.json` in the same way. An animal that has a favourite in the log keeps that one.
 A photo whose dive isn't in the log is left out, so dives go back first.
 
 ### UDDF

@@ -47,7 +47,7 @@ export const namesIn = (wildlife: DiveFields["wildlife"] = []): string[] => [
   ...new Map(wildlife.map(({ name }) => [animalKey(name), name])).values(),
 ];
 
-/** The diver's own photos of each animal, by its key. Those of the latest dive come first. */
+/** The diver's own photos of each animal, by its key. The favourite comes first, and then those of the latest dive. */
 export function photosByAnimal(dives: Dive[], photos: Photo[]): Map<string, Photo[]> {
   const tagged = photos.filter(({ animals }) => animals);
   const found = new Map<string, Photo[]>();
@@ -60,8 +60,25 @@ export function photosByAnimal(dives: Dive[], photos: Photo[]): Map<string, Phot
       }
     }
   }
+  for (const [key, own] of found) {
+    found.set(
+      key,
+      own.toSorted((a, b) => Number(isFavourite(b, key)) - Number(isFavourite(a, key))),
+    );
+  }
   return found;
 }
+
+export const isFavourite = ({ favouriteOf = [] }: Photo, key: string) => favouriteOf.includes(key);
+
+/** The photos with this one as the favourite of an animal instead of any other, or with none if it isn't given. */
+export const withFavourite = (photos: Photo[], key: string, id?: string): Photo[] =>
+  photos.map((photo) => {
+    if (photo.id !== id && !isFavourite(photo, key)) return photo;
+    const { favouriteOf = [], ...rest } = photo;
+    const now = [...favouriteOf.filter((one) => one !== key), ...(photo.id === id ? [key] : [])];
+    return { ...rest, ...(now.length > 0 && { favouriteOf: now }) };
+  });
 
 /** The animals of a dive with a species chosen for one of them, or taken away. */
 export function withSpecies(
