@@ -1,5 +1,8 @@
 import type { Dive } from "./dive";
 import { dayOf, SHORT_DIVE, startOf } from "./match";
+import type { Photo } from "./photos";
+import { valueAt } from "./profile";
+import type { Readings, Source } from "./source";
 
 /** Photos on the boat belong to the dive too. In seconds. */
 const AROUND = 15 * 60;
@@ -55,6 +58,56 @@ export function finderIn(dives: Dive[]): (takenAt: string) => Found | undefined 
       ? { dive: only, away: Number.POSITIVE_INFINITY }
       : undefined;
   };
+}
+
+/** How well a typed time fits another zone for it to be a correction of that. In seconds. */
+const CLOSE = 5 * 60;
+/** The key of an import from Suunto ends with the moment the dive started, in UTC. */
+const SECONDS_IN_KEY = /@.+:(\d\d(?:\.\d+)?)Z$/;
+
+/**
+ * When the readings of an import began, by the clock at the dive site, to the second. A time typed for the dive only
+ * corrects the zone the watch was on, so if it is about whole or half hours away. Otherwise the watch knows better.
+ */
+function startOfReadings(dive: Dive, { key, fields }: Source): number | undefined {
+  const [shown, read] = [startOf(dive), startOf(fields)];
+  if (shown === undefined || read === undefined) return undefined;
+  const zones = Math.round((shown - read) / (HOUR / 2)) * (HOUR / 2);
+  const isZone = Math.abs(shown - read - zones) <= CLOSE;
+  return read + (isZone ? zones : 0) + Number(SECONDS_IN_KEY.exec(key)?.[1] ?? 0);
+}
+
+/** A photo taken during a dive. */
+export interface Placed {
+  photo: Photo;
+  /** Since the readings began. */
+  second: number;
+  /** Not known until the readings are there. */
+  depthMeters?: number;
+}
+
+/**
+ * The photos taken while a dive was read by an import, and how deep that was. Not those from before or after it, or from
+ * a gap in the readings. Until there are readings, those that will probably be among them.
+ */
+export function photosDuring(
+  dive: Dive,
+  source: Source,
+  photos: Photo[],
+  depth: Readings | undefined,
+): Placed[] {
+  const start = startOfReadings(dive, source);
+  if (start === undefined) return [];
+  return photos.flatMap((photo) => {
+    if (!photo.takenAt) return [];
+    const second = secondsOf(photo.takenAt) - start;
+    if (!depth) {
+      const isDuring = second >= 0 && second <= (source.fields.durationSeconds ?? 0);
+      return isDuring ? { photo, second } : [];
+    }
+    const depthMeters = valueAt(depth, second);
+    return depthMeters === undefined ? [] : { photo, second, depthMeters };
+  });
 }
 
 /** How far a clock on the time of another zone can be off. Most zones are whole hours apart. */

@@ -1,15 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { animalsOn } from "../core/animals";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
+import type { Placed } from "../core/photo-times";
 import { countPhotos, type Photo, photosOf } from "../core/photos";
+import { idsOf } from "../core/places";
+import { format } from "../core/units";
 import { pictureAt } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePhotos.css";
 import { messageOf, useLog } from "./log";
+import { PhotoAnimals } from "./PhotoAnimals";
 import { PICTURES, prepare } from "./pictures";
+import { useUnits } from "./units";
+
+interface Shown {
+  /** The id of the photo that is open, if any. */
+  shown: string | undefined;
+  onShow: (id: string | undefined) => void;
+  /** Those of which the depth may be known. */
+  placed?: Placed[];
+}
 
 /** The photos of a dive, and adding more. Not there if there are none and nowhere to keep any. */
-export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
+export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & { dive: Dive }) {
   const { photos: all, canKeepPhotos, addPhoto } = useLog();
   const photos = photosOf(dive, all);
   const [message, setMessage] = useState<string>();
@@ -66,7 +81,7 @@ export function DivePhotos({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   return (
     <section className="photos">
       <h2>Photos</h2>
-      <PhotoGrid photos={photos} />
+      <Grid photos={photos} {...shown} />
       {canKeepPhotos && (
         <div className="photos-add">
           <PhotoChooser busy={busy} onChoose={add}>
@@ -121,8 +136,23 @@ export function PhotoChooser({
 }
 
 /** Small pictures, each of which opens large. */
-export function PhotoGrid({ photos }: { photos: Photo[] }) {
+export function PhotoGrid(props: { photos: Photo[]; leads?: boolean }) {
   const [shown, setShown] = useState<string>();
+  return <Grid {...props} shown={shown} onShow={setShown} />;
+}
+
+/** The same, for a page that has to know which one is open. */
+function Grid({
+  photos,
+  leads = false,
+  shown,
+  onShow,
+  placed,
+}: Shown & {
+  photos: Photo[];
+  /** Whether the first one is shown larger, above the others. */
+  leads?: boolean;
+}) {
   const index = photos.findIndex(({ id }) => id === shown);
   const isOpen = index >= 0;
   const list = useRef<HTMLUListElement>(null);
@@ -140,18 +170,21 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
       if (document.activeElement !== document.body) return;
       const buttons = [...(list.current?.querySelectorAll("button") ?? [])];
       const next = buttons[last.current] ?? buttons.at(-1);
-      (next ?? document.querySelector<HTMLElement>(".photos-add button"))?.focus();
+      const instead =
+        document.querySelector<HTMLElement>(".photos-add button") ??
+        document.querySelector<HTMLElement>("h1[tabindex]");
+      (next ?? instead)?.focus();
     };
   }, [isOpen]);
   if (photos.length === 0) return null;
   return (
     <>
-      <ul className="photo-grid" ref={list}>
+      <ul className={`photo-grid ${leads ? "photo-grid-leads" : ""}`} ref={list}>
         {photos.map((photo, place) => (
           <li key={photo.id}>
-            <button type="button" onClick={() => setShown(photo.id)}>
+            <button type="button" onClick={() => onShow(photo.id)}>
               <img
-                src={pictureAt(photo.id, "small")}
+                src={pictureAt(photo.id, leads && place === 0 ? "large" : "small")}
                 alt={`${place + 1} of ${photos.length}: ${takenText(photo)}`}
                 loading="lazy"
               />
@@ -160,7 +193,13 @@ export function PhotoGrid({ photos }: { photos: Photo[] }) {
         ))}
       </ul>
       {photos[index] && (
-        <Viewer photos={photos} index={index} show={setShown} onClose={() => setShown(undefined)} />
+        <Viewer
+          photos={photos}
+          index={index}
+          depth={placed?.find(({ photo }) => photo.id === shown)?.depthMeters}
+          show={onShow}
+          onClose={() => onShow(undefined)}
+        />
       )}
     </>
   );
@@ -175,23 +214,41 @@ const SWIPE = 50;
 interface ViewerProps {
   photos: Photo[];
   index: number;
+  /** How deep it was taken, in metres. */
+  depth: number | undefined;
   show: (id: string) => void;
   onClose: () => void;
 }
 
 /** One photo at a time, over the whole window. */
-function Viewer({ photos, index, show, onClose }: ViewerProps) {
-  const { removePhoto } = useLog();
+function Viewer({ photos, index, depth, show, onClose }: ViewerProps) {
+  const [units] = useUnits();
+  const { dives = [], removePhoto } = useLog();
+  const [isTagging, setIsTagging] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const touch = useRef<number>(undefined);
   useEffect(() => dialog.current?.showModal(), []);
+  const tagButton = useRef<HTMLButtonElement>(null);
   const photo = photos[index] as Photo;
+  const dive = dives.find((one) => idsOf(one).includes(photo.dive));
+  const animals = dive ? animalsOn(photo, dive) : [];
+
+  const stopTagging = () => {
+    flushSync(() => setIsTagging(false));
+    tagButton.current?.focus();
+  };
+
+  /** Leaves what is being filled in, and not the photo. */
+  const leaveForm = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (!busy) stopTagging();
+  };
 
   const step = (by: number) => {
     const next = photos[index + by];
-    if (!next || busy) return;
+    if (!next || busy || isTagging) return;
     setProblem(undefined);
     show(next.id);
   };
@@ -217,7 +274,14 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
       className="photo-viewer deep"
       aria-label="Photo"
       onClose={onClose}
-      onKeyDown={({ key }) => {
+      onCancel={(event) => {
+        // Such as with the button of a phone that goes back.
+        if (isTagging) leaveForm(event);
+      }}
+      onKeyDown={(event) => {
+        const { key } = event;
+        // A browser lets a page hold back only the first of several.
+        if (key === "Escape" && isTagging) leaveForm(event);
         if (key === "ArrowLeft") step(-1);
         if (key === "ArrowRight") step(1);
       }}
@@ -242,37 +306,68 @@ function Viewer({ photos, index, show, onClose }: ViewerProps) {
           setProblem("Can't load this photo. Check your connection, or reload the page.")
         }
       />
-      <div className="photo-bar">
-        <p role="status">{problem ?? `${index + 1} of ${photos.length} · ${takenText(photo)}`}</p>
-        <div className="dive-buttons">
-          {photos.length > 1 && (
-            <>
-              <button
-                type="button"
-                className="button"
-                aria-disabled={index === 0}
-                onClick={() => step(-1)}
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                className="button"
-                aria-disabled={index === photos.length - 1}
-                onClick={() => step(1)}
-              >
-                Next
-              </button>
-            </>
+      {dive && isTagging ? (
+        <PhotoAnimals
+          photo={photo}
+          dive={dive}
+          busy={busy}
+          setBusy={setBusy}
+          onDone={stopTagging}
+        />
+      ) : (
+        <div className="photo-bar">
+          <p role="status">
+            {problem ??
+              [
+                `${index + 1} of ${photos.length}`,
+                takenText(photo),
+                depth !== undefined && format(depth, "depth", units),
+                animals.join(", "),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+          </p>
+          {dive && (
+            <button
+              type="button"
+              className="button"
+              ref={tagButton}
+              aria-disabled={busy}
+              onClick={() => !busy && setIsTagging(true)}
+            >
+              Tag animals
+            </button>
           )}
-          <button type="button" className="button" aria-disabled={busy} onClick={remove}>
-            Delete
-          </button>
-          <button type="button" className="button" onClick={() => dialog.current?.close()}>
-            Close
-          </button>
+          <div className="dive-buttons">
+            {photos.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="button"
+                  aria-disabled={index === 0}
+                  onClick={() => step(-1)}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  aria-disabled={index === photos.length - 1}
+                  onClick={() => step(1)}
+                >
+                  Next
+                </button>
+              </>
+            )}
+            <button type="button" className="button" aria-disabled={busy} onClick={remove}>
+              Delete
+            </button>
+            <button type="button" className="button" onClick={() => dialog.current?.close()}>
+              Close
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </dialog>
   );
 }

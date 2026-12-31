@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Dive, DiveFields } from "./dive";
-import { finderIn, likelyShift, shift } from "./photo-times";
-import { toDive } from "./source";
+import { finderIn, likelyShift, photosDuring, shift } from "./photo-times";
+import { type Source, toDive } from "./source";
 
 const dive = (id: string, fields: DiveFields) => toDive({ id, version: 1, fields, sources: [] });
 const date = "2026-05-01";
@@ -73,5 +73,55 @@ describe("a camera's clock that is off", () => {
 
   it("can move a photo to another day", () => {
     expect(shift("2026-12-31T23:10:05", 2)).toBe("2027-01-01T01:10:05");
+  });
+});
+
+describe("the photos taken during a dive", () => {
+  const source: Source = {
+    id: "import",
+    kind: "suunto",
+    key: "SYNTHETIC-0001@2026-05-01T13:00:40.500Z",
+    fields: { date, entryTime: "09:00", utcOffsetMinutes: -240, durationSeconds: 1200 },
+  };
+  const depth = { seconds: [0, 60, 600, 1000, 1200], values: [0, 12, 21, 10, 0] };
+  const from = (fields: DiveFields) =>
+    toDive({ id: "watch", version: 1, fields, sources: [source] });
+  const photo = (time?: string) => ({
+    id: time?.replaceAll(":", "") ?? "no-time",
+    dive: "watch",
+    width: 4,
+    height: 3,
+    ...(time && { takenAt: `${date}T${time}` }),
+  });
+  const during = (times: (string | undefined)[], fields: DiveFields = {}, readings = depth) =>
+    photosDuring(from(fields), source, times.map(photo), readings).map(
+      ({ photo: { id }, second, depthMeters }) => [id, second, depthMeters],
+    );
+
+  it("are placed to the second, with the depth then", () => {
+    expect(during(["09:01:10", "09:01:40", undefined])).toEqual([
+      ["090110", 29.5, 5.9],
+      ["090140", 59.5, 11.9],
+    ]);
+  });
+
+  it("aren't those from before or after it, or from a gap in the readings", () => {
+    expect(during(["09:00:30", "09:05:00", "09:20:41"])).toEqual([]);
+  });
+
+  it("follow a correction of the zone, and not of the minutes", () => {
+    expect(during(["15:01:10"], { date, entryTime: "15:00" })).toEqual([["150110", 29.5, 5.9]]);
+    expect(during(["09:01:10"], { date, entryTime: "08:50" })).toEqual([["090110", 29.5, 5.9]]);
+    expect(during(["09:01:10"], { date, entryTime: "15:00" })).toEqual([]);
+    expect(during(["15:01:10"], { date, entryTime: "15:03" })).toEqual([["150110", 29.5, 5.9]]);
+    for (const entryTime of ["08:36", "08:40", "08:45", "09:15", "09:20", "09:24"])
+      expect(during(["09:01:10"], { date, entryTime })).toEqual([["090110", 29.5, 5.9]]);
+  });
+
+  it("go by the length of the dive until there are readings", () => {
+    const photos = ["09:00:30", "09:05:40", "09:20:41"].map(photo);
+    expect(photosDuring(from({}), source, photos, undefined)).toEqual([
+      { photo: photos[1], second: 299.5 },
+    ]);
   });
 });

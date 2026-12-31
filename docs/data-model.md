@@ -134,6 +134,10 @@ copied. Its two pictures are in R2.
 
 - **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the
   photos of every dive that is part of it.
+- **Where in the dive it was taken** isn't stored, but worked out from its time and the readings (`src/core/photo-times.ts`). The dive has its
+  time in minutes only, so the seconds come from the key of the import. If another time was typed for the dive, that moves the readings by whole
+  or half hours if it is within 5 minutes of that, as for a watch on the time of another zone. Any other difference is taken for a guess, and
+  the watch's time holds. So a photo can be put at the wrong moment if two zones are 15 or 45 minutes apart.
 - **A reference photo of a site** is one too, with a `credit`. None can be added any more, but those that were stay, and backups with them can be put back. The credit is its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
   chosen on, and every dive at that site without photos of the diver's own shows it, while the dive it was chosen on always does. That site is
   the same if it has the same name and is less than 1 km away. If one of the positions is missing, it has to be in the same recorded place and not in another country; a
@@ -141,7 +145,10 @@ copied. Its two pictures are in R2.
   that dive is changed.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
   two sites can have the same.
-- **A photo never changes.** It can only be added and deleted.
+- **The pictures of a photo never change.** They can only be added and deleted. What can change is which animals it is tagged with.
+- **`animals` has names, as the dive has them under Seen** (`src/core/animals.ts`). What was seen is up to the dive, so tagging another
+  animal adds it there first, and a tag counts only while the dive that has the photo lists that animal. If its name is corrected there, the photo
+  has to be tagged again. There is no version: the last change wins.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
   nothing is in R2 that the limit doesn't know of. The next change to photos clears away what is due.
@@ -179,7 +186,8 @@ Everything about a photo is in its name, `2026-05-01T101230.DIVE.PHOTO.jpg`, or 
 from a ZIP file of ours, from one that another program packed, or one by one. The folder says the date and site for people, and isn't
 read. The small pictures are made again. A reference photo is called
 `reference.DIVE.PHOTO.jpg`, and its credit is in `Reference photos.json` in the same ZIP file. Without that it isn't put back, because it may not be shown. It isn't either if its
-site has one in the log, which was chosen later.
+site has one in the log, which was chosen later. The animals in the diver's own photos are in `Animals in photos.json`, also in the
+same ZIP file. Without that, or put back one by one, photos come back without them. A photo that is in the log already keeps the ones it has.
 A photo whose dive isn't in the log is left out, so dives go back first.
 
 ### UDDF

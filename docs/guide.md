@@ -74,10 +74,19 @@ side. The watch estimates the route and its length from how you moved, so they c
 The app keeps smaller copies, up to 2,048 pixels wide or high, so keep your originals. It notes when each was taken and drops everything else that the camera
 wrote into the file, such as where it was. Videos can't be added.
 
+**Tag animals**, on an open photo, says what is in it. Tick what you saw on that dive, or type another animal, which is then added to the
+dive too. The photo then stands for that animal on the [Wildlife](#wildlife) page.
+
 **Photos**, at the foot of every page, shows all of them under their dives. **Choose photos** there takes photos of many dives at once and
 sorts them by when they were taken: to the dive during which that was, or up to 15 minutes before or after. You see which go where first, and can choose
 another dive for a group or press a photo to leave it out. If the camera's clock was on the time at home, set how far it was off; the app suggests that when
 it sees it. The photos are then kept with the right time. One that was sent through a chat often has no time any more, so pick its dive by hand.
+
+On a dive with a file from a dive computer, the photos taken during the dive are white squares on the depth chart. The one nearest to the
+moment you are looking at is shown below it; press it to see it large, with how deep you were. This goes by the camera's clock, so if that is a minute off, so is
+the photo. One without a time, or from before or after the dive, is only in the list of photos.
+
+![Squares on the depth chart where photos were taken, and the nearest photo below](guide/dive-photos.webp)
 
 You only see all this if your copy has [storage for photos](deploying.md#storage-for-photos).
 
@@ -168,6 +177,7 @@ Map: Sentinel-2 cloudless by EOX, OpenFreeMap, © OpenMapTiles, © OpenStreetMap
 
 Write what you saw in a dive's **Seen** box. The **Wildlife** page collects it: every animal, and the dives you saw it on.
 You can look up which species it is at [iNaturalist](https://www.inaturalist.org), which adds a reference photo.
+If you have [tagged a photo of your own](#photos) with the animal, the page shows yours instead. Those of your latest dive come first.
 
 ![French angelfish, with a reference photo and the dive it was seen on](guide/wildlife-one.webp)
 
