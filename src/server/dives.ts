@@ -9,7 +9,7 @@ import {
   sourceName,
   type Typed,
 } from "../core/source";
-import { deletePhotosOf } from "./photos";
+import { deletePhotosOf, idsIn } from "./photos";
 
 /** Characters of a file in one row. D1 allows 2 MB in a row, and in a value sent with a statement. */
 const PART = 900_000;
@@ -61,10 +61,7 @@ export async function addDives(db: D1Database, dives: SavedDive[]): Promise<stri
   const [ids, keys] = await db.batch<{ id: string } | { kind: SourceKind; key: string }>([
     db
       .prepare(
-        // Also those that are now part of another dive.
-        `SELECT value AS id FROM json_each(?1) WHERE value IN (SELECT id FROM dives
-           UNION SELECT part.value FROM dives, json_tree(data, '$.combined') AS part
-           WHERE part.key = 'id')`,
+        `SELECT value AS id FROM json_each(?1) WHERE value IN (${idsIn("SELECT * FROM dives")})`,
       )
       .bind(JSON.stringify(dives.map(({ id }) => id))),
     db

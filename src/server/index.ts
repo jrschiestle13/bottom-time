@@ -116,7 +116,7 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
 
   if (size) {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
-    const picture = await getPicture(PHOTOS, id, size as PhotoSize);
+    const picture = await getPicture(DB, PHOTOS, id, size as PhotoSize);
     if (!picture) throw new HttpError(404, "There is no such photo.");
     return new Response(await picture.arrayBuffer(), {
       headers: {
@@ -124,6 +124,8 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
         "X-Content-Type-Options": "nosniff",
         // Like the rest of the log: a borrowed computer keeps none of it.
         "Cache-Control": "no-store",
+        // So that no other website can find out whether a certain photo is here.
+        "Cross-Origin-Resource-Policy": "same-origin",
       },
     });
   }

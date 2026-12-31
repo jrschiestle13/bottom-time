@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { readBackup, writeBackup } from "../core/backup";
 import { formatDate } from "../core/dates";
 import { countDives } from "../core/dive";
+import { countPhotos } from "../core/photos";
 import { type PlaceGroup, restoreGroups } from "../core/place-groups";
 import { maybeMissing } from "../core/reimport";
 import { shownFields, toDive } from "../core/source";
@@ -10,15 +11,21 @@ import {
   addDives,
   DamagedReadings,
   fetchEverything,
+  fetchPhotos,
   fetchPlaces,
   fetchSeries,
   listDives,
   savePlaces,
 } from "./api";
-import { countPhotos } from "./DivePhotos";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
 import { type Restored, restorePhotos, savePhotos } from "./photo-backup";
+
+/** The photos and dives as they are now, in case another device has added something since this page was opened. */
+async function fetchLog() {
+  const [{ photos }, dives] = await Promise.all([fetchPhotos(), listDives()]);
+  return { photos, dives: dives.map(toDive) };
+}
 
 /** Adds the names of places in a backup, and says so. The dives are in the log by then, whatever happens here. */
 async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
@@ -35,7 +42,7 @@ async function restoreNames(groups: PlaceGroup[]): Promise<string | undefined> {
 }
 
 export function BackupPage() {
-  const { reload, photos, canKeepPhotos, dives = [], addPhoto } = useLog();
+  const { reload, photos, canKeepPhotos, addPhoto } = useLog();
   const [saved, setSaved] = useState<string>();
   const [exported, setExported] = useState<string>();
   const [restored, setRestored] = useState<string>();
@@ -77,20 +84,22 @@ export function BackupPage() {
 
   const saveAllPhotos = async () => {
     const now = new Date();
-    const files = await savePhotos(
+    const { photos, dives } = await fetchLog();
+    const { files, saved } = await savePhotos(
       photos,
       dives,
       (content, number) => download([content], "zip", now, `-photos-${number}`),
       (done) => setPhotosSaved(`Saving ${done + 1} of ${photos.length}…`),
     );
     const where = files === 1 ? "one file" : `${files} files. Keep them all`;
-    return `Saved ${countPhotos(photos.length)} to your downloads, in ${where}.`;
+    return `Saved ${countPhotos(saved)} to your downloads, in ${where}.`;
   };
 
   const putPhotosBack = async (files: File[]) => {
     const result: Restored = { added: 0, already: 0, homeless: 0, damaged: 0, other: 0 };
     let stopped: string | undefined;
     try {
+      const { photos, dives } = await fetchLog();
       await restorePhotos(files, photos, dives, addPhoto, result, (done, all) =>
         setPhotosRestored(`Looking at ${done + 1} of ${all}…`),
       );
@@ -102,7 +111,7 @@ export function BackupPage() {
       `Added ${countPhotos(added)}.`,
       already > 0 && `${already} already here.`,
       homeless > 0 &&
-        `${homeless} not added, because their dive isn't in your log. Put your dives back first.`,
+        `${homeless} not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first.`,
       damaged > 0 && `${damaged} can't be opened.`,
       other > 0 && `Not a backup of photos: ${other} of the ${files.length} files you chose.`,
       stopped,

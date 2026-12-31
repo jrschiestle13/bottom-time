@@ -1,5 +1,5 @@
-import { takenAt } from "../core/exif";
-import { type Photo, SIDES } from "../core/photos";
+import { takenAt, withoutExtras } from "../core/exif";
+import { MOST_PHOTO_BYTES, type Photo, SIDES } from "../core/photos";
 
 /** A photo ready to be sent. */
 export interface Ready {
@@ -31,24 +31,34 @@ export async function prepare(file: Blob): Promise<Ready | undefined> {
   }
 }
 
-/** The same for a photo from a backup, whose large picture stays as it is. */
+/**
+ * The same for a photo from a backup, whose large picture stays as it is. If another program has changed the file since,
+ * it is drawn anew like any other.
+ */
 export async function prepareAgain(
   large: Blob,
   known: Pick<Photo, "id" | "takenAt">,
 ): Promise<Ready | undefined> {
+  const bytes = new Uint8Array(await large.arrayBuffer());
   const picture = await open(large);
   if (!picture) return undefined;
   try {
-    const { width, height } = picture;
-    return {
-      photo: { ...known, width, height },
-      small: (await draw(picture, SIDES.small)).blob,
-      large,
-    };
+    const isOurs =
+      sizeOf(withoutExtras(bytes)) === bytes.length &&
+      // Leaves room for the small one.
+      bytes.length < MOST_PHOTO_BYTES * 0.9 &&
+      Math.max(picture.width, picture.height) <= SIDES.large;
+    const { width, height, blob } = isOurs
+      ? { width: picture.width, height: picture.height, blob: large }
+      : await draw(picture, SIDES.large);
+    const small = (await draw(picture, SIDES.small)).blob;
+    return { photo: { ...known, width, height }, small, large: blob };
   } finally {
     picture.close();
   }
 }
+
+const sizeOf = (parts: Uint8Array[] = []) => parts.reduce((sum, { length }) => sum + length, 0);
 
 /** The right way up, as the camera was held. */
 const open = (file: Blob) => createImageBitmap(file).catch(() => undefined);
@@ -75,6 +85,8 @@ async function draw(picture: ImageBitmap, side: number) {
   const blob = await new Promise<Blob | null>((done) => {
     canvas.toBlob(done, "image/jpeg", 0.85);
   });
-  if (!blob) throw new Error("No picture");
-  return { blob, width, height };
+  // Some browsers write a few details of their own into it.
+  const parts = blob && withoutExtras(new Uint8Array(await blob.arrayBuffer()));
+  if (!parts) throw new Error("No picture");
+  return { blob: new Blob(parts, { type: "image/jpeg" }), width, height };
 }

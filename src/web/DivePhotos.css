@@ -66,6 +66,11 @@
   flex-direction: column;
 }
 
+/* The page behind it stays where it is. */
+:root:has(.photo-viewer[open]) {
+  overflow: hidden;
+}
+
 .photo-viewer img {
   flex: 1;
   width: 100%;

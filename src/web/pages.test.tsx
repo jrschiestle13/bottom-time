@@ -44,6 +44,8 @@ const siteTable = [
 ].join("\n");
 /** The files of every import. */
 let stored: SourceFiles;
+/** Photos that it refuses to take or show, and the status it says so with. */
+const refusedPhotos = new Map<string, number>();
 /** What the log answers instead, for as long as it is set. */
 let instead: (() => Response | Promise<Response>) | undefined;
 /** Holds back answers until it is called. */
@@ -61,10 +63,11 @@ const answer = vi.fn(async (address: string, { method = "GET", body }: RequestIn
   if (address.endsWith(".tsv")) return new Response(siteTable);
   await hold;
   if (address.startsWith("/api/photos/")) {
-    if (instead) return instead();
     const id = address.split("/")[3] as string;
-    // With a file of the same kind as the page's own.
-    if (method === "GET") return { ok: true, blob: async () => new Blob([jpeg]) } as Response;
+    if (instead) return instead();
+    const refused = refusedPhotos.get(id);
+    if (refused) return Response.json({ error: "No." }, { status: refused });
+    if (method === "GET") return new Response(jpeg);
     if (method === "DELETE") photos.photos = photos.photos.filter((one) => one.id !== id);
     else {
       const sent = new Uint8Array(await (body as unknown as Blob).arrayBuffer());
@@ -129,6 +132,7 @@ beforeEach(() => {
   calls = [];
   stored = { original: "" };
   instead = undefined;
+  refusedPhotos.clear();
   hold = undefined;
   vi.stubGlobal("fetch", answer);
   vi.stubGlobal("matchMedia", () => ({
@@ -2128,6 +2132,8 @@ describe("photos of a dive", () => {
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(photos.photos).toEqual([]);
+    // The picture that had the focus is gone.
+    expect(document.activeElement?.textContent).toBe("Add photos");
   });
 
   it("aren't mentioned where there is no storage for them", async () => {
@@ -2144,6 +2150,30 @@ describe("photos of a dive", () => {
     await screen.findByDisplayValue("Salt Pier");
     await user.click(screen.getByRole("button", { name: "Delete dive" }));
     expect(confirm).toHaveBeenCalledWith("Delete this dive and 2 photos for good?");
+  });
+
+  it("are the ones that are there now when they are saved, and not when the page was opened", async () => {
+    photos.photos = [photo("a"), photo("b")];
+    URL.createObjectURL = () => "blob:file";
+    URL.revokeObjectURL = () => {};
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = open("/backup");
+    const button = await screen.findByRole("button", { name: "Download photos" });
+    photos.photos = [photo("a"), photo("c"), photo("d")];
+    // Deleted right after the list was read.
+    refusedPhotos.set("a", 404);
+    await user.click(button);
+    expect(await screen.findByText("Saved 2 photos to your downloads, in one file.")).toBeTruthy();
+  });
+
+  it("are put back also when one of them is refused", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    open("/backup");
+    const input = await screen.findByLabelText("Files with photos");
+    refusedPhotos.set("bad", 400);
+    const files = ["a", "bad", "c"].map((id) => new File([jpeg], `no-time.reef.${id}.jpg`));
+    fireEvent.change(input, { target: { files } });
+    expect(await screen.findByText("Added 2 photos. 1 can't be opened.")).toBeTruthy();
   });
 
   it("can be saved to a file and put back from it", async () => {
@@ -2172,7 +2202,7 @@ describe("photos of a dive", () => {
     fireEvent.change(input, { target: { files: [zip, file("other.jpg")] } });
     expect(
       await screen.findByText(
-        "Added 1 photo. 1 already here. 1 not added, because their dive isn't in your log. Put your dives back first. Not a backup of photos: 1 of the 2 files you chose.",
+        "Added 1 photo. 1 already here. 1 not added, because their dive isn't in your log. If you haven't put your dives back yet, do that first. Not a backup of photos: 1 of the 2 files you chose.",
       ),
     ).toBeTruthy();
     expect(photos.photos).toEqual([photo("b"), photo("a", "2026-05-01T10:00:00")]);

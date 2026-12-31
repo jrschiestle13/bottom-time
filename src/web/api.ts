@@ -53,7 +53,7 @@ const patience = (body?: string | Blob) =>
   body === undefined ? 30_000 : 20_000 + (typeof body === "string" ? body.length : body.size) / 20;
 
 /** Fetches a whole answer. What comes slowly isn't cut off, only what has stopped coming. */
-async function fetchText(
+async function fetchWhole(
   path: string,
   init: RequestInit & { body?: string | Blob },
   signal?: AbortSignal,
@@ -65,14 +65,13 @@ async function fetchText(
   try {
     const response = await fetch(path, { ...init, signal: stop.signal });
     const reader = response.body?.getReader();
-    const decoder = new TextDecoder();
-    let text = "";
+    const parts: Uint8Array<ArrayBuffer>[] = [];
     for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
-      text += decoder.decode(part.value, { stream: true });
+      parts.push(part.value);
       clearTimeout(timer);
       timer = setTimeout(giveUp, patience());
     }
-    return { response, text: text + decoder.decode() };
+    return { response, parts };
   } catch {
     throw new Unreachable();
   } finally {
@@ -99,8 +98,18 @@ async function send<T>(
             headers: { "Content-Type": "application/json" },
           })),
   };
-  const { response, text } = await fetchText(`/api${path}`, init, signal);
-  const answer = parse(text);
+  const { response, parts } = await fetchWhole(`/api${path}`, init, signal);
+  const answer = parse(await new Blob(parts).text());
+  checkLogin(response, answer);
+  if (response.status === 204) return undefined as T;
+  if (!response.ok || answer === undefined) {
+    const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
+    throw new ApiError(message, response.status);
+  }
+  return answer as T;
+}
+
+function checkLogin(response: Response, answer?: { error?: string }) {
   // A 403 that isn't from our own server says nothing about the login.
   const wasOurs = response.status === 403 && answer?.error;
   if (response.type === "opaqueredirect" || response.status === 401 || wasOurs) {
@@ -108,12 +117,6 @@ async function send<T>(
     window.dispatchEvent(new Event(LOGGED_OUT));
     throw new ApiError(LOGIN_RAN_OUT);
   }
-  if (response.status === 204) return undefined as T;
-  if (!response.ok || answer === undefined) {
-    const message = answer?.error ?? "The log didn't answer properly. Try again in a moment.";
-    throw new ApiError(message, response.status);
-  }
-  return answer as T;
 }
 
 function parse(text: string) {
@@ -229,13 +232,12 @@ export const pictureAt = (id: string, size: PhotoSize) => `/api/photos/${id}/${s
 
 /** The large picture itself. */
 export async function fetchPicture(id: string): Promise<Blob> {
-  try {
-    const response = await fetch(pictureAt(id, "large"), { redirect: "manual" });
-    if (response.ok) return await response.blob();
-  } catch {
-    // Said below, as it is for one that the login keeps back.
+  const { response, parts } = await fetchWhole(pictureAt(id, "large"), { redirect: "manual" });
+  checkLogin(response);
+  if (!response.ok) {
+    throw new ApiError("One of the photos can't be read. Try again in a moment.", response.status);
   }
-  throw new ApiError("Can't reach one of the photos. Check your connection.");
+  return new Blob(parts, { type: "image/jpeg" });
 }
 
 /** Every dive with everything recorded about it, for a backup. */

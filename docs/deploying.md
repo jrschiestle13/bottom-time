@@ -169,7 +169,8 @@ read, delete and add files in all storage there, which can cost money. Never put
   **Admin** for all Workers.
 - **The page can't be found.** The address may take a few minutes to work the first time.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
-  database back to any time in the last 7 days: `npx cf d1 time-travel --help`.
+  database back to any time in the last 7 days: `npx cf d1 time-travel --help`. Not the pictures of photos: those that were
+  deleted since are listed again but don't show. Delete them, and add them again or restore them from your backup.
 
-To take it all down, save a backup, then delete the Worker, the database and, if there is one, the bucket
+To take it all down, save a backup of your dives and one of your photos, then delete the Worker, the database and, if there is one, the bucket
 `bottom-time-photos` in the Cloudflare dashboard.

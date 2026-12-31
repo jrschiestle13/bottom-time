@@ -128,7 +128,7 @@ give them another name. That is kept apart from the dives, which never change by
 
 `src/core/photos.ts` says what is known of a photo: its id, the dive it was added to, its size, and when it was taken, by the
 clock of the camera. A photo without a time has none; the date of the file isn't used, because it is often the day it was
-copied. Its two pictures are in R2, as `ID/small` and `ID/large`.
+copied. Its two pictures are in R2.
 
 - **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the
   photos of every dive that is part of it.
@@ -137,6 +137,8 @@ copied. Its two pictures are in R2, as `ID/small` and `ID/large`.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
   saving began, unless that finished, and at once after deleting the photo or its dive. Until then it counts as stored, so that
   nothing is in R2 that the limit doesn't know of. The next change to photos clears away what is due.
+- **Each try at saving a photo has a row and a place in R2 of its own** (`stored`), and at most one of them ends up in the log.
+  So two at once, or one that comes while an older one is cleared away, can't undo each other.
 - `photo_use` has what is stored and how many were sent each day, for the limits in
   [architecture.md](architecture.md#photos).
 
@@ -156,7 +158,7 @@ Restoring adds the dives that aren't in the log yet and never changes one that i
 safely. A dive counts as being there if its id is, on its own or inside a combined dive, or if
 all its imports are. An SSI dive without an id can count so because of another dive at the same time. The page then names
 its date instead of adding it, since it can also be the same dive, read differently. **Whatever a feature adds to
-the database, it adds to this file in the same PR.** That also raises `version`, now that the app is in use,
+the database, it adds to this file in the same PR**, except for [photos](#photos-1). That also raises `version`, now that the app is in use,
 since an older app would refuse the file. A check on a field can't get stricter without a way to still read
 old backups: one dive that fails makes the whole file unreadable.
 

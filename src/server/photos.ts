@@ -9,7 +9,8 @@ const MOST_A_DAY = 5000;
 const PATIENCE = 3600;
 
 const now = () => Math.floor(Date.now() / 1000);
-const keyOf = (id: string, size: PhotoSize) => `${id}/${size}`;
+const keyOf = (stored: string, size: PhotoSize) => `${stored}/${size}`;
+const keysOf = (stored: string) => [keyOf(stored, "small"), keyOf(stored, "large")];
 
 /** Every photo in the log, in the order they were added, as the JSON text of a list. */
 export async function listPhotos(db: D1Database): Promise<string> {
@@ -34,15 +35,11 @@ export async function addPhoto(
   { photo, small, large }: { photo: Photo; small: Uint8Array; large: Uint8Array },
 ): Promise<Refusal | undefined> {
   const { id, dive, ...data } = photo;
-  const there = await db
-    .prepare("SELECT dive_id AS dive, gone FROM photos WHERE id = ?")
-    .bind(id)
-    .first<{ dive: string; gone: number | null }>();
-  if (there?.gone === null) return there.dive === dive ? undefined : "elsewhere";
-  // An earlier try that failed, or one that was deleted.
-  if (there) await db.prepare("UPDATE photos SET gone = 0 WHERE id = ?").bind(id).run();
+  const there = await diveOf(db, id);
+  if (there) return there === dive ? undefined : "elsewhere";
   await clearAway(db, bucket);
 
+  const stored = crypto.randomUUID();
   const bytes = small.length + large.length;
   const day = new Date().toISOString().slice(0, 10);
   const [, added] = await db.batch([
@@ -54,13 +51,23 @@ export async function addPhoto(
       .bind(day),
     db
       .prepare(
-        `INSERT INTO photos (id, dive_id, data, bytes, gone)
-         SELECT ?1, ?2, ?3, ?4, ?5
-         WHERE ?2 IN (${ALL_DIVES})
-           AND (SELECT amount FROM photo_use WHERE name = 'bytes') + ?4 <= ?6
-           AND (SELECT amount FROM photo_use WHERE name = ?7) <= ?8`,
+        `INSERT INTO photos (stored, id, dive_id, data, bytes, gone)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6
+         WHERE ?3 IN (${ALL_DIVES})
+           AND (SELECT amount FROM photo_use WHERE name = 'bytes') + ?5 <= ?7
+           AND (SELECT amount FROM photo_use WHERE name = ?8) <= ?9`,
       )
-      .bind(id, dive, JSON.stringify(data), bytes, now() + PATIENCE, MOST_BYTES, day, MOST_A_DAY),
+      .bind(
+        stored,
+        id,
+        dive,
+        JSON.stringify(data),
+        bytes,
+        now() + PATIENCE,
+        MOST_BYTES,
+        day,
+        MOST_A_DAY,
+      ),
     db
       .prepare("UPDATE photo_use SET amount = amount + ? WHERE name = 'bytes' AND changes() > 0")
       .bind(bytes),
@@ -68,26 +75,43 @@ export async function addPhoto(
   if (!added?.meta.changes) return whyNot(db, dive, bytes);
 
   const type = { httpMetadata: { contentType: "image/jpeg" } };
-  try {
-    await Promise.all([
-      bucket.put(keyOf(id, "small"), small, type),
-      bucket.put(keyOf(id, "large"), large, type),
-    ]);
-  } catch (error) {
-    await db.prepare("UPDATE photos SET gone = 0 WHERE id = ?").bind(id).run();
-    throw error;
+  // Both are waited for, because one that is still being written can't be cleared away.
+  const written = await Promise.allSettled([
+    bucket.put(keyOf(stored, "small"), small, type),
+    bucket.put(keyOf(stored, "large"), large, type),
+  ]);
+  const failed = written.find((one) => one.status === "rejected");
+  if (!failed) {
+    // Its dive may have been deleted in the meantime, or the same photo saved by another try.
+    const { meta } = await db
+      .prepare(
+        `UPDATE photos SET gone = NULL WHERE stored = ?1 AND dive_id IN (${ALL_DIVES})
+         AND NOT EXISTS (SELECT 1 FROM photos WHERE id = ?2 AND gone IS NULL)`,
+      )
+      .bind(stored, id)
+      .run();
+    if (meta.changes > 0) return undefined;
   }
-  const { meta } = await db
-    .prepare("UPDATE photos SET gone = NULL WHERE id = ? AND gone > 0")
-    .bind(id)
-    .run();
-  // Its dive was deleted in the meantime.
-  return meta.changes > 0 ? undefined : "no such dive";
+  // Here too, in case this took so long that it was cleared away before it was written.
+  await bucket.delete(keysOf(stored));
+  await db.prepare("UPDATE photos SET gone = 0 WHERE stored = ?").bind(stored).run();
+  if (failed) throw failed.reason;
+  const other = await diveOf(db, id);
+  if (other === undefined) return "no such dive";
+  return other === dive ? undefined : "elsewhere";
 }
 
-/** Also those that are now part of another dive. */
-const ALL_DIVES = `SELECT id FROM dives UNION SELECT part.value
-  FROM dives, json_tree(data, '$.combined') AS part WHERE part.key = 'id'`;
+/** The dive that a photo in the log was added to. */
+const diveOf = async (db: D1Database, id: string) =>
+  (await db
+    .prepare("SELECT dive_id FROM photos WHERE id = ? AND gone IS NULL")
+    .bind(id)
+    .first<string>("dive_id")) ?? undefined;
+
+/** The ids of dives, and of those that are now part of them. */
+export const idsIn = (dives: string) => `SELECT id FROM (${dives})
+  UNION SELECT part.value FROM (${dives}), json_tree(data, '$.combined') AS part WHERE part.key = 'id'`;
+const ALL_DIVES = idsIn("SELECT * FROM dives");
 
 async function whyNot(db: D1Database, dive: string, bytes: number): Promise<Refusal> {
   const found = await db
@@ -101,12 +125,17 @@ async function whyNot(db: D1Database, dive: string, bytes: number): Promise<Refu
   return found.full ? "full" : "too many today";
 }
 
-export const getPicture = (bucket: R2Bucket, id: string, size: PhotoSize) =>
-  bucket.get(keyOf(id, size));
+export async function getPicture(db: D1Database, bucket: R2Bucket, id: string, size: PhotoSize) {
+  const stored = await db
+    .prepare("SELECT stored FROM photos WHERE id = ? AND gone IS NULL")
+    .bind(id)
+    .first<string>("stored");
+  return stored ? bucket.get(keyOf(stored, size)) : null;
+}
 
 /** Takes a photo out of the log. One that is gone already is fine. */
 export async function deletePhoto(db: D1Database, id: string): Promise<void> {
-  await db.prepare("UPDATE photos SET gone = 0 WHERE id = ?").bind(id).run();
+  await db.prepare("UPDATE photos SET gone = 0 WHERE id = ? AND gone IS NULL").bind(id).run();
 }
 
 /** Takes the photos of a dive out of the log, to be done together with deleting that version of it. */
@@ -117,10 +146,8 @@ export const deletePhotosOf = (
 ): D1PreparedStatement =>
   db
     .prepare(
-      `UPDATE photos SET gone = 0 WHERE dive_id IN (
-         SELECT id FROM dives WHERE id = ?1 AND version = ?2
-         UNION SELECT part.value FROM dives, json_tree(data, '$.combined') AS part
-         WHERE dives.id = ?1 AND version = ?2 AND part.key = 'id')`,
+      `UPDATE photos SET gone = 0 WHERE gone IS NULL AND dive_id IN (
+         ${idsIn("SELECT * FROM dives WHERE id = ?1 AND version = ?2")})`,
     )
     .bind(dive, version);
 
@@ -130,19 +157,19 @@ const MOST_AT_ONCE = 500;
 /** Deletes the pictures of photos that are no longer in the log, and only then forgets that they were there. */
 export async function clearAway(db: D1Database, bucket: R2Bucket): Promise<void> {
   const { results } = await db
-    .prepare("SELECT id FROM photos WHERE gone < ? LIMIT ?")
+    .prepare("SELECT stored FROM photos WHERE gone < ? LIMIT ?")
     .bind(now(), MOST_AT_ONCE)
-    .all<{ id: string }>();
+    .all<{ stored: string }>();
   if (results.length === 0) return;
-  await bucket.delete(results.flatMap(({ id }) => [keyOf(id, "small"), keyOf(id, "large")]));
-  const ids = JSON.stringify(results.map(({ id }) => id));
+  await bucket.delete(results.flatMap(({ stored }) => keysOf(stored)));
+  const places = JSON.stringify(results.map(({ stored }) => stored));
   await db.batch([
     db
       .prepare(
         `UPDATE photo_use SET amount = amount - (SELECT coalesce(sum(bytes), 0) FROM photos
-           WHERE id IN (SELECT value FROM json_each(?))) WHERE name = 'bytes'`,
+           WHERE stored IN (SELECT value FROM json_each(?))) WHERE name = 'bytes'`,
       )
-      .bind(ids),
-    db.prepare("DELETE FROM photos WHERE id IN (SELECT value FROM json_each(?))").bind(ids),
+      .bind(places),
+    db.prepare("DELETE FROM photos WHERE stored IN (SELECT value FROM json_each(?))").bind(places),
   ]);
 }

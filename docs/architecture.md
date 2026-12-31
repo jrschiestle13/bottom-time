@@ -127,7 +127,7 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
 
 ## Shape of the code
 
-`src/server` is the Worker: a small JSON API and nothing else. `cloudflare.config.ts` describes it, and
+`src/server` is the Worker: a small API in JSON, which also has the pictures of photos, and nothing else. `cloudflare.config.ts` describes it, and
 `migrations/` holds the database changes, applied in order and never edited once live. `tools/` holds what
 is run by hand or by the build, apart from the app, and `data/` what ships with it but isn't ours.
 
@@ -137,16 +137,20 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `POST /api/dives/add` | Adds whole dives with their imports and files, from the form, a file or a backup. Skips what is already here, so that it can be sent again after a lost answer |
 | `POST /api/dives/regroup` | Makes one dive of two, or two of one, moving their imports along. Body: `{ from, to }` |
 | `PUT /api/dives/:id` | Replaces everything typed. Body: `{ version, fields }` |
-| `DELETE /api/dives/:id` | Deletes the dive and its imports. Body: `{ version }` |
+| `DELETE /api/dives/:id` | Deletes the dive, its imports and its photos. Body: `{ version }` |
 | `GET /api/places` | The names that the diver gave places, and their version |
 | `PUT /api/places` | Replaces all of those. Body: `{ version, groups }`, where `0` stands for none saved yet |
+| `GET /api/photos` | What is known of every photo, and whether there is storage for them |
+| `PUT /api/photos/:id` | Saves a photo. Body: a line of JSON, the small picture and the large one. Does nothing if it is there |
+| `DELETE /api/photos/:id` | Deletes a photo for good. Body: `{}` |
+| `GET /api/photos/:id/small`, `…/large` | One of its pictures |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
 | `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ id, key, fields, files }`, with a new id, so that no device takes readings that it kept for the new ones, and an old copy of the log finds nothing to change. If another dive at the same time has the key, because their order in the file changed, the two swap keys |
 
 Each dive has a version that goes up on every save. A change made from an old copy, such as a phone that
 was offline, is refused with a 409 instead of overwriting the newer one. Unknown fields are refused
-too, so nothing is dropped silently. Writes must be sent as JSON, which stops another website from
-changing dives through the owner's login. `public/_headers` keeps other websites from showing the app in a frame, where they
+too, so nothing is dropped silently. Writes must be sent as JSON, or a photo as `application/octet-stream`. A browser
+asks us before it lets another website send either, and we don't allow it, so none can change the log through the owner's login. `public/_headers` keeps other websites from showing the app in a frame, where they
 could trick someone into pressing a button.
 
 The app loads every dive once and keeps them in memory, since a whole log without its time series is small.

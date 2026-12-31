@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { takenAt } from "./exif";
+import { takenAt, withoutExtras } from "./exif";
 import { fileNameOf, type Photo, photoHead, photosOf, readFileName, readPhoto } from "./photos";
 import { toDive } from "./source";
 import { bytesOf, checksum, readZip, ZipWriter } from "./zip";
@@ -45,10 +45,53 @@ function camera(times: Record<number, string>, little = true) {
   ]);
 }
 
+describe("what a photo has besides the picture", () => {
+  const part = (kind: number, content: string) => [
+    0xff,
+    kind,
+    0,
+    content.length + 2,
+    ...text(content),
+  ];
+  const jfif = part(0xe0, "JFIF\0");
+  const colours = part(0xe2, "ICC_PROFILE\0");
+  const table = part(0xdb, "table");
+  const picture = [...part(0xda, "scan"), 1, 2, 0xff, 0xd9];
+  const all = (...parts: number[][]) => new Uint8Array([0xff, 0xd8, ...parts.flat()]);
+  const bare = (bytes: Uint8Array<ArrayBuffer>) => {
+    const parts = withoutExtras(bytes);
+    return parts && new Uint8Array(parts.flatMap((one) => [...one]));
+  };
+
+  it("is dropped, apart from what it takes to show it", () => {
+    const [position, more, note] = [
+      part(0xe1, "Exif\0\0secret"),
+      part(0xe2, "MPF\0secret"),
+      part(0xfe, "secret"),
+    ];
+    const clean = all(jfif, colours, table, picture);
+    expect(bare(all(jfif, position, colours, more, table, note, picture))).toEqual(clean);
+    expect(bare(clean)).toEqual(clean);
+  });
+
+  it("isn't looked for in another kind of file, or a broken one", () => {
+    expect(bare(text("not a photo"))).toBeUndefined();
+    expect(bare(all(jfif))).toBeUndefined();
+    expect(bare(all(jfif, [1, 2, 3, 4, 5]))).toBeUndefined();
+  });
+});
+
 describe("when a photo was taken", () => {
   it("is read in both orders of bytes", () => {
     for (const little of [true, false]) {
       expect(takenAt(camera({ 36867: "2026:05:01 10:12:30" }, little))).toBe("2026-05-01T10:12:30");
+    }
+  });
+
+  it("is also read from PNG and WebP", () => {
+    const tiff = camera({ 36867: "2026:05:01 10:12:30" }).subarray(12);
+    for (const name of ["eXIf", "EXIF1234", "EXIF1234Exif\0\0"]) {
+      expect(takenAt(new Uint8Array([1, 2, ...text(name), ...tiff]))).toBe("2026-05-01T10:12:30");
     }
   });
 
@@ -112,6 +155,12 @@ describe("the name of a photo in a backup", () => {
     const { width: _w, height: _h, ...known } = photo;
     expect(readFileName(`A reef/${fileNameOf(photo)}`)).toEqual(known);
     expect(readFileName(fileNameOf(untimed))).toEqual({ id: "p1", dive: "d1" });
+  });
+
+  it("isn't one with a time that can't be", () => {
+    for (const time of ["2026-13-45T996199", "2026-02-30T101230", "2026-05-01T246000"]) {
+      expect(readFileName(`${time}.d1.p1.jpg`)).toBeUndefined();
+    }
   });
 
   it("isn't any other name", () => {

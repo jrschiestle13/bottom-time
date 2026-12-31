@@ -4,7 +4,7 @@ import { idsOf } from "./places";
 import { idSchema } from "./source";
 
 /** The time a camera wrote down, by its own clock. */
-const takenSchema = z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/);
+const takenSchema = z.iso.datetime({ local: true, precision: 0 }).regex(/\d$/);
 
 const photoSchema = z.strictObject({
   id: idSchema,
@@ -88,3 +88,6 @@ export function readFileName(path: string): Pick<Photo, "id" | "dive" | "takenAt
   });
   return found.success ? found.data : undefined;
 }
+
+/** "1 photo", "2 photos". */
+export const countPhotos = (photos: number) => `${photos} ${photos === 1 ? "photo" : "photos"}`;

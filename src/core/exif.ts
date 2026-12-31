@@ -28,15 +28,54 @@ export function takenAt(bytes: Uint8Array): string | undefined {
   return undefined;
 }
 
-/** Where the TIFF part begins, right after its name. */
-function findExif(bytes: Uint8Array): number | undefined {
-  // "Exif", two zeros, then "II*" or "MM" for the order of the bytes.
-  for (let at = bytes.indexOf(0x45); at >= 0; at = bytes.indexOf(0x45, at + 1)) {
-    const name = String.fromCharCode(...bytes.subarray(at, at + 10));
-    if (name === "Exif\0\0II*\0" || name === "Exif\0\0MM\0*") return at + 6;
+/** The parts of a JPEG that say how to show it: from JFIF, the colour profile, and Adobe's for how colours are stored. */
+const NEEDED = new Map([
+  [0xe0, "JFIF"],
+  [0xe2, "ICC_PROFILE"],
+  [0xee, "Adobe"],
+]);
+
+/** A JPEG without what else was written into it, such as where it was taken. Nothing if it isn't one. */
+export function withoutExtras(
+  bytes: Uint8Array<ArrayBuffer>,
+): Uint8Array<ArrayBuffer>[] | undefined {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined;
+  const kept = [bytes.subarray(0, 2)];
+  for (let at = 2; at + 4 <= bytes.length; ) {
+    const [mark, kind = 0, high = 0, low = 0] = bytes.subarray(at, at + 4);
+    if (mark !== 0xff) return undefined;
+    // The picture itself, up to the end.
+    if (kind === 0xda) return [...kept, bytes.subarray(at)];
+    const end = at + 2 + high * 256 + low;
+    const isExtra = (kind >= 0xe0 && kind <= 0xef) || kind === 0xfe;
+    const name = NEEDED.get(kind);
+    if (!isExtra || (name && textAt(bytes, at + 4, name.length) === name))
+      kept.push(bytes.subarray(at, end));
+    at = end;
   }
   return undefined;
 }
+
+/** Where the TIFF part begins, right after its name. */
+function findExif(bytes: Uint8Array): number | undefined {
+  // In JPEG "Exif" and two zeros, in PNG "eXIf", in WebP "EXIF" and a length. Then "II*" or "MM*" for the order of bytes.
+  for (let at = bytes.indexOf(0x58); at >= 0; at = bytes.indexOf(0x58, at + 1)) {
+    if (textAt(bytes, at - 1, 4) === "EXIF") {
+      // Some programs also write the name that JPEG has.
+      for (const start of [at + 7, at + 13]) if (isTiff(bytes, start)) return start;
+    }
+    if (textAt(bytes, at - 1, 4) === "eXIf" && isTiff(bytes, at + 3)) return at + 3;
+  }
+  for (let at = bytes.indexOf(0x45); at >= 0; at = bytes.indexOf(0x45, at + 1)) {
+    if (textAt(bytes, at, 6) === "Exif\0\0" && isTiff(bytes, at + 6)) return at + 6;
+  }
+  return undefined;
+}
+
+const textAt = (bytes: Uint8Array, at: number, length: number) =>
+  String.fromCharCode(...bytes.subarray(Math.max(0, at), at + length));
+
+const isTiff = (bytes: Uint8Array, at: number) => ["II*\0", "MM\0*"].includes(textAt(bytes, at, 4));
 
 /** Where the value of each entry in a list is. */
 function entries(view: DataView, at: number, little: boolean): Map<number, number> {

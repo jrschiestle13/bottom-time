@@ -485,7 +485,7 @@ describe("photos", () => {
     expect(await photos()).toHaveLength(3);
     expect((await call("DELETE", "/api/dives/both", { version: 1 })).status).toBe(204);
     expect((await photos()).map(({ id }) => id)).toEqual(["one"]);
-    expect(await pictures()).toEqual(["one/large", "one/small"]);
+    expect(await pictures()).toHaveLength(2);
     expect(await used()).toBe(16);
   });
 
@@ -497,19 +497,84 @@ describe("photos", () => {
     await use("bytes", 0);
     await use(new Date().toISOString().slice(0, 10), 5000);
     expect((await put(about("two", "reef"))).status).toBe(429);
-    expect(await pictures()).toEqual(["one/large", "one/small"]);
+    expect(await pictures()).toHaveLength(2);
+  });
+
+  /** Storage that does something else at the moment a picture is written, once. */
+  const during = (happens: () => Promise<unknown>) => {
+    let isFirst = true;
+    const put = async (...sent: Parameters<ReturnType<typeof bucket>["put"]>) => {
+      if (isFirst) {
+        isFirst = false;
+        await happens();
+      }
+      return bucket().put(...sent);
+    };
+    const of = bucket();
+    return {
+      ...env,
+      PHOTOS: { put, delete: of.delete.bind(of) } as unknown as ReturnType<typeof bucket>,
+    };
+  };
+
+  it("leaves nothing behind when its dive is deleted while it is saved", async () => {
+    const to = during(() => call("DELETE", "/api/dives/reef", { version: 1 }));
+    expect((await put(about("one", "reef"), { to })).status).toBe(404);
+    expect(await photos()).toEqual([]);
+    expect(await pictures()).toEqual([]);
+    expect((await call("GET", "/api/photos/one/large")).status).toBe(404);
+    await call("DELETE", "/api/photos/one", {});
+    expect(await used()).toBe(0);
+  });
+
+  it("is there once, with its pictures, when it is saved twice at a time", async () => {
+    const to = during(() => put(about("one", "reef")));
+    expect((await put(about("one", "reef"), { to })).status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+    expect(await pictures()).toHaveLength(2);
+    expect((await call("GET", "/api/photos/one/large")).status).toBe(200);
+  });
+
+  it("stays when an older one is still being cleared away", async () => {
+    await put(about("one", "reef"));
+    const of = bucket();
+    const slow = {
+      ...env,
+      PHOTOS: {
+        delete: async (keys: string[]) => {
+          await of.delete(keys);
+          expect((await put(about("one", "reef"))).status).toBe(204);
+        },
+      } as unknown as typeof of,
+    };
+    const answer = await worker.fetch(
+      new Request("https://log.test/api/photos/one", {
+        method: "DELETE",
+        body: "{}",
+        headers: { "Content-Type": "application/json" },
+      }),
+      slow,
+    );
+    expect(answer.status).toBe(204);
+    expect(await photos()).toHaveLength(1);
+    expect(await pictures()).toHaveLength(2);
+    expect(await used()).toBe(16);
   });
 
   it("counts what failed halfway until it is cleared away", async () => {
+    const refuse = () => Promise.reject(new Error("full"));
     const broken = {
       ...env,
-      PHOTOS: { put: () => Promise.reject(new Error("full")) } as unknown as Env["PHOTOS"] & {},
+      PHOTOS: { put: refuse, delete: refuse } as unknown as ReturnType<typeof bucket>,
     };
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await put(about("one", "reef"), { to: broken })).status).toBe(500);
     expect(await photos()).toEqual([]);
     expect(await used()).toBe(16);
     expect((await put(about("one", "reef"))).status).toBe(204);
+    expect(await used()).toBe(32);
+    await env.DB.prepare("UPDATE photos SET gone = 1 WHERE gone IS NOT NULL").run();
+    await call("DELETE", "/api/photos/none", {});
     expect(await used()).toBe(16);
   });
 

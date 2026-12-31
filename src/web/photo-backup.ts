@@ -1,8 +1,8 @@
 import type { Dive } from "../core/dive";
-import { fileNameOf, type Photo, readFileName } from "../core/photos";
+import { fileNameOf, MOST_PHOTO_BYTES, type Photo, readFileName } from "../core/photos";
 import { idsOf } from "../core/places";
 import { bytesOf, readZip, ZipWriter } from "../core/zip";
-import { fetchPicture } from "./api";
+import { ApiError, fetchPicture } from "./api";
 import { prepareAgain, type Ready } from "./pictures";
 
 /** Several files of this many bytes, because a phone may not manage a very large one. */
@@ -13,25 +13,38 @@ const FILE = 300_000_000;
 const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f]+/g;
 
 /** A folder for each dive, so that the photos can be looked at without this app. */
-function folderOf({ date, siteName }: Dive): string {
-  const name = `${date ?? "No date"} ${siteName ?? "Site not recorded"}`;
-  return name
+function folderOf({ date, entryTime, siteName }: Dive): string {
+  const when = [date ?? "No date", entryTime?.replace(":", "")].filter(Boolean).join(" ");
+  return `${when} ${siteName ?? "Site not recorded"}`
     .replace(FORBIDDEN, " ")
     .slice(0, 80)
     .replace(/[. ]+$/, "");
 }
 
-/** Hands over ZIP files with all photos, one after the other. `tell` hears how many are done. */
+/**
+ * Hands over ZIP files with all photos, one after the other. `tell` hears how many are done. One that was deleted on
+ * another device in the meantime is left out.
+ */
 export async function savePhotos(
   photos: Photo[],
   dives: Dive[],
   onFile: (content: Blob, number: number) => void,
   tell: (done: number) => void,
-): Promise<number> {
-  const folders = new Map(dives.flatMap((dive) => idsOf(dive).map((id) => [id, folderOf(dive)])));
+): Promise<{ files: number; saved: number }> {
+  const folders = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const dive of dives) {
+    if (!photos.some((photo) => idsOf(dive).includes(photo.dive))) continue;
+    const name = folderOf(dive);
+    let own = name;
+    // A computer may not tell capitals apart.
+    for (let count = 2; taken.has(own.toLowerCase()); count++) own = `${name} (${count})`;
+    taken.add(own.toLowerCase());
+    for (const id of idsOf(dive)) folders.set(id, own);
+  }
   let zip = new ZipWriter();
   let parts: BlobPart[] = [];
-  let files = 0;
+  let [files, saved] = [0, 0];
   const finish = () => {
     onFile(new Blob([...parts, zip.finish()], { type: "application/zip" }), ++files);
     zip = new ZipWriter();
@@ -39,13 +52,18 @@ export async function savePhotos(
   };
   for (const [index, photo] of photos.entries()) {
     tell(index);
-    const picture = await fetchPicture(photo.id);
+    const picture = await fetchPicture(photo.id).catch((error) => {
+      if (error instanceof ApiError && error.status === 404) return undefined;
+      throw error;
+    });
+    if (!picture) continue;
     if (parts.length > 0 && zip.size + picture.size > FILE) finish();
     const name = `${folders.get(photo.dive) ?? "Other dives"}/${fileNameOf(photo)}`;
     parts.push(zip.add(name, new Uint8Array(await picture.arrayBuffer())), picture);
+    saved++;
   }
   finish();
-  return files;
+  return { files, saved };
 }
 
 interface Found {
@@ -73,13 +91,27 @@ async function find(files: File[]): Promise<{ found: Found[]; other: number }> {
       const open = async () => {
         const part = file.slice(...(await bytesOf(entry, read)));
         if (!entry.isPacked) return part;
-        const whole = part.stream().pipeThrough(new DecompressionStream("deflate-raw"));
-        return new Response(whole).blob();
+        return unpacked(part);
       };
       found.push({ known, open });
     }
   }
   return { found, other };
+}
+
+/** Up to a limit, since a small file can unpack to a huge one. */
+async function unpacked(part: Blob): Promise<Blob> {
+  const reader = part.stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for (let next = await reader.read(); next.value; next = await reader.read()) {
+    parts.push(next.value);
+    size += next.value.length;
+    if (size <= MOST_PHOTO_BYTES) continue;
+    await reader.cancel();
+    throw new Error("There is too much in it.");
+  }
+  return new Blob(parts);
 }
 
 export interface Restored {
@@ -116,8 +148,17 @@ export async function restorePhotos(
         .open()
         .then((large) => prepareAgain(large, rest))
         .catch(() => undefined);
-      if (ready) {
-        await add(dive, ready);
+      const isAdded =
+        ready !== undefined &&
+        (await add(dive, ready).then(
+          () => true,
+          (error) => {
+            // Something is wrong with this one, which mustn't keep back the others.
+            if (error instanceof ApiError && [400, 413].includes(error.status ?? 0)) return false;
+            throw error;
+          },
+        ));
+      if (isAdded) {
         here.add(rest.id);
         result.added++;
       } else result.damaged++;
