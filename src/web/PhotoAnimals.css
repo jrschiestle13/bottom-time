@@ -1,0 +1,55 @@
+.photo-animals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* The photo stays in view above it. */
+  max-height: 60dvh;
+  padding: var(--space-2) var(--gutter) max(var(--space-2), env(safe-area-inset-bottom));
+}
+
+/* Only this scrolls, so that the buttons are always there. */
+.photo-animals-choice {
+  display: grid;
+  gap: var(--space-2);
+  min-height: 0;
+  /* Room for the outline of what has the focus. */
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  overflow-y: auto;
+}
+
+.photo-animals fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.photo-animals legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.photo-animals fieldset label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--touch);
+  overflow-wrap: anywhere;
+}
+
+.photo-animals [type="checkbox"] {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0;
+  accent-color: var(--signal);
+}
+
+.photo-animals .field {
+  max-width: 640px;
+}

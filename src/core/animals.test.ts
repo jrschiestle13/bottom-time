@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { animalsIn, finishLast, knownAnimals, readSuggestions, withSpecies } from "./animals";
+import {
+  animalsIn,
+  animalsOn,
+  finishLast,
+  knownAnimals,
+  photosByAnimal,
+  readSuggestions,
+  withSpecies,
+} from "./animals";
 import { type Dive, type DiveFields, diveFieldsSchema, type Species } from "./dive";
+import type { Photo } from "./photos";
 
 const dive = (id: string, date: string, wildlife?: DiveFields["wildlife"]): Dive => {
   const fields: DiveFields = { date, ...(wildlife && { wildlife }) };
@@ -27,6 +36,31 @@ describe("animals", () => {
     expect(animalsIn(dives).map(({ name, dives }) => [name, dives.map(({ id }) => id)])).toEqual([
       ["green  Turtle", ["b", "a"]],
       ["Some kind of ray", ["a"]],
+    ]);
+  });
+
+  it("have the photos they are tagged in, those of the latest dive first", () => {
+    const photo = (id: string, of: string, ...animals: string[]): Photo => ({
+      id,
+      dive: of,
+      width: 1,
+      height: 1,
+      animals,
+    });
+    const photos = [
+      photo("1", "a", "green turtle", "Some kind of ray"),
+      photo("2", "b", "Green turtle"),
+      // Not seen on that dive.
+      photo("3", "b", "Some kind of ray"),
+      photo("4", "gone", "Green turtle"),
+    ];
+    const found = [...photosByAnimal(dives, photos)];
+    expect(found.map(([key, own]) => [key, own.map(({ id }) => id)])).toEqual([
+      ["green turtle", ["2", "1"]],
+      ["some kind of ray", ["1"]],
+    ]);
+    expect(animalsOn(photo("1", "a", "SOME kind of ray"), dives[0] as Dive)).toEqual([
+      "Some kind of ray",
     ]);
   });
 

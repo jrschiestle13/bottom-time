@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { takenAt, withoutExtras } from "./exif";
-import { fileNameOf, type Photo, photoHead, photosOf, readFileName, readPhoto } from "./photos";
+import {
+  fileNameOf,
+  type Photo,
+  photoHead,
+  photosOf,
+  readAnimals,
+  readFileName,
+  readPhoto,
+  writeList,
+} from "./photos";
 import { toDive } from "./source";
 import { bytesOf, checksum, readZip, ZipWriter } from "./zip";
 
@@ -132,6 +141,24 @@ describe("a photo on its way to the server", () => {
     expect(readPhoto("p1", packed(photo, 900))).toBeUndefined();
     expect(readPhoto("p1", packed({ ...photo, width: 0 }))).toBeUndefined();
     expect(readPhoto("p1", packed({ ...photo, takenAt: "yesterday" }))).toBeUndefined();
+  });
+});
+
+describe("the list of animals in a backup", () => {
+  it("has the photos with any, and is read without what is wrong in it", () => {
+    const animals = ["Green turtle"];
+    const list = writeList(
+      [
+        { ...photo, animals },
+        { ...photo, id: "p2" },
+      ],
+      "animals",
+    );
+    expect([...readAnimals(list)]).toEqual([["p1", animals]]);
+    expect([...readAnimals('{"p1": ["Green turtle"], "p2": "Seahorse", "p3": [7]}')]).toEqual([
+      ["p1", animals],
+    ]);
+    expect(readAnimals("not a list").size).toBe(0);
   });
 });
 
