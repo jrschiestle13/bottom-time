@@ -2331,6 +2331,29 @@ describe("the page with all photos", () => {
     expect(await screen.findByText(/1 photo without a dive/)).toBeTruthy();
     expect(boxes().map(({ value }) => value)).toEqual(["noon", ""]);
     expect(screen.getByRole("button", { name: "Add 1 photo" })).toBeTruthy();
+    await user.selectOptions(boxes()[1] as HTMLElement, "noon");
+    expect(boxes().map(({ value }) => value)).toEqual(["noon", "noon"]);
+  });
+
+  it("keeps the answer that photos go to no dive yet with those photos", async () => {
+    const user = open("/photos");
+    await choose("1020");
+    await user.selectOptions(await screen.findByLabelText(/^Dive for: Salt Pier/), "");
+    await choose("1010", "1030");
+    expect(await screen.findByText(/1 photo without a dive/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add 2 photos" }));
+    await screen.findByText(/^Added 2 photos/);
+    expect(saved().map(([id]) => id)).toEqual(["1010", "1030"]);
+  });
+
+  it("keeps photos whose dive was deleted on another device, and adds the others", async () => {
+    const user = open("/photos");
+    refusedPhotos.set("1010", 404);
+    await choose("1010", "1020", "1310");
+    await user.click(await screen.findByRole("button", { name: "Add 3 photos" }));
+    expect(await screen.findByText(/^Added 1 photo. 2 photos not added. Their dive/)).toBeTruthy();
+    expect(saved().map(([id]) => id)).toEqual(["1310"]);
+    expect(screen.getByRole("button", { name: "10:20" })).toBeTruthy();
   });
 
   it("keeps those that were left out, so they can go to another dive", async () => {

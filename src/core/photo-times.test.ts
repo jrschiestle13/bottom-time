@@ -59,6 +59,9 @@ describe("a camera's clock that is off", () => {
     expect(likelyShift(times, [morning])).toBe(12);
     expect(likelyShift(times, [morning, evening])).toBeUndefined();
     expect(likelyShift(times, [dive("after", { date })])).toBeUndefined();
+    // They say nothing against a correction for the others either.
+    const early = taken.map((time) => shift(time, -6));
+    expect(likelyShift([...early, ...times], [...dives, evening])).toBe(6);
   });
 
   it("isn't guessed from a single photo", () => {

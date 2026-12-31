@@ -68,13 +68,14 @@ const SHIFTS = [1, 0.5].flatMap((first) =>
  */
 export function likelyShift(times: string[], dives: Dive[]): number | undefined {
   const find = finderIn(dives);
+  // A dive of which only the day is known takes any photo of it, so it says nothing about the clock.
+  const isTimed = (found: Found) => Number.isFinite(found.away);
+  const open = times.filter((time) => {
+    const found = find(time);
+    return !found || isTimed(found);
+  });
   const tryOut = (hours: number) => {
-    const found = times
-      .flatMap((time) => find(shift(time, hours)) ?? [])
-      .filter(
-        // A dive of which only the day is known takes any photo, so it is no sign that another clock is right.
-        ({ away }) => hours === 0 || Number.isFinite(away),
-      );
+    const found = open.flatMap((time) => find(shift(time, hours)) ?? []).filter(isTimed);
     // During a dive says more than beside one.
     const during = found.filter(({ away }) => away === 0).length;
     return { hours, count: found.length, score: found.length + during };
@@ -82,5 +83,5 @@ export function likelyShift(times: string[], dives: Dive[]): number | undefined 
   const now = tryOut(0);
   const best = SHIFTS.map(tryOut).reduce((a, b) => (b.score > a.score ? b : a), now);
   // One photo more can be chance.
-  return best.count > times.length / 2 && best.count >= now.count + 2 ? best.hours : undefined;
+  return best.count > open.length / 2 && best.count >= now.count + 2 ? best.hours : undefined;
 }

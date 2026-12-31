@@ -61,8 +61,11 @@ interface Chosen {
   /** The small picture, to be shown before it is saved. */
   url: string;
   isLeftOut: boolean;
-  /** The dive picked by hand, or an empty text for none. It holds for the photos that were there, not for later ones. */
-  picked?: string;
+  /**
+   * The answer given by hand for a group: a dive, or an empty text for none. It holds for the photos that were in that
+   * group, not for later ones.
+   */
+  picked?: { group: string; dive: string };
 }
 
 /** What goes to one dive, or needs to be told where. */
@@ -81,6 +84,8 @@ function shiftText(hours: number): string {
   const long = [whole > 0 && `${whole} h`, half && "30 min"].filter(Boolean).join(" ");
   return `${long} ${hours > 0 ? "later" : "earlier"}`;
 }
+
+const NO_DIVE = "Their dive isn't in your log anymore.";
 
 function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
   const { photos, addPhoto } = useLog();
@@ -166,6 +171,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     let added = 0;
     let stopped: string | undefined;
     const refused: string[] = [];
+    /** Dives that were deleted on another device. Their photos stay, to go to another one. */
+    const gone = new Set<string>();
     let done = 0;
     try {
       for (const { dive, one } of toAdd) {
@@ -173,6 +180,10 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
         const takenAt = timeOf(one);
         const photo = { ...one.ready.photo, ...(takenAt && { takenAt }) };
         try {
+          if (gone.has(dive.id)) {
+            refused.push(NO_DIVE);
+            continue;
+          }
           await addPhoto(dive.id, { ...one.ready, photo });
           added++;
         } catch (error) {
@@ -180,6 +191,11 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
           const isOnlyThis =
             error instanceof ApiError && [400, 404, 409, 413].includes(error.status ?? 0);
           if (!isOnlyThis) throw error;
+          if (error.status === 404) {
+            gone.add(dive.id);
+            refused.push(NO_DIVE);
+            continue;
+          }
           refused.push(error.message);
         }
         if (!isHere.current) return;
@@ -275,7 +291,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
                 value={dive?.id ?? ""}
                 disabled={busy}
                 onChange={(event) => {
-                  const picked = event.target.value;
+                  const picked = { group: key, dive: event.target.value };
                   setChosen((all) =>
                     all.map((one) => (some.includes(one) ? { ...one, picked } : one)),
                   );
@@ -339,15 +355,20 @@ function groupUp(
     const found = time ? find(time)?.dive : undefined;
     const day = time?.slice(0, 10);
     const { picked } = one;
-    const answer = [found?.id ?? day, picked].join();
-    const dive = picked === undefined ? found : dives.find(({ id }) => id === picked);
+    const place = picked ? `picked ${picked.group}` : (found?.id ?? day ?? "no time");
+    const dive = picked === undefined ? found : dives.find(({ id }) => id === picked.dive);
     let title = "No time recorded";
     if (dive) title = titleOf(dive);
     else if (found) title = "No dive chosen";
     else if (day) title = `${formatDate(day)}, not during a dive`;
-    const group = groups.get(answer) ?? { key: one.ready.photo.id, title, dive, photos: [] };
+    const group = groups.get(place) ?? {
+      key: picked?.group ?? one.ready.photo.id,
+      title,
+      dive,
+      photos: [],
+    };
     group.photos.push(one);
-    groups.set(answer, group);
+    groups.set(place, group);
   }
   return [...groups.values()];
 }
