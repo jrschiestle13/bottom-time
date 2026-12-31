@@ -14,6 +14,7 @@ import { fieldsOf } from "../../core/draft";
 import { LoadProblem } from "../LoadProblem";
 import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
+import "../Reference.css";
 import "./WildlifePage.css";
 
 export const animalLink = (name: string) => `/wildlife?${new URLSearchParams({ animal: name })}`;

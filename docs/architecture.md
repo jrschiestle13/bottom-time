@@ -80,6 +80,8 @@ If it can't tell, it stops, so that a passing fault never takes photos offline. 
   So the Worker adds up what is stored, and refuses uploads that would go past 9 GB. Writing costs money too, beyond a million
   a month, which only a fault could reach. So it also takes at most 5,000 photos a day, of 5 MB each
   (`src/server/photos.ts`).
+- **Reference photos of dive sites** are kept in the same way. The browser gets them from Wikimedia Commons once, when one is chosen,
+  so that their servers aren't used each time it is shown.
 - **Backups** of photos are files of their own: see [data-model.md](data-model.md#photos-1).
 
 ### Deploying

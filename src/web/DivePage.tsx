@@ -20,6 +20,7 @@ import { PlaceSuggestion } from "./PlaceSuggestion";
 import { Dial } from "./profile/Dial";
 import { Instruments, useSeries } from "./profile/Instruments";
 import { Section } from "./Section";
+import { SitePhoto } from "./SitePhoto";
 import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 import { animalLink } from "./wildlife/WildlifePage";
@@ -165,6 +166,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
       </div>
 
       <DivePhotos dive={dive} setUnsaved={setUnsaved} />
+      <SitePhoto key={dive.id} dive={dive} />
       <div className="dive-sections">
         {wildlife.length > 0 && (
           <Section title="Seen">

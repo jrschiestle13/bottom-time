@@ -37,7 +37,7 @@ export async function prepare(file: Blob): Promise<Ready | undefined> {
  */
 export async function prepareAgain(
   large: Blob,
-  known: Pick<Photo, "id" | "takenAt">,
+  known: Pick<Photo, "id" | "takenAt" | "credit">,
 ): Promise<Ready | undefined> {
   const bytes = new Uint8Array(await large.arrayBuffer());
   const picture = await open(large);

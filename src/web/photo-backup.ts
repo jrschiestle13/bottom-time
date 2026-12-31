@@ -1,7 +1,15 @@
 import type { Dive } from "../core/dive";
-import { fileNameOf, MOST_PHOTO_BYTES, type Photo, readFileName } from "../core/photos";
+import {
+  CREDITS,
+  fileNameOf,
+  MOST_PHOTO_BYTES,
+  type Photo,
+  readCredits,
+  readFileName,
+  writeCredits,
+} from "../core/photos";
 import { idsOf } from "../core/places";
-import { bytesOf, readZip, ZipWriter } from "../core/zip";
+import { bytesOf, readZip, type ZipEntry, ZipWriter } from "../core/zip";
 import { ApiError, fetchPicture } from "./api";
 import { prepareAgain, type Ready } from "./pictures";
 
@@ -44,8 +52,14 @@ export async function savePhotos(
   }
   let zip = new ZipWriter();
   let parts: BlobPart[] = [];
+  let references: Photo[] = [];
   let [files, saved] = [0, 0];
   const finish = () => {
+    if (references.length > 0) {
+      const credits = new TextEncoder().encode(writeCredits(references));
+      parts.push(zip.add(CREDITS, credits), credits);
+      references = [];
+    }
     onFile(new Blob([...parts, zip.finish()], { type: "application/zip" }), ++files);
     zip = new ZipWriter();
     parts = [];
@@ -60,6 +74,7 @@ export async function savePhotos(
     if (parts.length > 0 && zip.size + picture.size > FILE) finish();
     const name = `${folders.get(photo.dive) ?? "Other dives"}/${fileNameOf(photo)}`;
     parts.push(zip.add(name, new Uint8Array(await picture.arrayBuffer())), picture);
+    if (photo.credit) references.push(photo);
     saved++;
   }
   finish();
@@ -67,7 +82,7 @@ export async function savePhotos(
 }
 
 interface Found {
-  known: NonNullable<ReturnType<typeof readFileName>>;
+  known: Pick<Photo, "id" | "dive" | "takenAt" | "credit">;
   open: () => Promise<Blob>;
 }
 
@@ -77,23 +92,34 @@ async function find(files: File[]): Promise<{ found: Found[]; other: number }> {
   let other = 0;
   for (const file of files) {
     const single = readFileName(file.name);
-    if (single) {
-      found.push({ known: single, open: async () => file });
+    if (single && !single.isReference) {
+      found.push({ known: single.known, open: async () => file });
       continue;
     }
     const read = async (from: number, to: number) =>
       new Uint8Array(await file.slice(from, to).arrayBuffer());
     const entries = await readZip(file.size, read);
     if (!entries) other++;
+    const opened = async (entry: ZipEntry) => {
+      const part = file.slice(...(await bytesOf(entry, read)));
+      return entry.isPacked ? unpacked(part) : part;
+    };
+    const list = entries?.find(({ name }) => name.split("/").at(-1) === CREDITS);
+    const text =
+      list &&
+      (await opened(list).then(
+        (part) => part.text(),
+        () => "",
+      ));
+    const credits = readCredits(text ?? "");
     for (const entry of entries ?? []) {
-      const known = readFileName(entry.name);
-      if (!known) continue;
-      const open = async () => {
-        const part = file.slice(...(await bytesOf(entry, read)));
-        if (!entry.isPacked) return part;
-        return unpacked(part);
-      };
-      found.push({ known, open });
+      const named = readFileName(entry.name);
+      if (!named) continue;
+      const credit = named.isReference ? credits.get(named.known.id) : undefined;
+      // It may not be shown without.
+      if (named.isReference && !credit) continue;
+      const known = { ...named.known, ...(credit && { credit }) };
+      found.push({ known, open: () => opened(entry) });
     }
   }
   return { found, other };

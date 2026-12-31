@@ -1,0 +1,186 @@
+import { useRef, useState } from "react";
+import type { Dive } from "../core/dive";
+import type { Photo } from "../core/photos";
+import { photosOf } from "../core/photos";
+import {
+  commonsPage,
+  commonsSearch,
+  licencePage,
+  type Offer,
+  readOffers,
+  referencesFor,
+} from "../core/site-photo";
+import { ApiError, pictureAt } from "./api";
+import { askFor, Lookup } from "./Lookup";
+import { messageOf, useLog } from "./log";
+import { prepare } from "./pictures";
+import "./Reference.css";
+import "./SitePhoto.css";
+
+/** Someone else's photo of the site, for a dive without photos of the diver's own. */
+export function SitePhoto({ dive }: { dive: Dive }) {
+  const { dives = [], photos, canKeepPhotos, addPhoto, removePhoto } = useLog();
+  const [choosing, setChoosing] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const references = referencesFor(dive, dives, photos);
+  const shown = references.at(-1);
+  if (!shown && (!canKeepPhotos || photosOf(dive, photos).length > 0)) return null;
+
+  const run = async (doing: string, work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setMessage(doing);
+    try {
+      await work();
+      setMessage(undefined);
+      setChoosing(false);
+      // The button that was pressed is gone.
+      heading.current?.focus();
+    } catch (error) {
+      setMessage(messageOf(error));
+    }
+    setBusy(false);
+  };
+  const removeAll = async () => {
+    for (const photo of references) await removePhoto(photo);
+  };
+  const choose = ({ credit, picture }: Offer) =>
+    run("Saving…", async () => {
+      const ready = await fetchFrom(picture);
+      // Not when it was taken, which would look like something about the dive.
+      const { width, height } = ready.photo;
+      const photo = { id: crypto.randomUUID(), width, height, credit };
+      await addPhoto(dive.id, { ...ready, photo });
+      await removeAll();
+    });
+
+  return (
+    <section className="photos site-photo">
+      <h2 ref={heading} tabIndex={-1}>
+        Photo of the site
+      </h2>
+      {shown?.credit && <Reference key={shown.id} photo={shown} credit={shown.credit} />}
+      {choosing ? (
+        <Lookup
+          label="Look up at Wikimedia Commons"
+          service="Wikimedia Commons"
+          start={dive.siteName ?? dive.place ?? dive.country}
+          action="Look up"
+          ask={async (query) => readOffers(await askFor(commonsSearch(query)))}
+          hint="Pick one that shows the site. Anyone can add photos there, so look closely."
+          onLook={() => setMessage(undefined)}
+          autoFocus
+          buttons={
+            <button
+              type="button"
+              className="button"
+              aria-disabled={busy}
+              onClick={() => {
+                if (busy) return;
+                setChoosing(false);
+                setMessage(undefined);
+                heading.current?.focus();
+              }}
+            >
+              Cancel
+            </button>
+          }
+        >
+          {(found) => (
+            <ul className="photo-grid site-offers">
+              {found.map((offer) => (
+                <li key={offer.credit.title}>
+                  <button type="button" aria-disabled={busy} onClick={() => choose(offer)}>
+                    <img src={offer.preview} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                    <span>{offer.credit.title.slice("File:".length).replace(/\.\w+$/, "")}</span>
+                    <small>
+                      By {offer.credit.by}, {offer.credit.licence}
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Lookup>
+      ) : (
+        <div className="photos-add">
+          {canKeepPhotos && (
+            <button
+              type="button"
+              className="button"
+              aria-disabled={busy}
+              onClick={() => {
+                if (busy) return;
+                setMessage(undefined);
+                setChoosing(true);
+              }}
+            >
+              {shown ? "Choose another" : "Find a photo"}
+            </button>
+          )}
+          {shown && (
+            <button
+              type="button"
+              className="button"
+              aria-disabled={busy}
+              onClick={() => run("Removing…", removeAll)}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      )}
+      <p role="status">{message}</p>
+    </section>
+  );
+}
+
+/** Never without its credit, and never looking like the diver's own. */
+function Reference({ photo, credit }: { photo: Photo; credit: NonNullable<Photo["credit"]> }) {
+  const [missing, setMissing] = useState(false);
+  const licence = licencePage(credit);
+  return (
+    <figure className="reference">
+      {missing ? (
+        <p>Can't load this photo. Check your connection.</p>
+      ) : (
+        <img
+          src={pictureAt(photo.id, "large")}
+          alt="Reference of the dive site"
+          onError={() => setMissing(true)}
+        />
+      )}
+      <figcaption>
+        Reference photo, not from your dive. By {credit.by},{" "}
+        {licence ? (
+          <a href={licence} rel="noreferrer" target="_blank">
+            {credit.licence}
+          </a>
+        ) : (
+          credit.licence
+        )}
+        ,{" "}
+        <a href={commonsPage(credit)} rel="noreferrer" target="_blank">
+          Wikimedia Commons
+        </a>
+        . Made smaller.
+      </figcaption>
+    </figure>
+  );
+}
+
+/** A picture from Commons, ready to be kept. Showing theirs directly would lean on their servers each time. */
+async function fetchFrom(address: string) {
+  const picture = await fetch(address, {
+    signal: AbortSignal.timeout(60_000),
+    referrerPolicy: "no-referrer",
+  })
+    .then((response) => (response.ok ? response.blob() : undefined))
+    .catch(() => undefined);
+  if (!picture) throw new ApiError("Wikimedia Commons can't be reached. Try again in a moment.");
+  const ready = await prepare(picture);
+  if (!ready) throw new ApiError("That photo can't be opened. Choose another one.");
+  return ready;
+}

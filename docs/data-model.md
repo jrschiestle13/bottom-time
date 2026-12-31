@@ -132,6 +132,9 @@ copied. Its two pictures are in R2.
 
 - **It stays with the dive it was added to**, also when that is combined with another or taken out again. A dive shows the
   photos of every dive that is part of it.
+- **A reference photo of a site** is one too, with a `credit`: its page at Wikimedia Commons, its author and its licence. It belongs to the dive it was
+  chosen on, and every dive at that site shows it: the same name, and less than 1 km apart or in the same place
+  (`src/core/site-photo.ts`). It goes with that dive, since a site isn't a record of its own.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing.
 - **A photo never changes.** It can only be added and deleted.
 - **Its row comes before its pictures and goes after them.** `gone` says when the pictures may be cleared away: an hour after
@@ -169,7 +172,9 @@ they are and a folder for each dive (`src/web/photo-backup.ts`, `src/core/zip.ts
 
 Everything about a photo is in its name, `2026-05-01T101230.DIVE.PHOTO.jpg`, or `no-time.DIVE.PHOTO.jpg`. So they can be put back
 from a ZIP file of ours, from one that another program packed, or one by one. The folder says the date and site for people, and isn't
-read. The small pictures are made again. A photo whose dive isn't in the log is left out, so dives go back first.
+read. The small pictures are made again. A reference photo is called
+`reference.DIVE.PHOTO.jpg`, and its credit is in `Reference photos.json` in the same ZIP file. Without that it isn't put back, because it may not be shown.
+A photo whose dive isn't in the log is left out, so dives go back first.
 
 ### UDDF
 

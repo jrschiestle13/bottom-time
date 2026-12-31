@@ -153,8 +153,8 @@ describe("the name of a photo in a backup", () => {
     expect(fileNameOf(photo)).toBe("2026-05-01T101230.d1.p1.jpg");
     const { takenAt: _, ...untimed } = photo;
     const { width: _w, height: _h, ...known } = photo;
-    expect(readFileName(`A reef/${fileNameOf(photo)}`)).toEqual(known);
-    expect(readFileName(fileNameOf(untimed))).toEqual({ id: "p1", dive: "d1" });
+    expect(readFileName(`A reef/${fileNameOf(photo)}`)?.known).toEqual(known);
+    expect(readFileName(fileNameOf(untimed))?.known).toEqual({ id: "p1", dive: "d1" });
   });
 
   it("isn't one with a time that can't be", () => {
