@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import type { Dive } from "../../core/dive";
+import type { Placed } from "../../core/photo-times";
 import { formatMoment, formatNoDeco, hasLine, peakOf, until, valueAt } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, type Measure } from "../../core/units";
@@ -8,6 +9,7 @@ import { TryAgain } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
 import { useUnits } from "../units";
 import "./Instruments.css";
+import { PhotoStrip } from "./PhotoStrip";
 import { Profile, Strip } from "./Profile";
 
 /** The moment being looked at, which everything about a dive shares. */
@@ -80,8 +82,20 @@ export function useSeries({ stored }: Dive): Loading {
   };
 }
 
+interface WithPhotos {
+  /** Those taken during the dive. */
+  photos: Placed[];
+  onShowPhoto: (id: string) => void;
+}
+
 /** The dive over time. Everything here shows the same moment, and moves together. */
-export function Instruments({ dive, series, problem, retry, ...shared }: Loading & { dive: Dive }) {
+export function Instruments({
+  dive,
+  series,
+  problem,
+  retry,
+  ...shared
+}: Loading & WithPhotos & { dive: Dive }) {
   const { isLoggedOut } = useLog();
   // The notice at the foot of the screen says what to do.
   if (isLoggedOut && !series) return null;
@@ -95,7 +109,7 @@ export function Instruments({ dive, series, problem, retry, ...shared }: Loading
     );
   }
   if (series === null) return null;
-  if (!series?.depthMeters) return <Blank dive={dive} />;
+  if (!series?.depthMeters) return <Blank dive={dive} hasPhotos={shared.photos.length > 0} />;
   return <Loaded series={series} depth={series.depthMeters} {...shared} />;
 }
 
@@ -103,7 +117,7 @@ const tankName = (index: number, tanks: number) =>
   tanks > 1 ? `Tank ${index + 1}` : "Tank pressure";
 
 /** What will be there, as far as the log can tell, so that nothing below moves when it comes. */
-function Blank({ dive }: { dive: Dive }) {
+function Blank({ dive, hasPhotos }: { dive: Dive; hasPhotos: boolean }) {
   const source = withReadings(dive.stored)[0];
   const imported = source?.fields;
   const tanks = (imported?.tanks ?? []).filter(({ startBar }) => startBar !== undefined);
@@ -120,6 +134,12 @@ function Blank({ dive }: { dive: Dive }) {
         {source?.kind === "suunto" && <p className="reading-line">&nbsp;</p>}
       </div>
       <div className="moment" />
+      {hasPhotos && (
+        <div className="strip">
+          <p>Photo</p>
+          <div className="strip-photo" />
+        </div>
+      )}
       {names.map((name) => (
         <div key={name} className="strip">
           <p>{name}</p>
@@ -136,7 +156,13 @@ interface Line {
   measure: Measure;
 }
 
-function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings } & Moment) {
+function Loaded({
+  series,
+  depth,
+  photos,
+  onShowPhoto,
+  ...shared
+}: { series: Series; depth: Readings } & WithPhotos & Moment) {
   const [units] = useUnits();
   const { end, moment, onMove } = shared;
   const move = (to: number) => onMove(Math.round(to));
@@ -178,7 +204,7 @@ function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings 
 
   return (
     <section className="deep instruments" aria-label="The dive over time">
-      <Profile readings={depth} stops={series.safetyStops} {...shared} />
+      <Profile readings={depth} stops={series.safetyStops} photos={photos} {...shared} />
       <div className="reading">
         <p className="reading-depth">{reading ?? "–"}</p>
         <p className="reading-line">{[`${time} into the dive`, ...together].join(", ")}</p>
@@ -220,6 +246,7 @@ function Loaded({ series, depth, ...shared }: { series: Series; depth: Readings 
         }}
         onChange={(event) => move(Number(event.target.value))}
       />
+      <PhotoStrip photos={photos} end={end} moment={moment} onShow={onShowPhoto} />
       {now.map(({ value, apart, ...line }) => (
         <Strip
           key={line.name}
