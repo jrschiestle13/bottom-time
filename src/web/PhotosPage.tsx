@@ -5,7 +5,7 @@ import type { Dive } from "../core/dive";
 import { oldestFirst } from "../core/logbook";
 import { finderIn, likelyShift, shift } from "../core/photo-times";
 import { countPhotos, photosOf } from "../core/photos";
-import { ApiError } from "./api";
+import { ApiError, NotGiven } from "./api";
 import type { PageProps } from "./DiveForm";
 import { PhotoChooser, PhotoGrid } from "./DivePhotos";
 import { titleOf } from "./facts";
@@ -142,6 +142,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
       [...photos, ...chosen.map(({ ready }) => ready.photo)].map(({ id }) => id),
     );
     const unread: string[] = [];
+    const missing: string[] = [];
     let already = 0;
     let stopped: string | undefined;
     for (const [index, file] of files.entries()) {
@@ -154,8 +155,12 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
       try {
         ready = await file.open();
       } catch (error) {
-        // It couldn't be fetched, and then neither can the next one.
-        if (error instanceof ApiError) stopped = `${error.message} Choose them again for the rest.`;
+        if (error instanceof NotGiven) {
+          missing.push(file.name);
+          continue;
+        }
+        // Such as no connection, so the next one can't be fetched either.
+        if (error instanceof ApiError) stopped = `${error.message} Choose the rest again.`;
       }
       if (!isHere.current) return;
       if (stopped) break;
@@ -172,6 +177,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
       [
         already > 0 && `${countPhotos(already)} in your log or in this list already.`,
         unread.length > 0 && `Can't be opened as a photo: ${unread.join(", ")}.`,
+        missing.length > 0 && `Google Photos didn't give: ${missing.join(", ")}.`,
         stopped,
       ]
         .filter(Boolean)
@@ -242,7 +248,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
         <PhotoChooser busy={busy} isMain={toAdd.length === 0} onChoose={choose}>
           {chosen.length === 0 ? "Choose photos" : "Choose more photos"}
         </PhotoChooser>
-        <GooglePhotos busy={busy} onChoose={choose} />
+        <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
         {toAdd.length > 0 && (
           <button
             type="button"

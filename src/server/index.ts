@@ -223,7 +223,12 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json(key);
     }
     const picture = await getPicked(await readBody(request, pictureSchema));
-    if (!picture) throw new HttpError(502, "Google Photos didn't give this photo.");
+    if (picture === "no more") {
+      throw new HttpError(503, "Google Photos gives no more photos for now.");
+    }
+    if (picture === "not this one") {
+      throw new HttpError(502, "Google Photos didn't give this photo.");
+    }
     return new Response(picture, {
       headers: {
         "Content-Type": "application/octet-stream",

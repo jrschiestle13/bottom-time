@@ -7,7 +7,7 @@ import type { Placed } from "../core/photo-times";
 import { countPhotos, type Photo, photosOf } from "../core/photos";
 import { idsOf } from "../core/places";
 import { format } from "../core/units";
-import { pictureAt } from "./api";
+import { NotGiven, pictureAt } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePhotos.css";
 import { GooglePhotos } from "./GooglePhotos";
@@ -45,6 +45,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     setBusy(true);
     setUnsaved("Leave while photos are being added? Those not reached yet won't be.");
     const [already, unread]: [string[], string[]] = [[], []];
+    const missing: string[] = [];
     const known = new Set(all.map(({ id }) => id));
     let added = 0;
     let stopped: string | undefined;
@@ -52,8 +53,15 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
       for (const [index, file] of files.entries()) {
         if (!isHere.current) return;
         setMessage(`Adding ${index + 1} of ${files.length}…`);
-        const ready = file.id && known.has(file.id) ? "already" : await file.open();
+        const ready =
+          file.id && known.has(file.id)
+            ? "already"
+            : await file.open().catch((error) => {
+                if (error instanceof NotGiven) return "missing" as const;
+                throw error;
+              });
         if (!ready) unread.push(file.name);
+        else if (ready === "missing") missing.push(file.name);
         else if (ready === "already" || known.has(ready.photo.id)) already.push(file.name);
         else {
           await addPhoto(dive.id, ready);
@@ -70,6 +78,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
         added > 0 && `Added ${countPhotos(added)}.`,
         already.length > 0 && `In your log already: ${already.join(", ")}.`,
         unread.length > 0 && `Can't be opened as a photo: ${unread.join(", ")}.`,
+        missing.length > 0 && `Google Photos didn't give: ${missing.join(", ")}.`,
         stopped,
       ]
         .filter(Boolean)
@@ -88,7 +97,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
           <PhotoChooser busy={busy} onChoose={add}>
             Add photos
           </PhotoChooser>
-          <GooglePhotos busy={busy} onChoose={add} />
+          <GooglePhotos busy={busy} say={setMessage} onChoose={add} />
           <p role="status">{message}</p>
         </div>
       )}

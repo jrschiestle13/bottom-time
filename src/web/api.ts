@@ -43,6 +43,9 @@ export class Unreachable extends ApiError {
   }
 }
 
+/** Google didn't give this one photo. Others may still come. */
+export class NotGiven extends ApiError {}
+
 /** Trying again doesn't help. */
 export class DamagedReadings extends ApiError {}
 
@@ -257,6 +260,10 @@ export async function fetchPicked(url: string, token: string): Promise<Blob> {
     redirect: "manual",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url, token }),
+  }).catch((error) => {
+    throw error instanceof ApiError && error.status === 502
+      ? new NotGiven(error.message, error.status)
+      : error;
   });
   return new Blob(parts);
 }

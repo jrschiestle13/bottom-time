@@ -2531,14 +2531,15 @@ describe("the page with all photos", () => {
     let channel: BroadcastChannel;
     /** What Google's window would do: come back to our page with an answer, and be told where to go. */
     let answered: boolean;
-    let isBroken: boolean;
+    /** What our server says instead of giving this photo. */
+    let refusal: { of: string; status: number } | undefined;
     let wentTo: string | undefined;
     let polls: number;
 
     beforeEach(() => {
       photos.google = "1-a.apps.googleusercontent.com";
       answered = true;
-      isBroken = false;
+      refusal = undefined;
       wentTo = undefined;
       polls = 0;
       channel = new BroadcastChannel("google-photos");
@@ -2567,7 +2568,9 @@ describe("the page with all photos", () => {
           }
           if (address === "/api/google-photos") {
             const { url, token } = JSON.parse(String(init.body));
-            if (isBroken) return Response.json({ error: "No photo." }, { status: 502 });
+            if (refusal && url.includes(refusal.of)) {
+              return Response.json({ error: "No photo." }, { status: refusal.status });
+            }
             return new Response(`${token} ${url}`);
           }
           if (!address.startsWith("https://photospicker.googleapis.com/v1/")) {
@@ -2582,7 +2585,11 @@ describe("the page with all photos", () => {
             });
           }
           if (rest === "sessions/one") {
-            return Response.json({ id: "one", ...(++polls > 0 && { mediaItemsSet: true }) });
+            return Response.json({
+              id: "one",
+              pollingConfig: { pollInterval: "0.1s" },
+              mediaItemsSet: ++polls > 1,
+            });
           }
           return Response.json(
             rest.includes("pageToken")
@@ -2621,19 +2628,34 @@ describe("the page with all photos", () => {
       expect(screen.getByRole("button", { name: BUTTON })).toBeTruthy();
     });
 
-    it("stops at a photo that can't be fetched, and says why", async () => {
-      isBroken = true;
+    it("leaves out one that Google doesn't give, and takes the others", async () => {
+      refusal = { of: "/a=", status: 502 };
       const user = open("/photos");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
-      expect(await screen.findByText("No photo. Choose them again for the rest.")).toBeTruthy();
-      expect(sent("PUT")).toEqual([]);
+      expect(await screen.findByText(/Google Photos didn't give: a.jpg.$/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Add 1 photo" })).toBeTruthy();
+      cleanup();
+      open("/dives/noon");
+      await user.click(await screen.findByRole("button", { name: BUTTON }));
+      expect(
+        await screen.findByText(/^Added 1 photo.*Google Photos didn't give: a.jpg.$/),
+      ).toBeTruthy();
+      expect(saved().map(([, of]) => of)).toEqual(["noon"]);
+    });
+
+    it("stops once Google gives no more, and says why", async () => {
+      refusal = { of: "/a=", status: 503 };
+      const user = open("/photos");
+      await user.click(await screen.findByRole("button", { name: BUTTON }));
+      expect(await screen.findByText("No photo. Choose the rest again.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /^Add \d/ })).toBeNull();
     });
 
     it("can stop waiting, since closing Google's window can't be seen", async () => {
       vi.mocked(window.open).mockReturnValue({ location: {} } as Window);
       const user = open("/photos");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
-      await user.click(screen.getByRole("button", { name: "Stop waiting for Google" }));
+      await user.click(screen.getByRole("button", { name: "Stop waiting for Google Photos" }));
       expect(screen.getByRole("button", { name: BUTTON })).toBeTruthy();
       expect(screen.queryByText(/Pick photos in Google's window/)).toBeNull();
     });

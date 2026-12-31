@@ -9,6 +9,7 @@ import {
   sessionSchema,
 } from "../core/google-photos";
 import { ApiError, fetchKey, fetchPicked } from "./api";
+import "./google.css";
 import { type Choice, nameFor, prepare } from "./pictures";
 
 // Choosing from Google Photos takes a second window, for Google's own pages. It opens at a page of ours, `PICKING`, or
@@ -30,24 +31,36 @@ interface Next {
 
 const isGoogle = (address: string) => new URL(address).origin === "https://photos.google.com";
 
+/** After this long, nobody is waiting for the second window any more. In milliseconds. */
+const NOBODY = 15_000;
+const CLOSE = "You can close this window.";
+
 /** What the second window does whenever it is at our own page. */
 export function answerHere(root: HTMLElement) {
   const params = new URLSearchParams(window.location.search);
   const [state, code] = [params.get("state"), params.get("code")];
   window.history.replaceState(null, "", PICKING);
   document.title = "Google Photos · Bottom Time";
-  root.textContent = "One moment…";
+  const text = document.createElement("p");
+  text.className = "google-window";
+  text.role = "status";
+  text.textContent = "One moment…";
+  root.replaceChildren(text);
   if (!state) {
-    root.textContent = "Nothing to do here. You can close this window.";
+    text.textContent = `Nothing to do here. ${CLOSE}`;
     return;
   }
+  const giveUp = setTimeout(() => {
+    text.textContent = `Bottom Time isn't waiting for this any more. ${CLOSE}`;
+  }, NOBODY);
   const channel = new BroadcastChannel(CHANNEL);
   channel.onmessage = ({ data }: MessageEvent<Next>) => {
     if (data.to !== state) return;
+    clearTimeout(giveUp);
     channel.close();
     if (data.go && isGoogle(data.go)) window.location.replace(data.go);
     else {
-      root.textContent = "You can close this window.";
+      text.textContent = CLOSE;
       window.close();
     }
   };
@@ -56,8 +69,10 @@ export function answerHere(root: HTMLElement) {
 
 /** The key to what was picked, for as long as it works. Never stored. */
 let key: { token: string; until: number } | undefined;
-/** Enough to pick and fetch some photos. In milliseconds. */
-const LEAST_LEFT = 20 * 60 * 1000;
+/** How long someone may take to pick, in seconds. */
+const LONGEST = 30 * 60;
+/** Enough to pick and then fetch some photos. In milliseconds. */
+const LEAST_LEFT = (LONGEST + 10 * 60) * 1000;
 
 const NO_ANSWER = "Google Photos didn't answer properly. Try again.";
 
@@ -73,12 +88,13 @@ async function ask(method: string, path: string, token: string, signal?: AbortSi
   });
   if (answer.status === 401) {
     key = undefined;
-    throw new ApiError("Google's permission has run out. Try again.");
+    throw new ApiError("Google's permission has run out. Try again.", answer.status);
   }
   if (answer.status === 403) {
     key = undefined;
     throw new ApiError(
-      "Google Photos refused. If this is the first time, its Picker API may not be switched on yet.",
+      "Google Photos refused. If you have just set this up, check that you enabled the Google Photos Picker API: see “Google Photos” in the instructions for deploying.",
+      answer.status,
     );
   }
   if (!answer.ok) throw new ApiError(NO_ANSWER);
@@ -121,6 +137,7 @@ export async function pick(
   const channel = new BroadcastChannel(CHANNEL);
   const tell = (go?: string) =>
     channel.postMessage({ to: state, ...(go && { go }) } satisfies Next);
+  let forget = () => {};
   try {
     const arrived = new Promise<Arrived>((done, fail) => {
       channel.onmessage = ({ data }: MessageEvent<Arrived>) => {
@@ -147,20 +164,19 @@ export async function pick(
 
     const session = sessionSchema.safeParse(await ask("POST", "/sessions", token, signal)).data;
     if (!session?.pickerUri) throw new ApiError(NO_ANSWER);
+    // It does so by itself after a while too.
+    forget = () => {
+      ask("DELETE", `/sessions/${encodeURIComponent(session.id)}`, token).catch(() => {});
+    };
     // With this at the end, the window closes by itself afterwards.
     tell(`${session.pickerUri}/autoclose`);
     await untilPicked(session, token, signal);
     const picked = await listPicked(session.id, token, signal);
-    return {
-      photos: picked.map((one) => toChoice(one, token)),
-      // It does so by itself after a while too.
-      forget: () => {
-        ask("DELETE", `/sessions/${encodeURIComponent(session.id)}`, token).catch(() => {});
-      },
-    };
+    return { photos: picked.map((one) => toChoice(one, token)), forget };
   } catch (error) {
     // If it is still at our page, it can go.
     tell();
+    forget();
     throw error;
   } finally {
     channel.close();
@@ -169,11 +185,10 @@ export async function pick(
 
 /** In seconds, for when Google doesn't say. */
 const PAUSE = 5;
-const LONGEST = 30 * 60;
 
 async function untilPicked(session: Session, token: string, signal: AbortSignal) {
   const start = Date.now();
-  let now: Session | undefined = session;
+  let now = session;
   while (!now.mediaItemsSet) {
     const { pollInterval = PAUSE, timeoutIn = LONGEST }: NonNullable<Session["pollingConfig"]> =
       now.pollingConfig ?? {};
@@ -182,8 +197,12 @@ async function untilPicked(session: Session, token: string, signal: AbortSignal)
     }
     await wait(Math.max(pollInterval, 1), signal);
     const path = `/sessions/${encodeURIComponent(session.id)}`;
-    now = sessionSchema.safeParse(await ask("GET", path, token, signal)).data;
-    if (!now) throw new ApiError(NO_ANSWER);
+    try {
+      now = sessionSchema.safeParse(await ask("GET", path, token, signal)).data ?? now;
+    } catch (error) {
+      // Unless Google refused, it may work the next time. What is being picked shouldn't be lost over it.
+      if (signal.aborted || (error instanceof ApiError && error.status)) throw error;
+    }
   }
 }
 

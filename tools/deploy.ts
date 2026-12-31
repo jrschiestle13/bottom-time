@@ -36,10 +36,12 @@ if ((googleId || googleSecret) && !(CLIENT_ID.test(googleId) && googleSecret)) {
 }
 
 /** The build runs a lot of code by others, and has no use for the secrets. */
-const withoutSecrets = () => {
-  const { CLOUDFLARE_API_TOKEN: _, GOOGLE_CLIENT_SECRET: __, ...others } = process.env;
-  return others;
-};
+const withoutSecrets = () => ({
+  ...process.env,
+  // Empty and not left out, or `cloudflare.config.ts` would fill them in again from `.env.local`.
+  CLOUDFLARE_API_TOKEN: "",
+  GOOGLE_CLIENT_SECRET: "",
+});
 
 /**
  * Cloudflare's tool takes secrets only from a file. It is gone again when this ends, however it does. The ID goes the same
@@ -49,6 +51,8 @@ function secretsFile(): string[] {
   if (!googleSecret) return [];
   const folder = mkdtempSync(join(tmpdir(), "bottom-time-"));
   process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+  // Stopping the deploy stops the tool, and then `run` ends this in the usual way.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => {});
   const file = join(folder, "secrets.json");
   writeFileSync(
     file,

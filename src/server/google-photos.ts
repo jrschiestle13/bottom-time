@@ -40,6 +40,9 @@ export async function getKey(
   return undefined;
 }
 
+/** Google's answers that hold for the next photo too: the key or the address has run out, or that was too much at once. */
+const NO_MORE = [401, 403, 429];
+
 /**
  * Gets a photo that was picked in Google Photos. Google may not let a page of another website read it, so the browser
  * asks here. The key comes from there too, and isn't kept.
@@ -50,5 +53,6 @@ export async function getPicked({ url, token }: z.infer<typeof pictureSchema>) {
     // The key mustn't go anywhere else.
     redirect: "manual",
   });
-  return answer.status === 200 ? answer.body : undefined;
+  if (answer.status === 200 && answer.body) return answer.body;
+  return NO_MORE.includes(answer.status) ? "no more" : "not this one";
 }

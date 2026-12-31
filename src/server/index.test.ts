@@ -672,6 +672,18 @@ describe("photos picked in Google Photos", () => {
     expect(google).toHaveBeenCalledTimes(1);
   });
 
+  it("tell one that is missing from a key that has run out", async () => {
+    for (const [status, ours] of [
+      [404, 502],
+      [500, 502],
+      [401, 503],
+      [429, 503],
+    ] as const) {
+      google.mockResolvedValue(new Response(null, { status }));
+      expect((await ask("https://lh3.googleusercontent.com/one=d")).status).toBe(ours);
+    }
+  });
+
   it("are only offered where that was set up", async () => {
     const photos = async (more: Partial<Env>) =>
       (await worker.fetch(new Request("https://log.test/api/photos"), { ...env, ...more })).json();
