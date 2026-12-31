@@ -8,7 +8,7 @@ import {
   type Session,
   sessionSchema,
 } from "../core/google-photos";
-import { ApiError, fetchKey, fetchPicked } from "./api";
+import { ApiError, fetchKey, fetchPicked, NotGiven } from "./api";
 import "./google.css";
 import { type Choice, nameFor, prepare } from "./pictures";
 
@@ -190,7 +190,7 @@ async function untilPicked(session: Session, token: string, signal: AbortSignal)
   const start = Date.now();
   let now = session;
   while (!now.mediaItemsSet) {
-    const { pollInterval = PAUSE, timeoutIn = LONGEST }: NonNullable<Session["pollingConfig"]> =
+    const { pollInterval = PAUSE, timeoutIn }: NonNullable<Session["pollingConfig"]> =
       now.pollingConfig ?? {};
     if (timeoutIn === 0 || Date.now() - start > LONGEST * 1000) {
       throw new ApiError("Nothing was chosen in Google Photos for a long time. Try again.");
@@ -206,13 +206,25 @@ async function untilPicked(session: Session, token: string, signal: AbortSignal)
   }
 }
 
+/** Tries again twice, unless Google refused. What was picked shouldn't be lost over one failed answer. */
+async function askAgain(path: string, token: string, signal: AbortSignal) {
+  for (let left = 2; ; left--) {
+    try {
+      return await ask("GET", path, token, signal);
+    } catch (error) {
+      if (signal.aborted || left === 0 || (error instanceof ApiError && error.status)) throw error;
+      await wait(1, signal);
+    }
+  }
+}
+
 async function listPicked(session: string, token: string, signal: AbortSignal): Promise<Picked[]> {
   const all: Picked[] = [];
   let next: string | undefined;
   do {
     const params = new URLSearchParams({ sessionId: session, pageSize: "100" });
     if (next) params.set("pageToken", next);
-    const page = pickedSchema.safeParse(await ask("GET", `/mediaItems?${params}`, token, signal));
+    const page = pickedSchema.safeParse(await askAgain(`/mediaItems?${params}`, token, signal));
     if (!page.success) throw new ApiError(NO_ANSWER);
     all.push(...page.data.mediaItems);
     next = page.data.nextPageToken;
@@ -224,10 +236,16 @@ async function listPicked(session: string, token: string, signal: AbortSignal): 
 const idFor = (id: string) => nameFor(new TextEncoder().encode(`google-photos ${id}`));
 
 function toChoice({ id, type, mediaFile }: Picked, token: string): Choice {
-  const get = (form: keyof typeof FORMS) => fetchPicked(mediaFile.baseUrl + FORMS[form], token);
+  const name = mediaFile.filename ?? "a photo without a name";
+  const get = (form: keyof typeof FORMS) =>
+    fetchPicked(mediaFile.baseUrl + FORMS[form], token).catch((error) => {
+      if (error instanceof NotGiven || !(error instanceof ApiError)) throw error;
+      // The others wait for this one then, so it helps to know which it is.
+      throw new ApiError(`${error.message} That was at ${name}.`, error.status);
+    });
   return {
     id,
-    name: mediaFile.filename ?? "a photo without a name",
+    name,
     open: async () =>
       type === "VIDEO"
         ? undefined

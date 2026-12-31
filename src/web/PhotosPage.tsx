@@ -14,6 +14,7 @@ import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import "./PhotosPage.css";
 import type { Choice, Ready } from "./pictures";
+import { useTurns } from "./turns";
 
 /** Every photo in the log, under its dive, and adding many at once. */
 export function PhotosPage({ setUnsaved }: PageProps) {
@@ -146,6 +147,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     let already = 0;
     let stopped: string | undefined;
     for (const [index, file] of files.entries()) {
+      if (!isHere.current) return;
       setMessage(`Reading ${index + 1} of ${files.length}…`);
       if (file.id && known.has(file.id)) {
         already++;
@@ -185,6 +187,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     );
     setBusy(false);
   };
+
+  const takeTurn = useTurns(busy, choose);
 
   const add = async () => {
     setBusy(true);
@@ -245,10 +249,10 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
         see that before anything is added. Press one to leave it out.
       </p>
       <div className="photos-add" ref={buttons}>
-        <PhotoChooser busy={busy} isMain={toAdd.length === 0} onChoose={choose}>
+        <PhotoChooser busy={busy} isMain={toAdd.length === 0} onChoose={takeTurn}>
           {chosen.length === 0 ? "Choose photos" : "Choose more photos"}
         </PhotoChooser>
-        <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
+        <GooglePhotos busy={busy} say={setMessage} onChoose={takeTurn} />
         {toAdd.length > 0 && (
           <button
             type="button"

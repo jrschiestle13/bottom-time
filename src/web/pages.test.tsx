@@ -2533,6 +2533,7 @@ describe("the page with all photos", () => {
     let answered: boolean;
     /** What our server says instead of giving this photo. */
     let refusal: { of: string; status: number } | undefined;
+    let forgotten: number;
     let wentTo: string | undefined;
     let polls: number;
 
@@ -2540,6 +2541,7 @@ describe("the page with all photos", () => {
       photos.google = "1-a.apps.googleusercontent.com";
       answered = true;
       refusal = undefined;
+      forgotten = 0;
       wentTo = undefined;
       polls = 0;
       channel = new BroadcastChannel("google-photos");
@@ -2577,6 +2579,10 @@ describe("the page with all photos", () => {
             return answer(address, init);
           }
           const rest = address.split("/v1/")[1] as string;
+          if (init.method === "DELETE") {
+            forgotten++;
+            return Response.json({});
+          }
           if (init.method === "POST") {
             return Response.json({
               id: "one",
@@ -2643,11 +2649,64 @@ describe("the page with all photos", () => {
       expect(saved().map(([, of]) => of)).toEqual(["noon"]);
     });
 
+    it("waits its turn while photos from this device are added, and the other way round", async () => {
+      const readGoogle = vi.mocked(pictures.prepare).getMockImplementation();
+      let going = 0;
+      let most = 0;
+      vi.mocked(pictures.prepare).mockImplementation(async (from, known) => {
+        most = Math.max(most, ++going);
+        await new Promise((done) => setTimeout(done, 300));
+        going--;
+        if (known) return readGoogle?.(from, known);
+        const small = new Blob([jpeg]);
+        return { photo: { id: (from as File).name, width: 9, height: 9 }, small, large: small };
+      });
+      const user = open("/dives/noon");
+      const input = await screen.findByLabelText("Photos to add");
+      await user.click(screen.getByRole("button", { name: BUTTON }));
+      const fromHere = (name: string) =>
+        fireEvent.change(input, { target: { files: [new File([name], name)] } });
+      // While Google's window is open, and again once its photos are being added.
+      fromHere("first");
+      await waitFor(() => expect(photos.photos.length).toBe(2), { timeout: 5000 });
+      fromHere("last");
+      await waitFor(() => expect(photos.photos.length).toBe(4), { timeout: 5000 });
+      expect(photos.photos.map(({ id }) => id.length > 5)).toEqual([false, true, true, false]);
+      expect(most).toBe(1);
+      expect(forgotten).toBe(1);
+    });
+
+    it("keeps what became of photos from this device beside what Google said", async () => {
+      vi.mocked(window.open).mockReturnValue(null);
+      const user = open("/dives/noon");
+      await user.click(await screen.findByRole("button", { name: BUTTON }));
+      expect(await screen.findByText(/^The browser didn't open Google's window/)).toBeTruthy();
+      vi.mocked(window.open).mockReturnValue({ location: {} } as Window);
+      await user.click(screen.getByRole("button", { name: BUTTON }));
+      vi.mocked(pictures.prepare).mockResolvedValue(undefined);
+      const input = screen.getByLabelText("Photos to add");
+      fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+      await screen.findByText("Can't be opened as a photo: notes.txt.");
+      await user.click(screen.getByRole("button", { name: "Stop waiting for Google Photos" }));
+      expect(screen.getByText("Can't be opened as a photo: notes.txt.")).toBeTruthy();
+    });
+
+    it("stops waiting when the page is left", async () => {
+      polls = -1000;
+      const user = open("/photos");
+      await user.click(await screen.findByRole("button", { name: BUTTON }));
+      await waitFor(() => expect(wentTo).toBeTruthy());
+      await user.click(screen.getByRole("link", { name: "Wildlife" }));
+      await waitFor(() => expect(forgotten).toBe(1));
+    });
+
     it("stops once Google gives no more, and says why", async () => {
       refusal = { of: "/a=", status: 503 };
       const user = open("/photos");
       await user.click(await screen.findByRole("button", { name: BUTTON }));
-      expect(await screen.findByText("No photo. Choose the rest again.")).toBeTruthy();
+      expect(
+        await screen.findByText("No photo. That was at a.jpg. Choose the rest again."),
+      ).toBeTruthy();
       expect(screen.queryByRole("button", { name: /^Add \d/ })).toBeNull();
     });
 

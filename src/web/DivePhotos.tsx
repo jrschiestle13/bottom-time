@@ -14,6 +14,7 @@ import { GooglePhotos } from "./GooglePhotos";
 import { messageOf, useLog } from "./log";
 import { PhotoAnimals } from "./PhotoAnimals";
 import { type Choice, PICTURES, prepare } from "./pictures";
+import { useTurns } from "./turns";
 import { useUnits } from "./units";
 
 interface Shown {
@@ -38,8 +39,6 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
       setUnsaved(undefined);
     };
   }, [setUnsaved]);
-
-  if (!canKeepPhotos && photos.length === 0) return null;
 
   const add = async (files: Choice[]) => {
     setBusy(true);
@@ -88,16 +87,19 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     setUnsaved(undefined);
   };
 
+  const choose = useTurns(busy, add);
+  if (!canKeepPhotos && photos.length === 0) return null;
+
   return (
     <section className="photos">
       <h2>Photos</h2>
       <Grid photos={photos} {...shown} />
       {canKeepPhotos && (
         <div className="photos-add">
-          <PhotoChooser busy={busy} onChoose={add}>
+          <PhotoChooser busy={busy} onChoose={choose}>
             Add photos
           </PhotoChooser>
-          <GooglePhotos busy={busy} say={setMessage} onChoose={add} />
+          <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
           <p role="status">{message}</p>
         </div>
       )}

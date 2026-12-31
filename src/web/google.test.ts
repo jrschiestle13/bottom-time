@@ -11,6 +11,10 @@ let channel: BroadcastChannel;
 let opened: string[];
 let calls: string[];
 let sentKey: { code: string; verifier: string } | undefined;
+/** What the window was told. */
+let told: { to: string; go?: string }[];
+/** What Google answers first when asked what was picked. */
+let lists: Response[];
 /** What Google answers when asked whether the picking is done, one after the other. */
 let polls: Response[];
 /** While photos are still being picked. */
@@ -35,6 +39,9 @@ beforeEach(async () => {
   calls = [];
   sentKey = undefined;
   polls = [];
+  lists = [];
+  told = [];
+  channel.onmessage = ({ data }) => told.push(data);
   vi.spyOn(window, "open").mockImplementation((address) => {
     if (address) opening(String(address));
     return {
@@ -57,6 +64,8 @@ beforeEach(async () => {
     calls.push(`${init.method} ${address.replace(PICKER, "").split("?")[0]}`);
     if (init.method === "DELETE") return Response.json({});
     if (address.includes("mediaItems")) {
+      const instead = lists.shift();
+      if (instead) return instead;
       const mediaFile = { baseUrl: "https://lh3.googleusercontent.com/a", filename: "a.heic" };
       return Response.json({ mediaItems: [{ id: "a", type: "PHOTO", mediaFile }] });
     }
@@ -95,6 +104,7 @@ describe("picking in Google Photos", () => {
 
   it("goes on waiting after a failed try, since photos are still being picked", async () => {
     polls = [new Response(null, { status: 503 }), Response.json(UNPICKED)];
+    lists = [new Response(null, { status: 503 })];
     const { photos, forget } = await pick();
     expect(photos.map(({ name }) => name)).toEqual(["a.heic"]);
     expect(calls).not.toContain("DELETE sessions/one");
@@ -106,6 +116,8 @@ describe("picking in Google Photos", () => {
     polls = [new Response(null, { status: 403 })];
     await expect(pick()).rejects.toThrow("Google Photos refused.");
     expect(calls.at(-1)).toBe("DELETE sessions/one");
+    // The second window may go.
+    await vi.waitFor(() => expect(told.at(-1)).toEqual({ to: expect.any(String) }));
     calls = [];
     const stop = new AbortController();
     const stopped = pick(stop.signal);
@@ -113,6 +125,13 @@ describe("picking in Google Photos", () => {
     stop.abort();
     await expect(stopped).rejects.toThrow();
     expect(calls).toEqual(["POST sessions", "DELETE sessions/one"]);
+  });
+
+  it("gives up when nothing is picked for a long time", async () => {
+    const start = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => start + calls.length * 20 * 60 * 1000);
+    polls = [Response.json(UNPICKED), Response.json(UNPICKED), Response.json(UNPICKED)];
+    await expect(pick()).rejects.toThrow("Nothing was chosen in Google Photos for a long time.");
   });
 
   it("asks Google for a JPEG of what the browser can't open", async () => {
