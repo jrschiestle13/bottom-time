@@ -1,0 +1,80 @@
+import type { TrainingEntry } from "../src/core/training.ts";
+
+/** Made-up certifications, plans and goals, to go with the made-up logbook. */
+export const training: TrainingEntry[] = [
+  {
+    id: "sample-open-water",
+    kind: "earned",
+    name: "Open Water Diver",
+    agency: "PADI",
+    date: "2009",
+  },
+  {
+    id: "sample-advanced",
+    kind: "earned",
+    name: "Advanced Open Water Diver",
+    agency: "PADI",
+    date: "2011-02",
+    place: "Koh Tao",
+  },
+  {
+    id: "sample-nitrox",
+    kind: "earned",
+    name: "Enriched Air Diver",
+    agency: "PADI",
+    date: "2014-05-02",
+    place: "Koror",
+    isDry: true,
+    classwork: [
+      { text: "Theory", isDone: true },
+      { text: "Analysing two tanks", isDone: true },
+      { text: "Exam", isDone: true },
+    ],
+  },
+  {
+    id: "sample-ice",
+    kind: "earned",
+    name: "Ice Diving",
+    date: "2018-03-11",
+    place: "Lake Weissensee",
+    notes: "Lines, signals and very cold hands.",
+  },
+  { id: "sample-wreck", kind: "earned", name: "Wreck Diver", agency: "PADI" },
+  {
+    id: "sample-first-response",
+    kind: "planned",
+    name: "Emergency First Response",
+    agency: "PADI",
+    date: "2027-03-06",
+    isDry: true,
+    classwork: [
+      { text: "Online theory", isDone: true },
+      { text: "Practice day", isDone: false },
+    ],
+  },
+  {
+    id: "sample-rescue",
+    kind: "planned",
+    name: "Rescue Diver",
+    agency: "PADI",
+    date: "2027-04-16",
+    days: 3,
+    place: "Bonaire",
+    todo: [
+      { text: "Finish Emergency First Response", isDone: false },
+      { text: "Medical form", isDone: true },
+      { text: "Book the flight", isDone: false },
+    ],
+  },
+  { id: "sample-self-reliant", kind: "planned", name: "Self-Reliant Diver", agency: "PADI" },
+  {
+    id: "sample-master",
+    kind: "goal",
+    name: "Master Scuba Diver",
+    agency: "PADI",
+    date: "2028",
+    dives: 50,
+    specialties: 5,
+  },
+  { id: "sample-hundred", kind: "goal", name: "One hundred dives", dives: 100 },
+];

@@ -8,6 +8,7 @@ import { regroupSchema } from "../core/match";
 import { animalNamesSchema, MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
 import { placeGroupsSchema } from "../core/place-groups";
 import { sourceFilesSchema, sourceSchema, typedSchema } from "../core/source";
+import { trainingSchema } from "../core/training";
 import {
   addDives,
   deleteDive,
@@ -18,6 +19,7 @@ import {
   replaceSource,
   updateDive,
 } from "./dives";
+import { getDocument, setDocument } from "./documents";
 import { clientOf, type GoogleEnv, getKey, getPicked } from "./google-photos";
 import { isLoggedIn, type LoginEnv } from "./login";
 import {
@@ -30,7 +32,6 @@ import {
   setAnimals,
   setFavourite,
 } from "./photos";
-import { getPlaces, setPlaces } from "./places";
 
 export interface Env extends LoginEnv, GoogleEnv {
   DB: D1Database;
@@ -100,6 +101,10 @@ const sourceUpdateSchema = sourceSchema.omit({ kind: true }).extend({ files: sou
 const placesSchema = z.strictObject({
   version: z.number().int().min(0),
   groups: placeGroupsSchema,
+});
+const trainingUpdateSchema = z.strictObject({
+  version: z.number().int().min(0),
+  entries: trainingSchema,
 });
 const animalsSchema = z.strictObject({ animals: animalNamesSchema });
 const favouriteSchema = z.strictObject({
@@ -211,13 +216,26 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (pathname === "/api/places") {
-    if (request.method === "GET") return jsonText(await getPlaces(env.DB));
+    if (request.method === "GET") return jsonText(await getDocument(env.DB, "places", "groups"));
     if (request.method !== "PUT") throw new HttpError(405, "That can't be done here.");
     const { version, groups } = await readBody(request, placesSchema);
-    if (!(await setPlaces(env.DB, version, groups))) {
+    if (!(await setDocument(env.DB, "places", version, groups))) {
       throw new HttpError(
         409,
         "The places were changed somewhere else, so this wasn't saved. Look at them again first.",
+      );
+    }
+    return json({ version: version + 1 });
+  }
+
+  if (pathname === "/api/training") {
+    if (request.method === "GET") return jsonText(await getDocument(env.DB, "training", "entries"));
+    if (request.method !== "PUT") throw new HttpError(405, "That can't be done here.");
+    const { version, entries } = await readBody(request, trainingUpdateSchema);
+    if (!(await setDocument(env.DB, "training", version, entries))) {
+      throw new HttpError(
+        409,
+        "Your training was changed somewhere else, so this wasn't saved. Look at it again first.",
       );
     }
     return json({ version: version + 1 });

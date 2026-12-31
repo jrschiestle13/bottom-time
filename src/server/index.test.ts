@@ -388,6 +388,34 @@ describe("the diver's own names for places", () => {
   });
 });
 
+describe("training", () => {
+  const read = async () => (await call("GET", "/api/training")).json();
+  const deep = { id: "a", kind: "earned", name: "Deep Diver", date: "2019" };
+
+  it("keeps it apart from the places, and refuses a change made from an old copy", async () => {
+    expect(await read()).toEqual({ version: 0, entries: [] });
+    const first = await call("PUT", "/api/training", { version: 0, entries: [deep] });
+    expect(await first.json()).toEqual({ version: 1 });
+    expect(await read()).toEqual({ version: 1, entries: [deep] });
+    expect(await (await call("GET", "/api/places")).json()).toEqual({ version: 0, groups: [] });
+    expect((await call("PUT", "/api/training", { version: 0, entries: [] })).status).toBe(409);
+    expect(await read()).toEqual({ version: 1, entries: [deep] });
+  });
+
+  it.each([
+    ["the same id twice", [deep, deep]],
+    ["something it doesn't know", [{ ...deep, colour: "red" }]],
+    ["a link that runs something", [{ ...deep, link: "javascript:alert(1)" }]],
+    ["a day that doesn't exist", [{ ...deep, date: "2019-02-30" }]],
+  ])("refuses %s", async (_, entries) => {
+    expect((await call("PUT", "/api/training", { version: 0, entries })).status).toBe(400);
+  });
+
+  it("only reads and replaces it", async () => {
+    expect((await call("DELETE", "/api/training", {})).status).toBe(405);
+  });
+});
+
 describe("photos", () => {
   const jpeg = (text: string) =>
     new Uint8Array([0xff, 0xd8, 0xff, ...new TextEncoder().encode(text)]);

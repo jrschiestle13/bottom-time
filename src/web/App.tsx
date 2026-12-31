@@ -14,6 +14,8 @@ import { LogNotice } from "./LoadProblem";
 import { LogProvider, useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { PhotosPage } from "./PhotosPage";
+import { AddTrainingPage, EditTrainingPage } from "./training/TrainingForm";
+import { OneTraining, TrainingPage } from "./training/TrainingPage";
 import { UnitsProvider } from "./units";
 import { WildlifePage } from "./wildlife/WildlifePage";
 
@@ -75,6 +77,16 @@ export function App() {
               <Route path="/wildlife">
                 <WildlifePage />
               </Route>
+              <Route path="/training/new">
+                <AddTrainingPage setUnsaved={setUnsaved} />
+              </Route>
+              <Route path="/training/:id/edit">
+                {({ id }) => <EditTrainingPage key={id} id={id} setUnsaved={setUnsaved} />}
+              </Route>
+              <Route path="/training/:id">{({ id }) => <OneTraining key={id} id={id} />}</Route>
+              <Route path="/training">
+                <TrainingPage />
+              </Route>
               <Route path="/import">
                 <ImportPage setUnsaved={setUnsaved} />
               </Route>
@@ -108,6 +120,8 @@ function Header() {
   const [adding] = useRoute("/dives/new");
   const [editing] = useRoute("/dives/:id/edit");
   const [importing] = useRoute("/import");
+  const [addingTraining] = useRoute("/training/new");
+  const [editingTraining] = useRoute("/training/:id/edit");
   return (
     <header className="header">
       <Link href="/" className="header-name">
@@ -130,6 +144,8 @@ function Header() {
       {!adding &&
         !editing &&
         !importing &&
+        !addingTraining &&
+        !editingTraining &&
         !["/dives/compare", "/dives/place", "/photos"].includes(here) && (
           <Link href="/dives/new" className="button button-main">
             Add dive
@@ -149,6 +165,7 @@ function Footer() {
   );
   return (
     <footer className="footer">
+      {link("/training", "Training")}
       {link("/wildlife", "Wildlife")}
       {link("/import", "Import")}
       {link("/backup", "Backup")}

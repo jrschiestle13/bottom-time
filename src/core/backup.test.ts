@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { logbook } from "../../fixtures/logbook";
 import { inPieces, readBackup, type SavedDive, savedDiveSchema, writeBackup } from "./backup";
 import { FIELD_KEYS } from "./dive";
+import type { TrainingEntry } from "./training";
 
 const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
   id: `dive-${index}`,
@@ -30,7 +31,7 @@ describe("backup", () => {
   it.each([101, 3000])("refuses dives combined with each other %i deep", (depth) => {
     const [before, after] = ['{"combined":[{"id":"a","fields":', ',"sources":[],"filled":[]}]}'];
     const fields = `${before.repeat(depth)}{}${after.repeat(depth)}`;
-    const file = writeBackup([], [], new Date(0)).replace(
+    const file = writeBackup([], [], [], new Date(0)).replace(
       '"dives": []',
       `"dives": [{"id":"a","version":1,"fields":${fields},"sources":[]}]`,
     );
@@ -44,28 +45,37 @@ describe("backup", () => {
     const placeGroups = [
       { id: "group", name: "Zanzibar", ...members, apart: { places: [], dives: ["dive-2"] } },
     ];
-    expect(readBackup(writeBackup(dives, placeGroups, new Date(0)))).toEqual({
+    const training: TrainingEntry[] = [
+      { id: "deep", kind: "earned", name: "Deep Diver", agency: "PADI", date: "2025-05" },
+      { id: "some-day", kind: "goal", dives: 100 },
+    ];
+    expect(readBackup(writeBackup(dives, placeGroups, training, new Date(0)))).toEqual({
       dives,
       placeGroups,
+      training,
     });
-    expect(readBackup(writeBackup([], [], new Date(0)))).toEqual({ dives: [], placeGroups: [] });
+    expect(readBackup(writeBackup([], [], [], new Date(0)))).toEqual({
+      dives: [],
+      placeGroups: [],
+      training: [],
+    });
   });
 
-  it.each([1, 2, 3, 4])("still reads version %i", (version) => {
-    const old = writeBackup(dives, [], new Date(0)).replace(
-      '"version": 5',
+  it.each([1, 2, 3, 4, 5])("still reads version %i", (version) => {
+    const old = writeBackup(dives, [], [], new Date(0)).replace(
+      '"version": 6',
       `"version": ${version}`,
     );
-    const { placeGroups: _, ...before } = JSON.parse(old);
+    const { placeGroups: _, training: __, ...before } = JSON.parse(old);
     expect(before.version).toBe(version);
-    expect(readBackup(JSON.stringify(before))).toEqual({ dives, placeGroups: [] });
+    expect(readBackup(JSON.stringify(before))).toEqual({ dives, placeGroups: [], training: [] });
   });
 
   it.each([
     ["something else", "hello", "isn't a Bottom Time backup"],
     ["other JSON", "[1]", "isn't a Bottom Time backup"],
     ["nothing", "null", "isn't a Bottom Time backup"],
-    ["a cut-off file", writeBackup(dives, [], new Date(0)).slice(0, -20), "damaged"],
+    ["a cut-off file", writeBackup(dives, [], [], new Date(0)).slice(0, -20), "damaged"],
     ["no version", '{"format":"bottom-time-backup"}', "damaged"],
     [
       "something it doesn't know",
@@ -74,15 +84,15 @@ describe("backup", () => {
     ],
     [
       "a dive that would hide a page",
-      writeBackup([{ id: "new", version: 1, fields: {}, sources: [] }], [], new Date(0)),
+      writeBackup([{ id: "new", version: 1, fields: {}, sources: [] }], [], [], new Date(0)),
       "dive 1",
     ],
     [
       "a dive that couldn't be edited",
-      writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], [], new Date(0)),
+      writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], [], [], new Date(0)),
       "dive 1",
     ],
-    ["a later version", '{"format":"bottom-time-backup","version":6}', "newer"],
+    ["a later version", '{"format":"bottom-time-backup","version":7}', "newer"],
     [
       "a dive that can't be right",
       writeBackup(
@@ -90,6 +100,7 @@ describe("backup", () => {
           { id: "a", version: 1, fields: {}, sources: [] },
           { id: "b", version: 1, fields: { maxDepthMeters: -1 }, sources: [] },
         ],
+        [],
         [],
         new Date(0),
       ),

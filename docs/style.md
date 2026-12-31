@@ -34,7 +34,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
-| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map |
+| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
@@ -110,7 +110,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   a dark glow around words that may have to lie on the water, so that they hide none of it.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
-  that the rows of the dive list only become one line at 1000 px, where the names have room, and that the
+  that the rows of the dive list only become one line at 1000 px, where the names have room, as do the rows of the training page, and that the
   header is more tightly spaced up to 380 px, so that it stays on one line at the normal text size.
 
 | Token | Size | Use |
@@ -149,6 +149,10 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   slider, below its moment, so that pictures never hide the water.
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
+- **Calendar of training:** a row for each year and a square for each month, in the colour of its deepest dive with the depth in
+  it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line before it says that it is this month. A month without dives is a small dot, and one
+  with dives but no depth a dash.
+- **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned
   down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still
   show. Where the pictures go soft, the coast, piers and roads are drawn over them.

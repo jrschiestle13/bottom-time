@@ -2,6 +2,7 @@ import { z } from "zod";
 import { versionSchema } from "./dive";
 import { type PlaceGroup, placeGroupsSchema } from "./place-groups";
 import { idSchema, shorterThan, sourceFilesSchema, sourceSchema, typedSchema } from "./source";
+import { type TrainingEntry, trainingSchema } from "./training";
 
 /** A dive with everything the database holds about it. The format is described in docs/data-model.md. */
 export const savedDiveSchema = z.strictObject({
@@ -17,24 +18,31 @@ export type SavedDive = z.infer<typeof savedDiveSchema>;
 
 const FORMAT = "bottom-time-backup";
 /** 2 since `removedFromTanks`, 3 since safety stops, 4 since training, 5 since places with names of
- * the diver's own. Everything in the earlier ones still reads as it is. */
-const VERSION = 5;
+ * the diver's own, 6 since certifications, plans and goals. Everything in the earlier ones still reads as it is. */
+const VERSION = 6;
 
 const backupSchema = z.strictObject({
   format: z.literal(FORMAT),
-  version: z.literal([1, 2, 3, 4, VERSION]),
+  version: z.literal([1, 2, 3, 4, 5, VERSION]),
   exportedAt: z.string(),
   dives: z.array(savedDiveSchema),
   placeGroups: placeGroupsSchema.optional(),
+  training: trainingSchema.optional(),
 });
 
-export function writeBackup(dives: SavedDive[], placeGroups: PlaceGroup[], now: Date): string {
+export function writeBackup(
+  dives: SavedDive[],
+  placeGroups: PlaceGroup[],
+  training: TrainingEntry[],
+  now: Date,
+): string {
   const backup: z.infer<typeof backupSchema> = {
     format: FORMAT,
     version: VERSION,
     exportedAt: now.toISOString(),
     dives,
     placeGroups,
+    training,
   };
   return `${JSON.stringify(backup, null, 1)}\n`;
 }
@@ -42,6 +50,7 @@ export function writeBackup(dives: SavedDive[], placeGroups: PlaceGroup[], now: 
 export interface Backup {
   dives: SavedDive[];
   placeGroups: PlaceGroup[];
+  training: TrainingEntry[];
 }
 
 /** Reads a backup, or says in words why it can't. Refuses the whole file if any of it is wrong. */
@@ -71,8 +80,8 @@ export function readBackup(text: string): Backup | { problem: string } {
       problem: `The file is damaged${dive ? `: dive ${dive} can't be read` : ""}. Nothing was restored.`,
     };
   }
-  const { dives, placeGroups = [] } = result.data;
-  return { dives, placeGroups };
+  const { dives, placeGroups = [], training = [] } = result.data;
+  return { dives, placeGroups, training };
 }
 
 /**

@@ -142,6 +142,7 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `DELETE /api/dives/:id` | Deletes the dive, its imports and its photos. Body: `{ version }` |
 | `GET /api/places` | The names that the diver gave places, and their version |
 | `PUT /api/places` | Replaces all of those. Body: `{ version, groups }`, where `0` stands for none saved yet |
+| `GET /api/training`, `PUT /api/training` | The same for certifications, plans and goals. Body: `{ version, entries }` |
 | `GET /api/photos` | What is known of every photo, whether there is storage for them, and Google's client ID if there is one |
 | `PUT /api/photos/:id` | Saves a photo. Body: a line of JSON, the small picture and the large one. Does nothing if it is there |
 | `PUT /api/photos/:id/animals` | Replaces the animals that a photo is tagged with. Body: `{ animals }`, a list of names |

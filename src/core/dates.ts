@@ -22,6 +22,22 @@ export function formatDate(date: string, style: "short" | "long" = "short"): str
   return [day && Number(day), shown, year].filter(Boolean).join(" ");
 }
 
+/** Such as "16 to 18 April 2027" or "30 April to 2 May 2027". Both are known to the day. */
+export function formatDays(from: string, to: string): string {
+  const [start, end] = [formatDate(from, "long"), formatDate(to, "long")];
+  const same =
+    from.slice(0, 7) === to.slice(0, 7) ? 7 : from.slice(0, 4) === to.slice(0, 4) ? 4 : 0;
+  const words = start.split(" ");
+  const kept = same === 7 ? words.slice(0, 1) : same === 4 ? words.slice(0, 2) : words;
+  return `${kept.join(" ")} to ${end}`;
+}
+
+/** The day it is where the app is used, as YYYY-MM-DD. Not for dives, which have a clock of their own. */
+export function dayOfClock(now: Date): string {
+  const parts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+  return parts.map((part) => String(part).padStart(2, "0")).join("-");
+}
+
 /** How far the clocks at the dive site are from UTC: "UTC−4", "UTC+5:45". */
 export function formatOffset(minutes: number): string {
   if (minutes === 0) return "UTC";
