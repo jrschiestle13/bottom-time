@@ -1,8 +1,9 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { z } from "zod";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
 import { regroupSchema } from "../core/match";
+import { MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
 import { placeGroupsSchema } from "../core/place-groups";
 import { sourceFilesSchema, sourceSchema, typedSchema } from "../core/source";
 import {
@@ -16,10 +17,13 @@ import {
   updateDive,
 } from "./dives";
 import { isLoggedIn, type LoginEnv } from "./login";
+import { addPhoto, clearAway, deletePhoto, getPicture, listPhotos, type Refusal } from "./photos";
 import { getPlaces, setPlaces } from "./places";
 
 export interface Env extends LoginEnv {
   DB: D1Database;
+  /** Not every account has it: see docs/architecture.md. */
+  PHOTOS?: R2Bucket;
 }
 
 /** Far more than any typed dive needs. */
@@ -44,24 +48,26 @@ const jsonText = (body: string, status = 200) =>
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
-async function readBody<T>(
-  request: Request,
-  schema: z.ZodType<T>,
-  maxBytes = MAX_DIVE_BYTES,
-): Promise<T> {
-  // Another website can't send this content type without the browser asking us first, and we never
-  // agree. That stops it from changing dives through the owner's login.
-  const type = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/json") throw new HttpError(415, "Send JSON.");
+async function readBytes(request: Request, type: string, maxBytes: number): Promise<ArrayBuffer> {
+  // Another website can't send these content types without the browser asking us first, and we never
+  // agree. That stops it from changing the log through the owner's login.
+  const given = request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase();
+  if (given !== type) throw new HttpError(415, `Send ${type}.`);
 
   if (Number(request.headers.get("Content-Length")) > maxBytes) {
     throw new HttpError(413, "That is too large to save.");
   }
   const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > maxBytes) {
-    throw new HttpError(413, "That is too large to save.");
-  }
+  if (bytes.byteLength > maxBytes) throw new HttpError(413, "That is too large to save.");
+  return bytes;
+}
 
+async function readBody<T>(
+  request: Request,
+  schema: z.ZodType<T>,
+  maxBytes = MAX_DIVE_BYTES,
+): Promise<T> {
+  const bytes = await readBytes(request, "application/json", maxBytes);
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder().decode(bytes));
@@ -89,6 +95,58 @@ async function missingOrChanged(db: D1Database, id: string): Promise<HttpError> 
         "This dive was changed somewhere else, so this wasn't saved. Open it again to see it as it is now.",
       )
     : new HttpError(404, "There is no such dive.");
+}
+
+const REFUSALS: Record<Refusal, [status: number, message: string]> = {
+  "no such dive": [404, "There is no such dive."],
+  elsewhere: [409, "This photo is on another dive already."],
+  full: [507, "There is no room for more photos. Delete some first."],
+  "too many today": [429, "That was the last photo for today. Add the rest tomorrow."],
+};
+
+async function routePhotos(request: Request, env: Env, path: string): Promise<Response> {
+  const { DB, PHOTOS } = env;
+  if (path === "") {
+    if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
+    return jsonText(`{"isOn":${PHOTOS !== undefined},"photos":${await listPhotos(DB)}}`);
+  }
+  const [, id, size] = path.match(/^\/([\w-]{1,64})(?:\/(small|large))?$/) ?? [];
+  if (!id) throw new HttpError(404, "There is nothing here.");
+  if (!PHOTOS) throw new HttpError(503, "This Bottom Time has no storage for photos.");
+
+  if (size) {
+    if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
+    const picture = await getPicture(PHOTOS, id, size as PhotoSize);
+    if (!picture) throw new HttpError(404, "There is no such photo.");
+    return new Response(await picture.arrayBuffer(), {
+      headers: {
+        "Content-Type": "image/jpeg",
+        "X-Content-Type-Options": "nosniff",
+        // Like the rest of the log: a borrowed computer keeps none of it.
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+  if (request.method === "PUT") {
+    const bytes = await readBytes(request, "application/octet-stream", MOST_PHOTO_BYTES);
+    const sent = readPhoto(id, new Uint8Array(bytes));
+    if (!sent) throw new HttpError(400, "That is not a photo.");
+    const refusal = await addPhoto(DB, PHOTOS, sent);
+    if (refusal) throw new HttpError(...REFUSALS[refusal]);
+    return new Response(null, { status: 204 });
+  }
+  if (request.method === "DELETE") {
+    await readBody(request, z.strictObject({}));
+    await deletePhoto(DB, id);
+    await tidy(env);
+    return new Response(null, { status: 204 });
+  }
+  throw new HttpError(405, "That can't be done here.");
+}
+
+/** Clears away the pictures of what was just deleted. If that fails, the next time does it. */
+async function tidy({ DB, PHOTOS }: Env) {
+  if (PHOTOS) await clearAway(DB, PHOTOS).catch(console.error);
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -130,6 +188,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json({ version: version + 1 });
   }
 
+  if (/^\/api\/photos(\/|$)/.test(pathname)) {
+    return routePhotos(request, env, pathname.slice("/api/photos".length));
+  }
+
   const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];
   if (sourceId && request.method === "PUT") {
     const found = await readBody(request, sourceUpdateSchema, MAX_ADD_BYTES);
@@ -156,6 +218,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (request.method === "DELETE") {
     const { version } = await readBody(request, deleteSchema);
     if (!(await deleteDive(env.DB, id, version))) throw await missingOrChanged(env.DB, id);
+    await tidy(env);
     return new Response(null, { status: 204 });
   }
   throw new HttpError(405, "That can't be done here.");

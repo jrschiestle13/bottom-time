@@ -102,7 +102,7 @@ without that, go back to step 3. Even then your dives aren't shown, because the 
 
 ## Storage for photos
 
-Optional, and not used by the app yet: photos on dives are being built. They go in R2, Cloudflare's storage for files, which is
+Optional. Photos on dives go in R2, Cloudflare's storage for files, which is
 [free up to 10 GB](https://developers.cloudflare.com/r2/pricing/) and costs money beyond that. Everything else works without.
 
 1. In the dashboard, open **Storage & databases → R2 → Overview** and complete the checkout.

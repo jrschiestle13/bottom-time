@@ -1,0 +1,126 @@
+import type { Dive } from "../core/dive";
+import { fileNameOf, type Photo, readFileName } from "../core/photos";
+import { idsOf } from "../core/places";
+import { bytesOf, readZip, ZipWriter } from "../core/zip";
+import { fetchPicture } from "./api";
+import { prepareAgain, type Ready } from "./pictures";
+
+/** Several files of this many bytes, because a phone may not manage a very large one. */
+const FILE = 300_000_000;
+
+/** What a folder can't have in its name on some computer. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: those are among them
+const FORBIDDEN = /[\\/:*?"<>|\u0000-\u001f]+/g;
+
+/** A folder for each dive, so that the photos can be looked at without this app. */
+function folderOf({ date, siteName }: Dive): string {
+  const name = `${date ?? "No date"} ${siteName ?? "Site not recorded"}`;
+  return name
+    .replace(FORBIDDEN, " ")
+    .slice(0, 80)
+    .replace(/[. ]+$/, "");
+}
+
+/** Hands over ZIP files with all photos, one after the other. `tell` hears how many are done. */
+export async function savePhotos(
+  photos: Photo[],
+  dives: Dive[],
+  onFile: (content: Blob, number: number) => void,
+  tell: (done: number) => void,
+): Promise<number> {
+  const folders = new Map(dives.flatMap((dive) => idsOf(dive).map((id) => [id, folderOf(dive)])));
+  let zip = new ZipWriter();
+  let parts: BlobPart[] = [];
+  let files = 0;
+  const finish = () => {
+    onFile(new Blob([...parts, zip.finish()], { type: "application/zip" }), ++files);
+    zip = new ZipWriter();
+    parts = [];
+  };
+  for (const [index, photo] of photos.entries()) {
+    tell(index);
+    const picture = await fetchPicture(photo.id);
+    if (parts.length > 0 && zip.size + picture.size > FILE) finish();
+    const name = `${folders.get(photo.dive) ?? "Other dives"}/${fileNameOf(photo)}`;
+    parts.push(zip.add(name, new Uint8Array(await picture.arrayBuffer())), picture);
+  }
+  finish();
+  return files;
+}
+
+interface Found {
+  known: NonNullable<ReturnType<typeof readFileName>>;
+  open: () => Promise<Blob>;
+}
+
+/** The photos in these files: ZIP files, or photos that were taken out of one. */
+async function find(files: File[]): Promise<{ found: Found[]; other: number }> {
+  const found: Found[] = [];
+  let other = 0;
+  for (const file of files) {
+    const single = readFileName(file.name);
+    if (single) {
+      found.push({ known: single, open: async () => file });
+      continue;
+    }
+    const read = async (from: number, to: number) =>
+      new Uint8Array(await file.slice(from, to).arrayBuffer());
+    const entries = await readZip(file.size, read);
+    if (!entries) other++;
+    for (const entry of entries ?? []) {
+      const known = readFileName(entry.name);
+      if (!known) continue;
+      const open = async () => {
+        const part = file.slice(...(await bytesOf(entry, read)));
+        if (!entry.isPacked) return part;
+        const whole = part.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return new Response(whole).blob();
+      };
+      found.push({ known, open });
+    }
+  }
+  return { found, other };
+}
+
+export interface Restored {
+  added: number;
+  /** In the log already. */
+  already: number;
+  /** Their dive isn't in the log. */
+  homeless: number;
+  damaged: number;
+  /** Files that aren't a backup of photos. */
+  other: number;
+}
+
+/** Puts back the photos that aren't in the log. Whatever stops it leaves `result` as far as it came. */
+export async function restorePhotos(
+  files: File[],
+  photos: Photo[],
+  dives: Dive[],
+  add: (dive: string, ready: Ready) => Promise<void>,
+  result: Restored,
+  tell: (done: number, all: number) => void,
+): Promise<void> {
+  const { found, other } = await find(files);
+  result.other = other;
+  const here = new Set(photos.map(({ id }) => id));
+  const known = new Set(dives.flatMap(idsOf));
+  for (const [index, photo] of found.entries()) {
+    tell(index, found.length);
+    const { dive, ...rest } = photo.known;
+    if (here.has(rest.id)) result.already++;
+    else if (!known.has(dive)) result.homeless++;
+    else {
+      const ready = await photo
+        .open()
+        .then((large) => prepareAgain(large, rest))
+        .catch(() => undefined);
+      if (ready) {
+        await add(dive, ready);
+        here.add(rest.id);
+        result.added++;
+      } else result.damaged++;
+    }
+  }
+}

@@ -9,6 +9,7 @@ import {
   sourceName,
   type Typed,
 } from "../core/source";
+import { deletePhotosOf } from "./photos";
 
 /** Characters of a file in one row. D1 allows 2 MB in a row, and in a value sent with a statement. */
 const PART = 900_000;
@@ -278,11 +279,11 @@ export async function getSourceFiles(
   return files as SourceFiles;
 }
 
-/** Deletes the dive and its sources. Returns false if it is gone or has changed since `version`. */
+/** Deletes the dive, its sources and its photos. Returns false if it is gone or has changed since `version`. */
 export async function deleteDive(db: D1Database, id: string, version: number): Promise<boolean> {
-  const { meta } = await db
-    .prepare("DELETE FROM dives WHERE id = ? AND version = ?")
-    .bind(id, version)
-    .run();
-  return meta.changes > 0;
+  const [, deleted] = await db.batch([
+    deletePhotosOf(db, id, version),
+    db.prepare("DELETE FROM dives WHERE id = ? AND version = ?").bind(id, version),
+  ]);
+  return (deleted?.meta.changes ?? 0) > 0;
 }

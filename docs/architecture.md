@@ -41,8 +41,7 @@ The files of the app itself are public anyway, being in this repository.
 
 One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
 in front of everything. Original import files are compressed and kept in D1 too, split across rows if
-one passes the 2 MB row limit. Photos go in R2, where the account has it. Nothing uses it yet:
-see [Photos](#photos-planned).
+one passes the 2 MB row limit. Photos go in R2, where the account has it: see [Photos](#photos).
 
 A server is worth having because the log must be reachable from both a computer and a phone, and
 must survive a cleared browser.
@@ -64,21 +63,24 @@ From Cloudflare's documentation, December 2026:
 | R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
 | Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
-### Photos (planned)
+### Photos
 
 The owner chose this in December 2026. A Worker can't be deployed with storage that isn't there, and not everyone with a copy
 has R2, which has a checkout of its own. So every deploy first looks for the bucket and makes it if needed
 (`tools/photo-storage.ts`). Without R2, or without the right to use it, the app goes online without photos, and says so.
 If it can't tell, it stops, so that a passing fault never takes photos offline. The app must work without `env.PHOTOS`.
 
-- **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and a small one
-  for lists. The originals stay where they are, such as on the phone. No video.
+- **Smaller copies in R2.** The browser makes them before anything is sent: at most 2,048 pixels on the long side, and one of 640
+  for the dive page (`src/web/pictures.ts`). The originals stay where they are, such as on the phone. No video.
 - **What the camera wrote into the file isn't kept**, such as its position. Only the time it was taken is kept, in the database.
+- **Both pictures come in one request**, after a line of JSON, so that there is never one without the other.
+- **No browser stores them**, like the rest of the log, and the copy for reading offline only knows which there are.
 - **Only through the Worker**, so behind the login. The storage itself is never public.
 - **A limit of our own.** R2 bills beyond its free amount, with no hard cap; Cloudflare's alerts only send a message.
   So the Worker adds up what is stored, and refuses uploads that would go past 9 GB. Writing costs money too, beyond a million
-  a month, which only a fault could reach. So it also limits how many photos can be sent in a day, and how large each is.
-- **Backups** must hold the photos as well. That needs a design of its own first, because one JSON file is too small for them.
+  a month, which only a fault could reach. So it also takes at most 5,000 photos a day, of 5 MB each
+  (`src/server/photos.ts`).
+- **Backups** of photos are files of their own: see [data-model.md](data-model.md#photos-1).
 
 ### Deploying
 

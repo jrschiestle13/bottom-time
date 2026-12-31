@@ -25,12 +25,14 @@ import {
   undoPick,
   withOwnPlace,
 } from "../core/draft";
+import { photosOf } from "../core/photos";
 import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import { askAround } from "./Around";
 import "./DiveForm.css";
 import { Unreachable } from "./api";
+import { countPhotos } from "./DivePhotos";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "./log";
 import { NotFound } from "./NotFound";
@@ -194,6 +196,9 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const wildlifeBox = useRef<HTMLTextAreaElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const running = useRef(false);
+  const { photos: allPhotos } = useLog();
+  const photos = dive ? photosOf(dive, allPhotos).length : 0;
+  const deleteQuestion = `Delete this dive${photos > 0 ? ` and ${countPhotos(photos)}` : ""} for good?`;
   /** Whether it was last saved with the button at the top, so what went wrong is said there. */
   const [fromTop, setFromTop] = useState(false);
   const shown = useRef(true);
@@ -511,7 +516,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
             aria-disabled={busy}
             onClick={() => {
               // Asking during a save would be for nothing.
-              if (!busy && window.confirm("Delete this dive for good?")) {
+              if (!busy && window.confirm(deleteQuestion)) {
                 setFromTop(false);
                 attempt("deleted", onDelete);
               }

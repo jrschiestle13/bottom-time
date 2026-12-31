@@ -4,11 +4,13 @@ import { Link, useLocation, useSearch } from "wouter";
 import { ALL_TRAITS, offersOf } from "../core/around";
 import { formatDate, formatOffset } from "../core/dates";
 import type { Dive } from "../core/dive";
+import { photosOf } from "../core/photos";
 import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import { Around, askAround, traitsIn } from "./Around";
 import type { PageProps } from "./DiveForm";
 import "./DivePage.css";
+import { DivePhotos } from "./DivePhotos";
 import { known, purposeOf, type Rows, sectionsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
@@ -49,7 +51,7 @@ const METER = 12;
 
 function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   const [units] = useUnits();
-  const { dives = [] } = useLog();
+  const { dives = [], photos } = useLog();
   const [, navigate] = useLocation();
   const asked = traitsIn(useSearch());
   const canAsk =
@@ -82,7 +84,12 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   ]);
   const loading = useSeries(dive);
   const sections = sectionsOf(dive, units);
-  const nothing = stats.length === 0 && !notes && wildlife.length === 0 && sections.length === 0;
+  const nothing =
+    stats.length === 0 &&
+    !notes &&
+    wildlife.length === 0 &&
+    sections.length === 0 &&
+    photosOf(dive, photos).length === 0;
 
   return (
     <>
@@ -157,6 +164,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
         </div>
       </div>
 
+      <DivePhotos dive={dive} setUnsaved={setUnsaved} />
       <div className="dive-sections">
         {wildlife.length > 0 && (
           <Section title="Seen">

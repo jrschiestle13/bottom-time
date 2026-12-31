@@ -1,6 +1,7 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
 import type { Regroup } from "../core/match";
+import { type Photo, type PhotoSize, photoHead } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
 import { hasLine } from "../core/profile";
 import { lacks } from "../core/reimport";
@@ -48,12 +49,13 @@ export class DamagedReadings extends ApiError {}
  * How long to wait while nothing comes, in milliseconds. A connection can be there and still bring nothing. A change
  * gets as long as a slow connection needs to send it.
  */
-const patience = (body?: string) => (body === undefined ? 30_000 : 20_000 + body.length / 20);
+const patience = (body?: string | Blob) =>
+  body === undefined ? 30_000 : 20_000 + (typeof body === "string" ? body.length : body.size) / 20;
 
 /** Fetches a whole answer. What comes slowly isn't cut off, only what has stopped coming. */
 async function fetchText(
   path: string,
-  init: RequestInit & { body?: string },
+  init: RequestInit & { body?: string | Blob },
   signal?: AbortSignal,
 ) {
   const stop = new AbortController();
@@ -89,10 +91,13 @@ async function send<T>(
     method,
     // Our own server never sends anyone elsewhere. The login in front does.
     redirect: "manual" as const,
-    ...(content !== undefined && {
-      body: JSON.stringify(content),
-      headers: { "Content-Type": "application/json" },
-    }),
+    ...(content !== undefined &&
+      (content instanceof Blob
+        ? { body: content, headers: { "Content-Type": "application/octet-stream" } }
+        : {
+            body: JSON.stringify(content),
+            headers: { "Content-Type": "application/json" },
+          })),
   };
   const { response, text } = await fetchText(`/api${path}`, init, signal);
   const answer = parse(text);
@@ -203,6 +208,35 @@ export const regroupDives = (change: Regroup) =>
   send<{ version: number }>("POST", "/dives/regroup", change);
 export const deleteDive = ({ id, version }: Dive) =>
   send<void>("DELETE", `/dives/${id}`, { version });
+
+export interface Photos {
+  /** Whether there is storage for them. */
+  isOn: boolean;
+  photos: Photo[];
+}
+
+export const fetchPhotos = (signal?: AbortSignal) =>
+  send<Photos>("GET", "/photos", undefined, signal);
+
+/** Saves a photo with both its pictures. Can be tried again. */
+export const savePhoto = (photo: Photo, small: Blob, large: Blob) =>
+  send<void>("PUT", `/photos/${photo.id}`, new Blob([photoHead(photo, small.size), small, large]));
+
+export const deletePhoto = ({ id }: Photo) => send<void>("DELETE", `/photos/${id}`, {});
+
+/** Where a picture is, to be shown. */
+export const pictureAt = (id: string, size: PhotoSize) => `/api/photos/${id}/${size}`;
+
+/** The large picture itself. */
+export async function fetchPicture(id: string): Promise<Blob> {
+  try {
+    const response = await fetch(pictureAt(id, "large"), { redirect: "manual" });
+    if (response.ok) return await response.blob();
+  } catch {
+    // Said below, as it is for one that the login keeps back.
+  }
+  throw new ApiError("Can't reach one of the photos. Check your connection.");
+}
 
 /** Every dive with everything recorded about it, for a backup. */
 export async function fetchEverything(): Promise<SavedDive[]> {

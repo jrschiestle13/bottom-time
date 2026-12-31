@@ -68,6 +68,14 @@ side. The watch estimates the route and its length from how you moved, so they c
 
 ![The route on a satellite map](guide/map.webp)
 
+### Photos
+
+**Add photos** on a dive's page takes as many as you choose. Press one to see it large, and swipe or use the arrow keys for the next.
+The app keeps smaller copies, up to 2,048 pixels wide or high, so keep your originals. It notes when each was taken and drops everything else that the camera
+wrote into the file, such as where it was. Videos can't be added.
+
+You only see this if your copy has [storage for photos](deploying.md#storage-for-photos).
+
 ## Add a dive
 
 Type what you remember. While you type the site, your own sites come up, and known ones from a database of more than
@@ -173,11 +181,14 @@ It works with the SSI app of December 2026.
 
 ## Backup
 
-**Download everything** saves all dives, everything recorded about them and your names for places in one file. **Choose a backup file** puts back what is
+**Download your dives** saves all dives, everything recorded about them and your names for places in one file. **Choose a backup file** puts back what is
 missing, and changes nothing that is there. The UDDF file is for other dive programs. It leaves some things out, and dives without a full date, a time, a dive
 time or a depth altogether.
 
-![Buttons to save a copy, to put one back, and to save a file for other dive programs](guide/backup.webp)
+**Download photos** saves your photos apart from that, with a folder for each dive. With many photos it makes several files; the browser may
+ask whether that is all right. To start over somewhere else, put back your dives first and then the photos.
+
+![Buttons to save dives and photos, to put them back, and to save a file for other dive programs](guide/backup.webp)
 
 ## What others can see
 
