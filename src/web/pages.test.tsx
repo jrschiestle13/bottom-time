@@ -230,24 +230,26 @@ describe("the theme", () => {
     const night = screen.getByRole("switch", { name: "Dark mode" });
     // There are no pointers to capture here.
     night.setPointerCapture = () => {};
-    const slide = (from: number, to: number) => {
+    const slide = (from: number, to: number, end = to) => {
       fireEvent.pointerDown(night, { clientX: from });
       fireEvent.pointerMove(night, { clientX: to });
-      fireEvent.pointerUp(night, { clientX: to });
+      fireEvent.pointerUp(night, { clientX: end });
       fireEvent.click(night, { detail: 1 });
     };
     slide(10, 50);
     expect(shown()).toBe("dark");
     slide(10, 50);
     expect(shown()).toBe("dark");
-    // Not far enough, so it goes back.
-    slide(50, 42);
+    // Taken back before letting go.
+    slide(50, 20, 48);
     expect(shown()).toBe("dark");
     slide(50, 10);
     expect(shown()).toBe("light");
     // Hardly moved, so it is a press.
     slide(10, 13);
     expect(shown()).toBe("dark");
+    slide(50, 58);
+    expect(shown()).toBe("light");
   });
 
   it("follows the device again once both are the same", async () => {

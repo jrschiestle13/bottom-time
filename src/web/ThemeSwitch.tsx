@@ -4,8 +4,10 @@ import { chooseTheme, useTheme } from "./theme";
 
 /** How far the knob goes, in the units of the drawing. */
 const WAY = 36;
-/** Less than this, in pixels, is a press. */
+/** From this many pixels on, the knob comes along. */
 const SLIDE = 5;
+/** A finger that never went further, in pixels, only meant to press. */
+const UNSTEADY = 12;
 
 /** A day dive in light, a night dive in dark. The knob is the sun and then the moon, and the diver has a torch at night. */
 export function ThemeSwitch() {
@@ -13,6 +15,7 @@ export function ThemeSwitch() {
   const knob = useRef<SVGGElement>(null);
   const from = useRef<number>(undefined);
   const hasSlid = useRef(false);
+  const furthest = useRef(0);
 
   /** Keeps the knob under the finger, and returns how far it is from where it was. */
   const follow = ({ clientX }: PointerEvent): number => {
@@ -20,7 +23,8 @@ export function ThemeSwitch() {
     const width = group?.ownerSVGElement?.clientWidth;
     if (!group || from.current === undefined) return 0;
     const moved = clientX - from.current;
-    if (Math.abs(moved) >= SLIDE) hasSlid.current = true;
+    furthest.current = Math.max(furthest.current, Math.abs(moved));
+    if (furthest.current >= SLIDE) hasSlid.current = true;
     if (!hasSlid.current) return 0;
     const start = isDark ? WAY : 0;
     const now = Math.min(WAY, Math.max(0, start + (moved * 78) / (width || 78)));
@@ -47,12 +51,15 @@ export function ThemeSwitch() {
         event.currentTarget.setPointerCapture(event.pointerId);
         from.current = event.clientX;
         hasSlid.current = false;
+        furthest.current = 0;
       }}
       onPointerMove={follow}
       onPointerUp={(event) => {
         const isFar = follow(event) > WAY / 3;
         letGo();
-        if (isFar) chooseTheme(isDark ? "light" : "dark");
+        // Without a slide, the click does it.
+        const isPress = hasSlid.current && furthest.current <= UNSTEADY;
+        if (isFar || isPress) chooseTheme(isDark ? "light" : "dark");
       }}
       onPointerCancel={letGo}
       onClick={({ detail }) => {
