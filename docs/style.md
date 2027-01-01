@@ -111,12 +111,12 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 ## Shape and layout
 
-- Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills. One exception:
+- Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills. Two exceptions: the theme switch, and
   a dark glow around words that may have to lie on the water, so that they hide none of it.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
   that the rows of the dive list only become one line at 1000 px, where the names have room, as do the rows of the training page, and that the
-  header is more tightly spaced up to 410 px, and its theme switch smaller up to 340 px, so that it stays on one line at the normal text size.
+  header is more tightly spaced up to 430 px, and its theme switch smaller up to 358 px, so that it stays on one line at the normal text size.
 
 | Token | Size | Use |
 | --- | --- | --- |
@@ -157,9 +157,10 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - **Calendar of training:** a row for each year and a square for each month, in the colour of its deepest dive with the depth in
   it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line under the number, inside the square, says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
-- **Theme switch:** a small window on the water, in the header of every page. Light is a day dive, dark a night dive.
-  When pressed, the sun sets, the moon comes up, and the diver turns around, swims across and turns on a torch. It takes about a second, and the
-  page itself changes at once.
+- **Theme switch:** a slide switch in the header of every page, as high as the button beside it. Its knob is the sun, over a day dive, or the
+  moon, over a night dive. Press it or slide it: the knob stays under the finger, and crosses from a third of the way on.
+  Then the diver swims the other way, turning on a torch at night. It takes about a second, and the
+  page itself changes at once. It is round where the rest is square, so that it reads as a switch.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned
   down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still

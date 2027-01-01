@@ -1,54 +1,49 @@
 .theme-switch {
-  --swim: 900ms ease-in-out;
+  --slide: 600ms ease-in-out;
   display: flex;
   align-items: center;
   min-height: var(--touch);
   padding: 0;
   border: 0;
+  border-radius: var(--touch);
   background: none;
   cursor: pointer;
+  /* Sideways it slides the switch. */
+  touch-action: pan-y;
 }
 
+/* As high as the button beside it. */
 .theme-switch svg {
-  box-sizing: content-box;
+  width: 80px;
+  height: var(--touch);
   border: 1px solid var(--ink);
+  border-radius: var(--touch);
 }
 
-.theme-sun {
-  fill: var(--sun);
-  stroke: var(--on-shallow);
-  transition: transform var(--swim);
-}
-
-.theme-moon {
+.theme-stars {
   fill: var(--ink);
-  transform: translateY(20px);
-  transition: transform var(--swim);
+  opacity: 0;
+  transition: opacity var(--slide);
 }
 
 .theme-water {
   fill: var(--depth-1);
   transition:
-    fill var(--swim),
-    transform var(--swim);
-}
-
-.theme-rays {
-  fill: var(--depth-0);
-  transition: opacity var(--drift);
+    fill var(--slide),
+    transform var(--slide);
 }
 
 .theme-diver {
   fill: var(--on-shallow);
+  transform: translate(45px, 6px);
   transition:
-    fill var(--swim),
-    transform var(--swim);
+    fill var(--slide),
+    transform var(--slide);
 }
 
 .theme-turn {
-  transform: scaleX(-1);
   transform-origin: 11.5px 0;
-  transition: transform 250ms ease-in-out;
+  transition: transform 200ms ease-in-out;
 }
 
 /* Out before the diver turns around. */
@@ -58,14 +53,27 @@
   transition: opacity 80ms;
 }
 
-/* The sun goes down behind the water as the moon comes up. */
-.theme-switch[aria-checked="true"] {
-  .theme-sun {
-    transform: translateY(20px);
-  }
+.theme-knob {
+  transition: transform var(--slide);
+}
 
-  .theme-moon {
-    transform: none;
+.theme-disc {
+  fill: var(--sun);
+  stroke: var(--on-shallow);
+  stroke-width: 1.5px;
+  transition: fill var(--slide);
+}
+
+.theme-craters {
+  fill: var(--muted);
+  opacity: 0;
+  transition: opacity var(--slide);
+}
+
+/* The sun slides over and is the moon there, while the diver swims the other way behind it. */
+.theme-switch[aria-checked="true"] {
+  .theme-stars {
+    opacity: 1;
   }
 
   .theme-water {
@@ -73,23 +81,31 @@
     transform: translateX(20px);
   }
 
-  .theme-rays {
-    opacity: 0;
-  }
-
   .theme-diver {
     fill: var(--ink);
-    transform: translateX(19px);
+    transform: translate(14.5px, 6px);
   }
 
   .theme-turn {
-    transform: none;
+    transform: scaleX(-1);
   }
 
   /* Only once the diver is there. */
   .theme-beam {
     opacity: 1;
-    transition: opacity var(--drift) 700ms;
+    transition: opacity var(--drift) 500ms;
+  }
+
+  .theme-knob {
+    transform: translateX(36px);
+  }
+
+  .theme-disc {
+    fill: var(--ink);
+  }
+
+  .theme-craters {
+    opacity: 0.6;
   }
 }
 
@@ -101,10 +117,10 @@
 }
 
 /* Smaller where the header would otherwise not fit on one line. */
-@media (max-width: 340px) {
+@media (max-width: 358px) {
   .theme-switch svg {
-    width: 42px;
-    height: 22.4px;
+    width: 50px;
+    height: 27.6px;
   }
 
   .header .theme-switch + .button {
