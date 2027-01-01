@@ -152,7 +152,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 ## Forms
 
-- A label above a box with a 1 px outline in `--line` and nothing in it. That tells it from a button, which is filled and has no outline. The site name is typed at `--text-name`.
+- A label above a box with a 1 px outline in `--line` and nothing in it. That tells it from a button, which is filled and has no outline.
+  `--field-edge` is the room inside it, left and right: 12 px, or 8 px on a phone. The site name is typed at `--text-name`.
 - Nothing is marked "optional", because everything is. The page says so once, at the top.
 - The unit is in the label. A hint or an error sits under the field; the outline of a field with an error is
   thicker.
