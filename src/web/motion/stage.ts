@@ -66,7 +66,7 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
     if (width > 0) {
       scene.resize(width, height);
       // A new size empties the canvas, which would show until the next frame.
-      if (inView && !still.matches) draw();
+      if (!still.matches) draw();
     }
     update();
   });

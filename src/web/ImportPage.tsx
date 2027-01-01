@@ -13,6 +13,7 @@ import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "./log";
+import { gain, Tally } from "./motion/Tally";
 import { forgetShared, readOnce, readShared } from "./offline";
 import { PlaceSuggestion } from "./PlaceSuggestion";
 import { UnitsSwitch, useUnits } from "./units";
@@ -314,6 +315,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
       reload();
       return;
     }
+    if (dives) gain(dives.length);
     await reload();
     setBusy(false);
   };
@@ -424,6 +426,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
               app doesn't show such details anywhere yet.
             </p>
           )}
+          {!busy && waiting.length === 0 && added > 0 && <Tally />}
           <div className="import-actions">
             {waiting.length > 0 || next ? (
               <button

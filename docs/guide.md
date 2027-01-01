@@ -51,7 +51,8 @@ the same days, the app asks whether to list it there. It asks once: with **Keep 
 
 Each column is a dive, as deep as you went. The list below has them all, newest first. Search looks through sites, places,
 dates, notes, people and wildlife, and the names above the columns show one place only. **Metric** and **Imperial** switch the units.
-The surface ripples when you touch it.
+The surface ripples when you touch it. Choose a dive and you go down through its water, as deep as it was. Going back brings
+you up again.
 
 ![All dives as columns of depth, and as a list](guide/dives.webp)
 
@@ -124,6 +125,8 @@ entered, such as training, the weights or the buddies, it asks whether to fill i
 place, weights, suit, tank, entry, guide and photo album only for dives of the same day. Untick what doesn't apply, open a
 field to pick its dives one by one, or choose **Not now**. What you typed for those dives never changes. SSI marks every dive as fun unless told otherwise, so those are
 listed for training too, but only changed if you tick them. **Fill in the dives around it**, on a dive, asks again later.
+
+When a dive is added, bubbles rise to the number of dives in your log, and it goes up.
 
 **Edit**, on a dive, opens the same form. Its **Save dive** button stays in view, so a small change takes no
 scrolling.
