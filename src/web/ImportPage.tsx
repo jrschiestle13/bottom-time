@@ -101,6 +101,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
   const pressed = useRef(false);
+  /** Gone once this page is left, even while it is still adding. */
+  const actions = useRef<HTMLDivElement>(null);
 
   // A file dropped beside the box would open in place of the app.
   useEffect(() => {
@@ -317,7 +319,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
       reload();
       return;
     }
-    if (dives && isAnyAdded) gain(dives.length);
+    if (dives && isAnyAdded && actions.current) gain(dives.length);
     await reload();
     setBusy(false);
   };
@@ -429,7 +431,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
             </p>
           )}
           {!busy && waiting.length === 0 && added > 0 && <Tally />}
-          <div className="import-actions">
+          <div className="import-actions" ref={actions}>
             {waiting.length > 0 || next ? (
               <button
                 type="button"
