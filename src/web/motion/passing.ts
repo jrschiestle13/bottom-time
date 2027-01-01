@@ -1,12 +1,12 @@
-export const VISITORS = ["turtle", "ray", "shark"] as const;
-export type Visitor = (typeof VISITORS)[number];
+const VISITORS = ["turtle", "ray", "shark"] as const;
+type Visitor = (typeof VISITORS)[number];
 
 /** The chance that one comes when the page opens, and for each minute after that. */
 const AT_FIRST = 0.1;
 const EACH_MINUTE = 0.25;
 /** When one that comes at first does so, in seconds. */
 const SOON = 3;
-/** The seconds from one few small fish to the next. About a minute, and never on the dot. */
+/** The seconds from one group of small fish to the next. About a minute, and never on the dot. */
 const BETWEEN_FISH = [35, 85] as const;
 /** The first ones are a little earlier. */
 const FIRST_FISH = [10, 45] as const;
@@ -117,7 +117,8 @@ const DRAWN: Record<Visitor, (pen: Pen, time: number) => void> = {
     /** How far the body bends to the side, and how wide it is, from nose (0) to tail (1). */
     const bend = (at: number) => 0.075 * at * at * Math.sin(at * 4.2 - time * 2.4);
     const wide = (at: number) => 0.082 * Math.sin(Math.PI * (at * 0.97) ** 0.58) ** 0.8 + 0.004;
-    const steps = Array.from({ length: 31 }, (_, index) => index / 30);
+    const steps = Array.from({ length: 31 }, (_, index) => (index / 30) ** 2);
+    // Closer together at the nose, which is the roundest.
     pen.beginPath();
     for (const at of steps) pen.lineTo(0.5 - at, bend(at) - wide(at));
     for (const at of steps.toReversed()) pen.lineTo(0.5 - at, bend(at) + wide(at));
@@ -164,6 +165,8 @@ export class Crossing {
   private time = 0;
   private direction: 1 | -1;
   private height: number;
+  /** Kept from the start: the window of a phone grows and shrinks while it scrolls. */
+  private windowHeight = 0;
   constructor(
     private visitor: Visitor,
     random: () => number = Math.random,
@@ -180,7 +183,9 @@ export class Crossing {
     this.time += seconds;
   }
 
-  draw(pen: Pen, width: number, height: number) {
+  draw(pen: Pen, width: number, windowHeight: number) {
+    this.windowHeight ||= windowHeight;
+    const height = this.windowHeight;
     const [part, tail] = SIZES[this.visitor];
     const size = part * Math.min(height, width * 1.1);
     const done = this.time / CROSSING;

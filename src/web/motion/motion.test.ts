@@ -153,8 +153,8 @@ describe("what passes by", () => {
   };
 
   it("is there on one visit in ten, and more likely the longer the page is open", () => {
-    expect(seenBy(0)).toBeCloseTo(0.1, 1);
-    expect(seenBy(3)).toBeCloseTo(0.62, 1);
+    expect(Math.abs(seenBy(0) - 0.1)).toBeLessThan(0.02);
+    expect(Math.abs(seenBy(3) - 0.62)).toBeLessThan(0.04);
     expect(seenBy(10)).toBeGreaterThan(0.93);
   });
 

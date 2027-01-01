@@ -79,5 +79,5 @@ export function Waterline({ columns }: { columns: RefObject<HTMLElement | null> 
     };
   }, [columns]);
 
-  return <canvas ref={canvas} className="waterline" />;
+  return <canvas ref={canvas} role="none" className="waterline" />;
 }

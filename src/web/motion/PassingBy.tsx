@@ -32,8 +32,8 @@ export function PassingBy() {
       },
       step(seconds) {
         const { visitor, hasFish } = chances.step(seconds);
-        // One at a time.
-        if (visitor && !large) large = new Crossing(visitor);
+        // The one before is long gone by then.
+        if (visitor) large = new Crossing(visitor);
         if (hasFish) {
           const direction = Math.random() < 0.5 ? -1 : 1;
           const [start, middle] = [direction > 0 ? 0 : width, height * between(0.2, 0.8)];
@@ -72,5 +72,5 @@ export function PassingBy() {
     });
   }, []);
 
-  return <canvas ref={canvas} className="passing-by" />;
+  return <canvas ref={canvas} role="none" className="passing-by" />;
 }

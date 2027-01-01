@@ -68,8 +68,8 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
       {
         id: "ground",
         type: "background",
-        // See-through as a globe, for what passes by behind the page.
-        paint: { "background-color": token("--bg"), "background-opacity": fade(2.6, 0, 3.2, 1) },
+        // See-through as a globe, for what passes by behind the page. Solid once the pictures show.
+        paint: { "background-color": token("--bg"), "background-opacity": fade(3.2, 0, 3.6, 1) },
       },
       {
         id: "satellite",

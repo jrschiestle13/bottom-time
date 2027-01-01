@@ -28,9 +28,7 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
   let [inView, width, height, before, frame] = [false, 0, 0, 0, 0];
   let isClear = true;
 
-  const next = (now: number) => {
-    scene.step(Math.min(LONGEST_STEP, (now - before) / 1000));
-    before = now;
+  const draw = () => {
     const isEmpty = scene.isEmpty?.() ?? false;
     if (!isClear || !isEmpty) pen.clearRect(0, 0, width, height);
     if (!isEmpty) {
@@ -39,7 +37,13 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
       pen.restore();
     }
     isClear = isEmpty;
+  };
+  const next = (now: number) => {
+    // First, because a step may be the last and stop this.
     frame = requestAnimationFrame(next);
+    scene.step(Math.min(LONGEST_STEP, (now - before) / 1000));
+    before = now;
+    draw();
   };
   const update = () => {
     cancelAnimationFrame(frame);
@@ -57,7 +61,11 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
     canvas.width = width * density;
     canvas.height = height * density;
     pen.scale(density, density);
-    if (width > 0) scene.resize(width, height);
+    if (width > 0) {
+      scene.resize(width, height);
+      // A new size empties the canvas, which would show until the next frame.
+      if (!still.matches) draw();
+    }
     update();
   });
   const view = new IntersectionObserver((entries) => {
