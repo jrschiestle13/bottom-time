@@ -189,6 +189,18 @@ describe("adding a dive", () => {
     await user.click(await screen.findByRole("button", { name: "Save dive" }));
     await waitFor(() => expect(window.location.pathname).toBe(`/dives/${log[1]?.id}`));
     expect(log[1]?.fields).toEqual({});
+    const count = await screen.findByText("2 dives in your log");
+    expect(count.getAttribute("role")).toBe("status");
+  });
+
+  it("says how many dives there are only right after saving", async () => {
+    const user = open("/dives/new");
+    await user.click(await screen.findByRole("button", { name: "Save dive" }));
+    await screen.findByText("2 dives in your log");
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    await user.click(await screen.findByRole("link", { name: /Salt Pier/ }));
+    await screen.findByRole("heading", { name: "Salt Pier" });
+    expect(screen.queryByText(/in your log/)).toBeNull();
   });
 
   it("saves once, however often it is pressed", async () => {
@@ -266,6 +278,7 @@ describe("adding a dive", () => {
     await user.type(await screen.findByLabelText("Dive site"), "Karpata");
     await user.click(screen.getByRole("button", { name: "Save and add the next" }));
     await screen.findByText(/^Saved Karpata/);
+    await screen.findByText("2 dives in your log");
     await user.type(screen.getByLabelText("Dive site"), "Oil Slick Leap");
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await waitFor(() => expect(log).toHaveLength(3));

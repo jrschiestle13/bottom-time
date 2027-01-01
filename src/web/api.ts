@@ -331,8 +331,33 @@ export async function keepOffline(dive: StoredDive): Promise<void> {
   for (const { id } of withReadings(dive)) await packedSeries(id);
 }
 
+/** What a page that is about to open will ask for. */
+let expected: { id: string; series: Promise<Series | undefined> } | undefined;
+
+/**
+ * Starts to load the readings of a dive, so that the page that shows them needn't wait as long. Without a dive, it
+ * forgets the last one, whose page isn't going to open.
+ */
+export function expectSeries(dive?: StoredDive) {
+  expected = undefined;
+  if (!dive) return;
+  const early = { id: dive.id, series: loadSeries(dive) };
+  expected = early;
+  // The page tries again by itself, and says what went wrong.
+  early.series.catch(() => {
+    if (expected === early) expected = undefined;
+  });
+}
+
 /** The readings of the first import that has a profile. */
-export async function fetchSeries(dive: StoredDive): Promise<Series | undefined> {
+export function fetchSeries(dive: StoredDive): Promise<Series | undefined> {
+  const early = expected?.id === dive.id ? expected.series : undefined;
+  // Only once, because they can have changed by the next time.
+  expected = undefined;
+  return early ?? loadSeries(dive);
+}
+
+async function loadSeries(dive: StoredDive): Promise<Series | undefined> {
   let damaged = false;
   for (const { id } of withReadings(dive)) {
     const series = await packedSeries(id);

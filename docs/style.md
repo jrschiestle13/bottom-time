@@ -36,7 +36,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
 | `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
-| `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
+| `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe, and bubbles |
 | `--shade` | `#0c2b43` | `#c8e2e0` | What passes by behind the globe page |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
 | `--map-coast` | `#7fd3d2` | `#eef9f6` | Closer in: the coast line |
@@ -50,7 +50,7 @@ dial. It stays dark in both themes, so it always uses the dark column.
 
 ### Depth bands
 
-Bands of blue mean depth and nothing else, except in the logo and on the globe: its land, and its sea and
+Bands of blue mean depth and nothing else, except in the logo, in bubbles and on the globe: its land, and its sea and
 coast closer in. The bands are fixed, so the same colour is the same depth on every screen and every dive.
 A depth exactly on a boundary belongs to the shallower band.
 
@@ -166,8 +166,8 @@ ropes, ship's wheels, waves that aren't the surface of a dive, cartoon fish or "
 Slow and slight, like something under water: `--drift` (400 ms, easing out). Anything following a finger
 moves at once. All of it is off when reduced motion is requested.
 
-The owner chose these in January 2027, from options seen in motion. No page waits for them, they never take a press, and screen
-readers don't hear of them. They stop when out of sight.
+The owner chose these in January 2027, from options seen in motion. Only the way into a dive makes a page wait, for about half a second. They never take a press, and screen
+readers don't hear of what moves. They stop when out of sight.
 
 - **Waterline:** on the dives page the columns pour down from the surface once, when the page opens. Then the surface
   swells by a few pixels, and ripples where it is touched. Pouring takes 1.1 s for each column, one shortly after the other. The
@@ -175,12 +175,19 @@ readers don't hear of them. They stop when out of sight.
 - **Life in the water:** six to eight fish in the water of a profile, one of them larger. Plain silhouettes in
   `--on-shallow`, seen through. They shy from a pointer, and swim around the
   depths written on the water. The larger one is an angelfish if the dive has one under Seen.
-
+- **The way into a dive:** from the dives page to a dive, the window goes down through water as deep as the dive, with the depth
+  in figures, and comes up on the way back. It takes 1.15 s, and the page changes as soon as the water covers it. The dive's readings
+  load meanwhile. A dive without a depth opens at once.
+- **Bubbles:** after saving or importing, bubbles in `--land` rise from where the button was to the number of dives in the log,
+  which goes up as they arrive. They rise from the foot of the window if the button was out of view or
+  close to the number.
 - **Passing visitor:** a turtle, ray or shark, seen from above in `--shade`, glides by behind the globe page and all its text. It
   comes on one visit in ten. After that there is a one in four chance for each minute that the page is in view. A few small fish cross about once a minute.
 
 ![The waterline on the dives page](design/motion-waterline.webp)
 ![Life in the water of a profile](design/motion-fish.webp)
+![Down into a dive](design/motion-descent.webp)
+![Bubbles after saving a dive](design/motion-bubbles.webp)
 ![A ray behind the globe page](design/motion-visitor.webp)
 
 ## Words

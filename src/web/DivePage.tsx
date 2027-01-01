@@ -16,6 +16,7 @@ import { DivePhotos } from "./DivePhotos";
 import { known, purposeOf, type Rows, sectionsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
+import { Tally } from "./motion/Tally";
 import { NotFound } from "./NotFound";
 import { Origins } from "./Origins";
 import { PlaceSuggestion } from "./PlaceSuggestion";
@@ -136,6 +137,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
         </span>
       </div>
 
+      <Tally key={`tally ${dive.id}`} />
       <LoadProblem />
       {asked.length > 0 && (
         <Around

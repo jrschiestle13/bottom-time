@@ -12,6 +12,7 @@ import { PlacePage } from "./globe/PlacePage";
 import { ImportPage } from "./ImportPage";
 import { LogNotice } from "./LoadProblem";
 import { LogProvider, useLog } from "./log";
+import { Descent, type DescentHandle } from "./motion/Descent";
 import { NotFound } from "./NotFound";
 import { PhotosPage } from "./PhotosPage";
 import { AddTrainingPage, EditTrainingPage } from "./training/TrainingForm";
@@ -42,15 +43,23 @@ export function App() {
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
 
+  const descent = useRef<DescentHandle>(null);
+
   return (
     <Router
       aroundNav={(navigate, to, options) => {
         // A link to the page that is open leaves nothing.
         const isHere = to === window.location.pathname + window.location.search;
         if (!isHere && !mayLeave()) return;
-        navigate(to, options);
-        // Going back restores the place by itself, and a filter replaces the address without moving.
-        if (!options?.replace) window.scrollTo(0, 0);
+        const go = () => {
+          navigate(to, options);
+          // Going back restores the place by itself, and a filter replaces the address without moving.
+          if (!options?.replace) window.scrollTo(0, 0);
+        };
+        if (isHere || options?.replace) {
+          descent.current?.cancel();
+          go();
+        } else if (!descent.current?.take(to, go)) go();
       }}
     >
       <UnitsProvider>
@@ -108,6 +117,7 @@ export function App() {
             </Switch>
           </main>
           <LogNotice mayLeave={mayLeave} />
+          <Descent ref={descent} />
           <Footer />
         </LogProvider>
       </UnitsProvider>

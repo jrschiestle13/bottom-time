@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { breathe, rise } from "./bubbles";
+import { dipScene } from "./dip";
 import { hasAngelfishIn, schoolIn, swim, type Water, waterOf } from "./fish";
 import { Chances } from "./passing";
 import { Ripples } from "./ripples";
 import { play, type Scene } from "./stage";
+import { startOf } from "./Tally";
 
 /** The same "chance" every time. */
 const chance = () => {
@@ -135,6 +138,74 @@ describe("the large fish", () => {
   });
 });
 
+describe("the way into a dive", () => {
+  const dip = (isDown: boolean, isHalfway = false) => {
+    let time = 0;
+    let isDone = false;
+    const covered: number[] = [];
+    const scene = dipScene({
+      depthMeters: 18,
+      isDown,
+      isHalfway,
+      write: String,
+      onCovered: () => covered.push(time),
+      onDone: () => {
+        isDone = true;
+      },
+    });
+    scene.resize(390, 844);
+    while (!isDone && time < 5) {
+      time += FRAME;
+      scene.step(FRAME);
+    }
+    return { time, covered };
+  };
+
+  it.each([true, false])(
+    "changes the page once, halfway, while water covers it: down %s",
+    (isDown) => {
+      const { time, covered } = dip(isDown);
+      expect(time).toBeLessThan(1.3);
+      expect(covered).toHaveLength(1);
+      expect(covered[0]).toBeGreaterThan(0.3);
+      expect(covered[0]).toBeLessThan(0.7);
+    },
+  );
+
+  it("starts under water when the page has changed already", () => {
+    const { time, covered } = dip(true, true);
+    expect(covered).toEqual([FRAME]);
+    expect(time).toBeLessThan(0.7);
+  });
+});
+
+describe("bubbles", () => {
+  it.each([700, 120])("all rise to the number within two seconds, from %s px", (y) => {
+    const to = { x: 20, y: 100, width: 60 };
+    let bubbles = breathe({ x: 200, y, width: 120 }, to, chance());
+    expect(bubbles.length).toBeGreaterThan(10);
+    for (let time = 0; time < 2; time += FRAME) bubbles = rise(bubbles, to, FRAME);
+    expect(bubbles).toEqual([]);
+  });
+});
+
+describe("where bubbles start", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const to = { x: 20, y: 440, width: 60 };
+  it.each([
+    ["the button", { x: 20, y: 700, width: 120 }, 700],
+    [
+      "the foot of the window, if the number took the place of the button",
+      { x: 20, y: 427, width: 120 },
+      800,
+    ],
+    ["the foot of the window, if the button was out of view", undefined, 800],
+  ])("is %s", (_, from, y) => {
+    vi.stubGlobal("innerHeight", 800);
+    expect(startOf(from, to).y).toBe(y);
+  });
+});
+
 describe("what passes by", () => {
   /** How many of many visits have seen a large animal by then. */
   const seenBy = (minutes: number) => {
@@ -236,6 +307,7 @@ describe("a scene", () => {
     const { show, isPlaying, next, scene, stop } = open();
     expect(isPlaying()).toBe(false);
     show(true);
+    scene.draw.mockClear();
     next(performance.now() + 5000);
     expect(scene.draw).toHaveBeenCalledOnce();
     // No jump, however long the wait was.
@@ -250,6 +322,7 @@ describe("a scene", () => {
   it("is drawn again at once in a new size, which empties the canvas", () => {
     const { show, resize, scene } = open();
     show(true);
+    scene.draw.mockClear();
     resize();
     expect(scene.draw).toHaveBeenCalledOnce();
   });

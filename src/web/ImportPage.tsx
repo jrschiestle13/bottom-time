@@ -13,6 +13,7 @@ import { pack } from "./pack";
 import "./ImportPage.css";
 import { LoadProblem } from "./LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "./log";
+import { gain, Tally } from "./motion/Tally";
 import { forgetShared, readOnce, readShared } from "./offline";
 import { PlaceSuggestion } from "./PlaceSuggestion";
 import { UnitsSwitch, useUnits } from "./units";
@@ -100,6 +101,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
   const [over, setOver] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
   const pressed = useRef(false);
+  /** Gone once this page is left, even while it is still adding. */
+  const actions = useRef<HTMLDivElement>(null);
 
   // A file dropped beside the box would open in place of the app.
   useEffect(() => {
@@ -273,6 +276,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
       setBusy(false);
       return;
     }
+    let isAnyAdded = false;
     try {
       const packed = new Map<string, SavedDive>();
       const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
@@ -297,7 +301,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
         packed.delete(id);
         mark(id, { state: "updated", replaces });
       }
-      await addDives([...packed.values()], (sent, added) =>
+      await addDives([...packed.values()], (sent, added) => {
+        isAnyAdded ||= added.length > 0;
         setItems((all) =>
           all.map((item) => {
             if (added.includes(item.id)) return { ...item, state: "added" };
@@ -305,8 +310,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
             const isTaken = item.found && isByTime(item.found.source);
             return { ...item, state: "skipped", message: isTaken ? TAKEN : ALREADY };
           }),
-        ),
-      );
+        );
+      });
     } catch (error) {
       setFailure(messageOf(error));
       setBusy(false);
@@ -314,6 +319,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
       reload();
       return;
     }
+    if (dives && isAnyAdded && actions.current) gain(dives.length);
     await reload();
     setBusy(false);
   };
@@ -424,7 +430,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
               app doesn't show such details anywhere yet.
             </p>
           )}
-          <div className="import-actions">
+          {!busy && waiting.length === 0 && added > 0 && <Tally />}
+          <div className="import-actions" ref={actions}>
             {waiting.length > 0 || next ? (
               <button
                 type="button"
