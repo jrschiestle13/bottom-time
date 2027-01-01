@@ -38,12 +38,11 @@
 .photos-page select {
   min-height: var(--touch);
   padding-block: 0;
-  padding-left: 0;
+  padding-left: var(--field-edge);
   text-overflow: ellipsis;
-  border: 0;
   width: 100%;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--round-box);
   background: var(--bg);
   color: var(--ink);
   font: inherit;

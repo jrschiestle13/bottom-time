@@ -7,7 +7,11 @@
   --air: var(--bg);
   --ink: #06263c;
   --muted: #456674;
-  --line: #06263c;
+  --line: #06263c80;
+  /* Under a button, a group of choices or a chosen filter. */
+  --soft: #06263c1a;
+  /* The same over --bg, where a map is behind it. */
+  --soft-solid: #d6e4e3;
   --signal: #06263c;
   --on-signal: #eef9f6;
   --land: #38a9bd;
@@ -59,7 +63,15 @@
   --space-5: 48px;
 
   --gutter: 28px;
+  /* Inside a field, left and right. */
+  --field-edge: 12px;
   --touch: 44px;
+
+  /* Half as high as a button, so its ends are round. With two lines of words it is still a soft box. */
+  --round-button: calc(var(--touch) / 2);
+  --round-box: 14px;
+  --round-small: 8px;
+  --round-tiny: 4px;
 
   --drift: 400ms ease-out;
 }
@@ -67,6 +79,7 @@
 @media (max-width: 700px) {
   :root {
     --gutter: 16px;
+    --field-edge: 8px;
   }
 }
 
@@ -79,6 +92,8 @@
     --ink: #eefaf8;
     --muted: #9fbecb;
     --line: #eefaf85c;
+    --soft: #eefaf824;
+    --soft-solid: #273a48;
     --signal: #ffe45c;
     --on-signal: #061a2b;
     --land: #7fd3d2;
@@ -95,6 +110,7 @@
   --ink: #eefaf8;
   --muted: #9fbecb;
   --line: #eefaf85c;
+  --soft: #eefaf824;
   --signal: #ffe45c;
   --on-signal: #061a2b;
   --land: #7fd3d2;

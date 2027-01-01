@@ -376,8 +376,8 @@ function DiveForm({
           dives={others}
           onPick={pickOne}
         />
-        {text("place", "Island, town or area")}
-        {text("country", "Country")}
+        {text("place", "Island, town or area", { className: "field-wide-on-phone" })}
+        {text("country", "Country", { className: "field-wide-on-phone" })}
         <fieldset className="field-date">
           <legend className="visually-hidden">Date</legend>
           {text("year", "Year", { inputMode: "numeric" })}

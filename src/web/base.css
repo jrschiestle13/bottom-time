@@ -36,9 +36,10 @@ a {
   justify-content: center;
   min-height: var(--touch);
   padding: 0 var(--space-3);
-  border: 1px solid var(--ink);
-  border-radius: 0;
-  background: transparent;
+  /* Seen only where a device replaces the colours with its own. */
+  border: 1px solid transparent;
+  border-radius: var(--round-button);
+  background: var(--soft);
   color: var(--ink);
   font: inherit;
   text-align: center;
@@ -52,7 +53,6 @@ a {
 }
 
 .button-main {
-  border-color: var(--signal);
   background: var(--signal);
   color: var(--on-signal);
 }
@@ -63,26 +63,33 @@ a {
   opacity: 0.7;
 }
 
-/* A few words to pick one from: the chosen one is in ink, the others are muted. */
+/* A few words to pick one from, on one soft ground: the chosen one stands out from it, in ink. */
 .choices {
   display: flex;
-  gap: var(--space-3);
+  width: fit-content;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: var(--round-button);
+  background: var(--soft);
 }
 
 .choice {
+  min-width: var(--touch);
   min-height: var(--touch);
-  padding: 0;
-  border: 0;
+  padding: 0 var(--space-2);
+  /* The edge of the ground around it. */
+  border: 3px solid transparent;
+  border-radius: var(--round-button);
   background: none;
+  background-clip: padding-box;
   color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
 
 .choice[aria-pressed="true"] {
+  background-color: var(--bg);
   color: var(--ink);
   font-weight: 600;
 }
@@ -119,15 +126,17 @@ a {
 }
 
 .select select {
-  padding-right: var(--space-3);
+  /* The arrow and some room before it. */
+  padding-right: calc(var(--field-edge) + var(--space-2));
   appearance: none;
+  text-overflow: ellipsis;
 }
 
 .select::after {
   content: "▾";
   position: absolute;
   top: 50%;
-  right: 0;
+  right: var(--field-edge);
   translate: 0 -50%;
   pointer-events: none;
 }

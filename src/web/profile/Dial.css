@@ -13,6 +13,7 @@
 }
 
 .dial line {
+  stroke-linecap: round;
   stroke-width: 1.5;
 }
 
@@ -31,7 +32,6 @@
 }
 
 .dial-route line {
-  stroke-linecap: round;
   stroke-width: 2;
 }
 

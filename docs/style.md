@@ -1,7 +1,7 @@
 # Style
 
 **Fathom**, chosen by the owner in December 2026: colour means depth, and type is huge. A well-made
-instrument, not a beach shop.
+instrument, not a beach shop. In January 2027 the owner asked for soft, round shapes in place of blocky ones.
 
 Values live in `src/web/tokens.css`. Components use those variables for every colour, size and space,
 never raw values. (`index.html` repeats the two page colours for the browser's own bar, and `manifest.webmanifest` the dark one.)
@@ -12,8 +12,8 @@ These are the approved mock-ups, on made-up dives. Take the layout and the feel 
 picture and a rule below disagree, the rule wins.** Known differences:
 
 - The header has only the name, from before there was a logo.
-- "Add dive" is drawn too short, and the slider too thin and rounded, for the touch and corner rules.
-- "Send to SSI" is drawn as a solid block. It is a secondary button, so it gets an outline.
+- They are from before the corners were round: buttons, fields, pictures, columns and bars are drawn square.
+- "Add dive" is drawn too short for the touch rule, and "Send to SSI" as the main button, which it isn't.
 - The dial's deepest blues are brighter in the app: the drawn ones were too faint on black.
 - The live depth is drawn over the profile. It goes under it, where it never hides the water.
 
@@ -34,7 +34,9 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--air` | `--bg` of the page | the same | Above the water, also on the dark ground of a dive |
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
-| `--line` | `--ink` at 36% | `#06263c` | Rules |
+| `--line` | `--ink` at 36% | `--ink` at 50% | Rules, and the outline of a field |
+| `--soft` | `--ink` at 14% | `--ink` at 10% | Under a button that isn't the main one, a group of choices, and a chosen filter |
+| `--soft-solid` | `#273a48` | `#d6e4e3` | The same where a map is behind it |
 | `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, the flag of the boat, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe, and bubbles |
@@ -107,16 +109,24 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - Home screen: `apple-touch-icon.png`, the large logo at 180 px. `icon-192.png` and
   `icon-512.png` are the same, and `icon-maskable.png` has room around it for Android to cut. Render them again when it changes.
 - Page titles and running text: the name alone.
-- Always on its own dark square, in light and dark. Never redraw it in other colours.
+- Always on its own dark square, in light and dark, with its corners rounded by `--round-small` in the header. Never redraw it in other colours.
 
 ## Shape and layout
 
-- Square corners. Solid 1 px rules between rows. No cards, shadows, gradients or rounded pills. Two exceptions: the theme switch, and
+- Round corners, from the tokens below, on everything that can be pressed or typed in, and on pictures and instruments. What runs to the
+  edge of the window stays square there, except for the foot of a water column. Solid 1 px rules between rows. No cards, shadows or gradients. One exception:
   a dark glow around words that may have to lie on the water, so that they hide none of it.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
   that the rows of the dive list only become one line at 1000 px, where the names have room, as do the rows of the training page, and that the
   header is more tightly spaced up to 430 px, and its theme switch smaller up to 358 px, so that it stays on one line at the normal text size.
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--round-button` | half of `--touch` | Buttons, choices, search fields and the map's buttons: their ends are half circles |
+| `--round-box` | 14 px | Fields, pictures, the foot of a water column, names on the map |
+| `--round-small` | 8 px | A month of the calendar, bars, the logo in the header, and credits on the map |
+| `--round-tiny` | 4 px | A month on a phone, and small marks: half of it for a photo on the profile |
 
 | Token | Size | Use |
 | --- | --- | --- |
@@ -128,8 +138,11 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 ## States
 
-- **Main button:** solid `--signal`. One per screen. **Other buttons:** 1 px outline in `--ink`.
-- **Current page or filter:** `--ink` and weight 600, among others in `--muted`.
+- **Main button:** solid `--signal`. One per screen. **Other buttons:** filled with `--soft`, no outline. Over a map
+  it is `--soft-solid`.
+- **Current page or filter:** `--ink` and weight 600, among others in `--muted`. A filter also gets `--soft` under it.
+- **A few choices, such as Metric and Imperial:** together on one ground of `--soft`, where the chosen one has `--bg` under it. So none of
+  them looks like a button beside it.
 - **Nothing recorded:** a dashed outline, a dash, or "Not recorded" in words. Never zero. A section
   with nothing in it isn't shown.
 - **Loading:** the page's rules and headings at once, with the values left blank. No spinner.
@@ -139,28 +152,29 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 ## Forms
 
-- A label above, a 1 px rule below, no box. The site name is typed at `--text-name`.
+- A label above a box with a 1 px outline in `--line` and nothing in it. That tells it from a button, which is filled and has no outline.
+  `--field-edge` is the room inside it, left and right: 12 px, or 8 px on a phone. The site name is typed at `--text-name`.
 - Nothing is marked "optional", because everything is. The page says so once, at the top.
-- The unit is in the label. A hint or an error sits under the field; the rule of a field with an error is
+- The unit is in the label. A hint or an error sits under the field; the outline of a field with an error is
   thicker.
 - Several to pick from a list: the browser's own checkboxes, ticked in `--signal`, each row at least `--touch` high.
 
 ## The instruments
 
-- **Water columns:** each dive hangs from the surface, as deep as it went.
+- **Water columns:** each dive hangs from the surface, as deep as it went, with round corners at its foot.
 - **Profile:** water coloured by depth above a black seabed, full width, with the live depth under it, where
   it never hides the water. A safety stop is a line on the seabed under it. Its name is under the line. On a phone it hangs lower, clear of the water.
-  A photo is a small square in `--ink` with a ring in the deep colour, at the depth where it was taken. The nearest one is shown under the
+  A photo is a small, nearly square mark in `--ink` with a ring in the deep colour, at the depth where it was taken. The nearest one is shown under the
   slider, below its moment, so that pictures never hide the water.
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
-- **Calendar of training:** a row for each year and a square for each month, in the colour of its deepest dive with the depth in
+- **Calendar of training:** a row for each year and a rounded square for each month, in the colour of its deepest dive with the depth in
   it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line under the number, inside the square, says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
 - **Theme switch:** a slide switch in the header of every page, as high as the button beside it. Its knob is the sun, over a day dive, or the
   moon, over a night dive. Press it or slide it: the knob stays under the finger, and crosses from a third of the way on.
   Then the diver swims the other way, turning on a torch at night. It takes about a second, and the
-  page itself changes at once. It is round where the rest is square, so that it reads as a switch.
+  page itself changes at once.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned
   down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still

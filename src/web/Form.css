@@ -34,7 +34,8 @@
 .field-date {
   display: grid;
   grid-column: span 2;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The name of a month is the longest. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -63,10 +64,9 @@
   width: 100%;
   min-height: var(--touch);
   padding-block: var(--space-1);
-  padding-left: 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  padding-left: var(--field-edge);
+  border: 1px solid var(--line);
+  border-radius: var(--round-box);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -74,7 +74,7 @@
 
 .field input,
 .field textarea {
-  padding-right: 0;
+  padding-right: var(--field-edge);
 }
 
 .field select option {
@@ -91,7 +91,7 @@
 }
 
 .field [aria-invalid="true"] {
-  border-bottom: 3px solid var(--ink);
+  border: 3px solid var(--ink);
 }
 
 .field-name textarea {
@@ -189,6 +189,20 @@
 @media (max-width: 700px) {
   .fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-2);
+  }
+
+  .field-date {
+    gap: var(--space-2);
+  }
+
+  .field-wide-on-phone {
+    grid-column: 1 / -1;
+  }
+
+  /* Mostly on a line of its own. */
+  .form-top > .choices {
+    margin-left: 0;
   }
 
   .form-actions .button {

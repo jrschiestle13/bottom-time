@@ -138,10 +138,18 @@
   width: var(--touch);
   height: var(--touch);
   padding: var(--space-2);
-  border: 1px solid var(--ink);
-  background: var(--bg);
+  border: 1px solid transparent;
+  border-radius: var(--round-button);
+  background: var(--soft-solid);
   color: inherit;
   cursor: pointer;
+}
+
+/* It runs off the window on the right. On a phone, and when large, it does so on every side. */
+@media (min-width: 701px) {
+  .globe-page:not(.globe-large) .globe-map {
+    border-radius: var(--round-box) 0 0 var(--round-box);
+  }
 }
 
 /* Without a line of text to stand on, which larger text would move. */
@@ -152,6 +160,8 @@
 .globe-size path {
   fill: none;
   stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke-width: 2;
 }
 
