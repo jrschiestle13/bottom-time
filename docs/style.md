@@ -158,7 +158,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line under the number, inside the square, says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
 - **Theme switch:** a slide switch in the header of every page, as high as the button beside it. Its knob is the sun, over a day dive, or the
-  moon, over a night dive. Press it or slide it: the knob crosses and the diver swims the other way, turning on a torch at night. It takes about a second, and the
+  moon, over a night dive. Press it or slide it: the knob stays under the finger, and crosses from a third of the way on.
+  Then the diver swims the other way, turning on a torch at night. It takes about a second, and the
   page itself changes at once. It is round where the rest is square, so that it reads as a switch.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned

@@ -228,6 +228,8 @@ describe("the theme", () => {
   it("slides to the side it is moved to, and the click that ends it changes nothing", () => {
     open("/dives");
     const night = screen.getByRole("switch", { name: "Dark mode" });
+    // There are no pointers to capture here.
+    night.setPointerCapture = () => {};
     const slide = (from: number, to: number) => {
       fireEvent.pointerDown(night, { clientX: from });
       fireEvent.pointerMove(night, { clientX: to });
@@ -237,6 +239,9 @@ describe("the theme", () => {
     slide(10, 50);
     expect(shown()).toBe("dark");
     slide(10, 50);
+    expect(shown()).toBe("dark");
+    // Not far enough, so it goes back.
+    slide(50, 42);
     expect(shown()).toBe("dark");
     slide(50, 10);
     expect(shown()).toBe("light");

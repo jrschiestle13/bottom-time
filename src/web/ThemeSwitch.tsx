@@ -2,23 +2,36 @@ import { type PointerEvent, useRef } from "react";
 import "./ThemeSwitch.css";
 import { chooseTheme, useTheme } from "./theme";
 
-/** How far a finger or the mouse moves, in pixels, before it slides the switch. */
-const SLIDE = 8;
+/** How far the knob goes, in the units of the drawing. */
+const WAY = 36;
+/** Less than this, in pixels, is a press. */
+const SLIDE = 5;
 
 /** A day dive in light, a night dive in dark. The knob is the sun and then the moon, and the diver has a torch at night. */
 export function ThemeSwitch() {
   const isDark = useTheme() === "dark";
+  const knob = useRef<SVGGElement>(null);
   const from = useRef<number>(undefined);
   const hasSlid = useRef(false);
 
-  const slide = ({ clientX }: PointerEvent) => {
-    if (from.current === undefined || Math.abs(clientX - from.current) < SLIDE) return;
-    chooseTheme(clientX > from.current ? "dark" : "light");
-    from.current = undefined;
-    hasSlid.current = true;
+  /** Keeps the knob under the finger, and returns how far it is from where it was. */
+  const follow = ({ clientX }: PointerEvent): number => {
+    const group = knob.current;
+    const width = group?.ownerSVGElement?.clientWidth;
+    if (!group || from.current === undefined) return 0;
+    const moved = clientX - from.current;
+    if (Math.abs(moved) >= SLIDE) hasSlid.current = true;
+    if (!hasSlid.current) return 0;
+    const start = isDark ? WAY : 0;
+    const now = Math.min(WAY, Math.max(0, start + (moved * 78) / (width || 78)));
+    group.style.transition = "none";
+    group.style.transform = `translateX(${now}px)`;
+    return Math.abs(now - start);
   };
+  /** From here the knob goes to its side by itself. */
   const letGo = () => {
     from.current = undefined;
+    knob.current?.removeAttribute("style");
   };
 
   return (
@@ -29,13 +42,18 @@ export function ThemeSwitch() {
       aria-checked={isDark}
       aria-label="Dark mode"
       title={isDark ? "Night dive: switch to light" : "Day dive: switch to dark"}
-      onPointerDown={({ clientX }) => {
-        from.current = clientX;
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        from.current = event.clientX;
         hasSlid.current = false;
       }}
-      onPointerMove={slide}
-      onPointerUp={letGo}
-      onPointerLeave={letGo}
+      onPointerMove={follow}
+      onPointerUp={(event) => {
+        const isFar = follow(event) > WAY / 3;
+        letGo();
+        if (isFar) chooseTheme(isDark ? "light" : "dark");
+      }}
       onPointerCancel={letGo}
       onClick={({ detail }) => {
         // The end of a slide with the mouse is a click too. One from the keyboard has no detail.
@@ -56,7 +74,7 @@ export function ThemeSwitch() {
             <rect x="8.5" y="18.8" width="6" height="2.2" rx="1" />
           </g>
         </g>
-        <g className="theme-knob">
+        <g ref={knob} className="theme-knob">
           <circle className="theme-disc" cx="21" cy="21" r="16" />
           <path
             className="theme-craters"
