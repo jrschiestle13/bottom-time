@@ -139,7 +139,7 @@ a.training-name {
   position: absolute;
   inset: auto 4px 4px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--round-tiny);
   background: var(--signal);
   box-shadow: 0 0 0 2px var(--bg);
 }
@@ -195,7 +195,7 @@ a.training-name {
   position: relative;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
+  border-radius: var(--round-tiny);
 }
 
 .calendar-key .calendar-now::after {
@@ -340,7 +340,7 @@ a.training-name {
   overflow: hidden;
   height: 10px;
   border: 1px solid var(--ink);
-  border-radius: 5px;
+  border-radius: var(--round-small);
 }
 
 .progress > div > div {
@@ -454,7 +454,7 @@ a.training-name {
   }
 
   .calendar-month {
-    border-radius: 5px;
+    border-radius: var(--round-tiny);
     font-size: var(--text-small);
   }
 }

@@ -92,7 +92,7 @@
   width: 10px;
   height: 10px;
   border: 1px solid var(--bg);
-  border-radius: 2px;
+  border-radius: calc(var(--round-tiny) / 2);
   background: var(--ink);
   pointer-events: none;
   transform: translate(-50%, -50%);

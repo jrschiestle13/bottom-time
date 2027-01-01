@@ -35,7 +35,8 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `--ink` at 50% | Rules, and the outline of a field |
-| `--soft` | `--ink` at 14% | `--ink` at 10% | Under a button that isn't the main one, and under what is chosen |
+| `--soft` | `--ink` at 14% | `--ink` at 10% | Under a button that isn't the main one, a group of choices, and a chosen filter |
+| `--soft-solid` | `#273a48` | `#d6e4e3` | The same where a map is behind it |
 | `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, the flag of the boat, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe, and bubbles |
@@ -113,7 +114,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 ## Shape and layout
 
 - Round corners, from the tokens below, on everything that can be pressed or typed in, and on pictures and instruments. What runs to the
-  edge of the window stays square there. Solid 1 px rules between rows. No cards, shadows or gradients. One exception:
+  edge of the window stays square there, except for the foot of a water column. Solid 1 px rules between rows. No cards, shadows or gradients. One exception:
   a dark glow around words that may have to lie on the water, so that they hide none of it.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
@@ -124,7 +125,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 | --- | --- | --- |
 | `--round-button` | half of `--touch` | Buttons, choices, search fields and the map's buttons: their ends are half circles |
 | `--round-box` | 14 px | Fields, pictures, the foot of a water column, names on the map |
-| `--round-small` | 8 px | A month of the calendar (5 px on a phone), the logo in the header, and credits on the map |
+| `--round-small` | 8 px | A month of the calendar, bars, the logo in the header, and credits on the map |
+| `--round-tiny` | 4 px | A month on a phone, and small marks: half of it for a photo on the profile |
 
 | Token | Size | Use |
 | --- | --- | --- |
@@ -137,8 +139,10 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 ## States
 
 - **Main button:** solid `--signal`. One per screen. **Other buttons:** filled with `--soft`, no outline. Over a map
-  or picture, `--soft` lies on `--bg`, so that nothing shows through.
+  it is `--soft-solid`.
 - **Current page or filter:** `--ink` and weight 600, among others in `--muted`. A filter also gets `--soft` under it.
+- **A few choices, such as Metric and Imperial:** together on one ground of `--soft`, where the chosen one has `--bg` under it. So none of
+  them looks like a button beside it.
 - **Nothing recorded:** a dashed outline, a dash, or "Not recorded" in words. Never zero. A section
   with nothing in it isn't shown.
 - **Loading:** the page's rules and headings at once, with the values left blank. No spinner.

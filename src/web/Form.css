@@ -63,12 +63,18 @@
   display: block;
   width: 100%;
   min-height: var(--touch);
-  padding: var(--space-1) var(--space-2);
+  padding-block: var(--space-1);
+  padding-left: var(--field-edge);
   border: 1px solid var(--line);
   border-radius: var(--round-box);
   background: transparent;
   color: inherit;
   font: inherit;
+}
+
+.field input,
+.field textarea {
+  padding-right: var(--field-edge);
 }
 
 .field select option {
@@ -183,6 +189,15 @@
 @media (max-width: 700px) {
   .fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-2);
+  }
+
+  .field-date {
+    gap: var(--space-2);
+  }
+
+  .field-wide-on-phone {
+    grid-column: 1 / -1;
   }
 
   /* Mostly on a line of its own. */

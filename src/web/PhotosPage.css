@@ -38,7 +38,7 @@
 .photos-page select {
   min-height: var(--touch);
   padding-block: 0;
-  padding-left: var(--space-2);
+  padding-left: var(--field-edge);
   text-overflow: ellipsis;
   width: 100%;
   border: 1px solid var(--line);

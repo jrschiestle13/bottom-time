@@ -23,5 +23,5 @@
   --meter: calc(100cqw / var(--scale));
   width: calc(var(--depth) / var(--scale) * 100%);
   height: 14px;
-  border-radius: 7px;
+  border-radius: var(--round-small);
 }

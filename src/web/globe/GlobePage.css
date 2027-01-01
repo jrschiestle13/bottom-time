@@ -140,7 +140,7 @@
   padding: var(--space-2);
   border: 1px solid transparent;
   border-radius: var(--round-button);
-  background: linear-gradient(var(--soft), var(--soft)), var(--bg);
+  background: var(--soft-solid);
   color: inherit;
   cursor: pointer;
 }

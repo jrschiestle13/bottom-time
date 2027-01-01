@@ -85,10 +85,8 @@
 }
 
 .globe-map .maplibregl-ctrl-group {
-  overflow: hidden;
   border-radius: var(--round-button);
-  /* As a button, but solid, since the map is behind it. */
-  background: linear-gradient(var(--soft), var(--soft)), var(--bg);
+  background: var(--soft-solid);
   box-shadow: none;
 }
 
@@ -97,6 +95,19 @@
   height: var(--touch);
   border: 0;
   border-radius: 0;
+}
+
+/* So that the ring around the one with the focus follows the corners. */
+.globe-map .maplibregl-ctrl-group button:first-child:nth-child(1) {
+  border-radius: var(--round-button) var(--round-button) 0 0;
+}
+
+.globe-map .maplibregl-ctrl-group button:last-child:nth-last-child(1) {
+  border-radius: 0 0 var(--round-button) var(--round-button);
+}
+
+.globe-map .maplibregl-ctrl-group button:focus:focus-visible {
+  box-shadow: none;
 }
 
 .globe-map .maplibregl-ctrl-attrib {

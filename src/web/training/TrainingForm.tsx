@@ -206,7 +206,7 @@ function TrainingForm({
           />
         )}
         <div ref={agencyBox}>{text("agency", "Agency", { hint: "Such as PADI or SSI" })}</div>
-        {text("place", "Where")}
+        {text("place", "Where", { className: "field-wide-on-phone" })}
         <fieldset className="field-date">
           <legend className="visually-hidden">Date</legend>
           {text("year", "Year", { inputMode: "numeric" })}
@@ -222,6 +222,7 @@ function TrainingForm({
         {kind !== "goal" && (
           <SelectField
             label="Taught with"
+            className="field-wide-on-phone"
             options={[["dry", "Classroom work only"]]}
             empty="Dives"
             value={isDry ? "dry" : ""}

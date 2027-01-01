@@ -31,15 +31,23 @@
   margin-left: auto;
 }
 
-/* A line of its own. */
+/* A line of its own, too long for one ground, so only the chosen one has it. */
 .dives-filter {
   flex: 1 1 100%;
+  width: auto;
+  border-radius: 0;
+  background: none;
   flex-wrap: wrap;
   min-width: 0;
 }
 
 .dives-filter .choice {
   flex: none;
+  background-clip: border-box;
+}
+
+.dives-filter .choice[aria-pressed="true"] {
+  background-color: var(--soft);
 }
 
 .surface {
