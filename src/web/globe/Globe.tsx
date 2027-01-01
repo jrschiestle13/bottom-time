@@ -1,8 +1,10 @@
 import { type GeoJSONSource, type Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import type { Place, Position, Site } from "../../core/places";
+import { distanceKm, type Place, type Position, type Site } from "../../core/places";
 import { STILL } from "../motion/stage";
+import { Boat } from "./Boat";
 import { createMap, wholeGlobe } from "./map";
+import { seaRoute } from "./sea";
 import { SITES_FROM } from "./style";
 
 interface Props {
@@ -17,15 +19,30 @@ interface Props {
   onChoose: (place: Place, site?: Site) => void;
 }
 
-/** Goes to one site, or to where all positions are in view, as close as `maxZoom`. */
-function goTo(map: MapLibre, positions: Position[], maxZoom = 12) {
+/** A shorter way isn't worth a boat, in kilometres. */
+const SHORTEST_VOYAGE = 400;
+/** How long the map takes with a boat, in milliseconds. */
+const VOYAGE_MS = 6000;
+/** Slower at first than the map goes by itself, because the boat is seen only until it comes down to the place. */
+const voyageEasing = (time: number) => (time * time * (3 - 2 * time)) ** 1.3;
+
+/**
+ * Goes to one site, or to where all positions are in view, as close as `maxZoom`. Along with a boat, it goes by way
+ * of the whole globe.
+ */
+function goTo(map: MapLibre, positions: Position[], maxZoom = 12, withBoat = false) {
   const [first] = positions;
   if (!first) return;
   // The dives that open beside the larger map have just made it smaller.
   map.resize();
   const animate = !matchMedia(STILL).matches;
+  const flight = withBoat && {
+    minZoom: wholeGlobe(map.getContainer(), (first[1] + map.getCenter().lat) / 2),
+    duration: VOYAGE_MS,
+    easing: voyageEasing,
+  };
   if (positions.length === 1) {
-    map.flyTo({ center: first, zoom: Math.max(map.getZoom(), 11), animate });
+    map.flyTo({ center: first, zoom: Math.max(map.getZoom(), 11), animate, ...flight });
     return;
   }
   // Counted from the first one, so that sites on both sides of the date line stay together.
@@ -36,7 +53,7 @@ function goTo(map: MapLibre, positions: Position[], maxZoom = 12) {
       [Math.min(...longitudes), Math.min(...latitudes)],
       [Math.max(...longitudes), Math.max(...latitudes)],
     ],
-    { padding: 70, maxZoom, animate },
+    { padding: 70, maxZoom, animate, ...flight },
   );
 }
 
@@ -114,6 +131,11 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
   // Goes to what was chosen, and back out to the whole globe when nothing is.
   const site = target?.sites.find(({ key }) => key === chosenSite);
   const seen = JSON.stringify(site ? [site.position] : target?.sites.map((one) => one.position));
+  /** As far as the dives say. A lake near the coast looks like the coast from far away. */
+  const isLake = (site ?? target)?.dives.every(({ waterType }) => waterType === "fresh") ?? false;
+  /** Where the boat is, or will be in a moment. At first that is where the globe opens. */
+  const port = useRef(start.current);
+  const [route, setRoute] = useState<Position[]>();
   const before = useRef<{ seen: string | undefined; large: boolean }>({ seen: undefined, large });
   useEffect(() => {
     if (!map) return;
@@ -124,13 +146,22 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
     if (seen) {
       // Routes that are there already were in view as a whole.
       if (same && tracks.length > 0) goTo(map, tracks.flat(), 16);
-      else goTo(map, JSON.parse(seen));
+      else {
+        const positions: Position[] = JSON.parse(seen);
+        if (same) return goTo(map, positions);
+        const [from, to] = [port.current, isLake ? undefined : positions[0]];
+        port.current = to;
+        const isFar = from && to && distanceKm(from, to) > SHORTEST_VOYAGE;
+        const way = isFar && !matchMedia(STILL).matches ? seaRoute(from, to) : undefined;
+        setRoute(way);
+        goTo(map, positions, 12, way !== undefined);
+      }
       return;
     }
     const { lng, lat } = map.getCenter();
     const animate = !matchMedia(STILL).matches;
     map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
-  }, [map, seen, large, tracks]);
+  }, [map, seen, large, tracks, isLake]);
 
   useEffect(() => {
     if (!map) return;
@@ -147,5 +178,19 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
     };
   }, [map, tracks]);
 
-  return <div ref={box} className="globe-map" data-routes={tracks.length > 0} />;
+  return (
+    <>
+      <div ref={box} className="globe-map" data-routes={tracks.length > 0} />
+      {map && route && (
+        <Boat
+          map={map}
+          route={route}
+          onMove={(position) => {
+            port.current = position;
+          }}
+          onDone={() => setRoute(undefined)}
+        />
+      )}
+    </>
+  );
 }

@@ -34,7 +34,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
-| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, and this month and certifications on the calendar |
+| `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, the flag of the boat, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe, and bubbles |
 | `--shade` | `#0c2b43` | `#c8e2e0` | What passes by behind the globe page |
@@ -184,10 +184,16 @@ readers don't hear of what moves. They stop when out of sight.
 - **Passing visitor:** a turtle, ray or shark, seen from above in `--shade`, glides by behind the globe page and all its text. It
   comes on one visit in ten. After that there is a one in four chance for each minute that the page is in view. A few small fish cross about once a minute.
 
+- **The dive boat:** when another place is chosen, a boat sails there while the globe turns. The boat and its wake are drawn in dots
+  like the land, in `--ink` with a flag in `--signal`. It keeps to the sea, and fades as the dots do when the map comes close. There is no
+  boat to a lake, unless it is close to the coast and not recorded as fresh water, and none to a place less than 400 km away. The map takes 6 s with it. It can be moved meanwhile,
+  and then the boat goes on by itself.
+
 ![The waterline on the dives page](design/motion-waterline.webp)
 ![Life in the water of a profile](design/motion-fish.webp)
 ![Down into a dive](design/motion-descent.webp)
 ![Bubbles after saving a dive](design/motion-bubbles.webp)
+![The dive boat on its way](design/motion-boat.webp)
 ![A ray behind the globe page](design/motion-visitor.webp)
 
 ## Words
