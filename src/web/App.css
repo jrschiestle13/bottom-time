@@ -54,7 +54,7 @@
 }
 
 /* So that everything fits on one line on the narrowest phones. */
-@media (max-width: 380px) {
+@media (max-width: 410px) {
   .header,
   .header nav {
     gap: var(--space-1);

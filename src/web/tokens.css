@@ -1,6 +1,6 @@
 /* The values behind docs/style.md. Change both together, and --bg in index.html too. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --bg: #eef9f6;
   --ink: #06263c;
@@ -25,6 +25,8 @@
   --depth-5: #0b355a;
   --on-shallow: #06263c;
   --on-deep: #ffffff;
+  /* The sun, and a torch at night. */
+  --sun: #ffe45c;
   /* Brighter, for thin marks on a dark ground. */
   --depth-3-thin: #2497bd;
   --depth-4-thin: #1f80b3;
@@ -66,8 +68,11 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/* theme.ts says which one it is. Paper is always light. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
     --bg: #061a2b;
     --ink: #eefaf8;
     --muted: #9fbecb;

@@ -7,9 +7,12 @@ import { PICKING } from "../core/google-photos";
 import { App } from "./App";
 import { answerHere } from "./google";
 import { isInstalled } from "./offline";
+import { followTheme } from "./theme";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
+
+followTheme();
 
 // The small window that goes to Google and back shows no log.
 if (window.location.pathname === PICKING) answerHere(root);

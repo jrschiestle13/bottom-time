@@ -1,0 +1,95 @@
+.theme-switch {
+  --swim: 900ms ease-in-out;
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.theme-switch svg {
+  box-sizing: content-box;
+  border: 1px solid var(--ink);
+}
+
+.theme-sun {
+  fill: var(--sun);
+  stroke: var(--on-shallow);
+  transition: transform var(--swim);
+}
+
+.theme-moon {
+  fill: var(--ink);
+  transform: translateY(20px);
+  transition: transform var(--swim);
+}
+
+.theme-water {
+  fill: var(--depth-1);
+  transition:
+    fill var(--swim),
+    transform var(--swim);
+}
+
+.theme-rays {
+  fill: var(--depth-0);
+  transition: opacity var(--drift);
+}
+
+.theme-diver {
+  fill: var(--on-shallow);
+  transition:
+    fill var(--swim),
+    transform var(--swim);
+}
+
+.theme-beam {
+  fill: var(--sun);
+  opacity: 0;
+  transition: opacity var(--drift);
+}
+
+/* The sun goes down behind the water as the moon comes up. */
+.theme-switch[aria-checked="true"] {
+  .theme-sun {
+    transform: translateY(20px);
+  }
+
+  .theme-moon {
+    transform: none;
+  }
+
+  .theme-water {
+    fill: var(--depth-4);
+    transform: translateX(20px);
+  }
+
+  .theme-rays {
+    opacity: 0;
+  }
+
+  .theme-diver {
+    fill: var(--ink);
+    transform: translateX(19px);
+  }
+
+  /* Only once the diver is there. */
+  .theme-beam {
+    opacity: 1;
+    transition-delay: 700ms;
+  }
+}
+
+/* Smaller on the narrowest phones, where the header has to stay on one line. */
+@media (max-width: 340px) {
+  .theme-switch svg {
+    width: 42px;
+    height: 22.4px;
+  }
+
+  .header .theme-switch + .button {
+    padding-inline: var(--space-1);
+  }
+}

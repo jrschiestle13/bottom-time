@@ -110,8 +110,6 @@
   color: inherit;
 }
 
-@media (prefers-color-scheme: dark) {
-  .globe-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
-    filter: invert(1);
-  }
+[data-theme="dark"] .globe-map .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
 }

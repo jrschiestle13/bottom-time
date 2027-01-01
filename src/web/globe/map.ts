@@ -2,12 +2,11 @@ import { Map as MapLibre, NavigationControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Position } from "../../core/places";
+import { currentTheme, onThemeChange } from "../theme";
 import "./Globe.css";
 import { mapStyle } from "./style";
 
 setWorkerUrl(workerUrl);
-
-const DARK = "(prefers-color-scheme: dark)";
 
 /** The zoom at which the whole globe is just inside the box. */
 export function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number): number {
@@ -19,8 +18,8 @@ export function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude:
 /** A map in the app's style that follows the theme. Without a zoom level it shows the whole globe. */
 export function createMap(box: HTMLElement, center: Position, zoom?: number): MapLibre {
   const colours = getComputedStyle(box);
-  const theme = matchMedia(DARK);
-  const style = () => mapStyle(theme.matches, (name) => colours.getPropertyValue(name).trim());
+  const style = () =>
+    mapStyle(currentTheme() === "dark", (name) => colours.getPropertyValue(name).trim());
   const map = new MapLibre({
     container: box,
     style: style(),
@@ -36,8 +35,9 @@ export function createMap(box: HTMLElement, center: Position, zoom?: number): Ma
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new NavigationControl({ showCompass: false }), "top-left");
-  const restyle = () => map.setStyle(style());
-  theme.addEventListener("change", restyle);
-  map.on("remove", () => theme.removeEventListener("change", restyle));
+  map.on(
+    "remove",
+    onThemeChange(() => map.setStyle(style())),
+  );
   return map;
 }

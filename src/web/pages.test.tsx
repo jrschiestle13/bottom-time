@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import {
+  act,
   cleanup,
   configure,
   fireEvent,
@@ -26,6 +27,7 @@ import type { Photos, Places, Training } from "./api";
 import { fakeCaches } from "./fake-caches";
 import * as packing from "./pack";
 import * as pictures from "./pictures";
+import { followTheme } from "./theme";
 
 // A busy computer can take longer than the usual second.
 configure({ asyncUtilTimeout: 3000 });
@@ -181,6 +183,57 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the theme", () => {
+  let deviceIsDark: boolean;
+  let deviceChanged: () => void;
+  const shown = () => document.documentElement.dataset.theme;
+  const setDevice = (isDark: boolean) => {
+    deviceIsDark = isDark;
+    act(() => deviceChanged());
+  };
+
+  beforeEach(() => {
+    deviceIsDark = false;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(prefers-color-scheme: dark)" && deviceIsDark,
+      addEventListener: (_: string, listener: () => void) => {
+        if (query === "(prefers-color-scheme: dark)") deviceChanged = listener;
+      },
+      removeEventListener: () => {},
+    }));
+    followTheme();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem("theme");
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("follows the device until another one is chosen", async () => {
+    const user = open("/dives");
+    const night = screen.getByRole("switch", { name: "Dark mode", checked: false });
+    setDevice(true);
+    expect(night.getAttribute("aria-checked")).toBe("true");
+    setDevice(false);
+    await user.click(night);
+    expect(shown()).toBe("dark");
+    expect(localStorage.getItem("theme")).toBe("dark");
+    setDevice(true);
+    setDevice(false);
+    expect(shown()).toBe("dark");
+  });
+
+  it("follows the device again once both are the same", async () => {
+    const user = open("/dives");
+    const night = screen.getByRole("switch", { name: "Dark mode" });
+    await user.click(night);
+    await user.click(night);
+    expect(localStorage.getItem("theme")).toBeNull();
+    setDevice(true);
+    expect(shown()).toBe("dark");
+  });
 });
 
 describe("adding a dive", () => {

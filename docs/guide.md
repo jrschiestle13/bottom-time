@@ -6,6 +6,7 @@ What Bottom Time does, page by page. Everything in the pictures is made up. To g
 **Nothing has to be filled in.** "Somewhere warm, 2009" is a dive too. What you don't know stays empty, and shows as
 empty.
 
+- [Day and night](#day-and-night)
 - [The globe](#the-globe)
 - [Your dives](#your-dives)
 - [One dive](#one-dive)
@@ -18,6 +19,15 @@ empty.
 - [Send a dive to SSI](#send-a-dive-to-ssi)
 - [Backup](#backup)
 - [What others can see](#what-others-can-see)
+
+## Day and night
+
+The app is light or dark, as your device is. The small window on the water at the top of every page changes that: a day dive is
+light, a night dive is dark. Press it to switch.
+
+![The switch in light, with the sun over a diver, and in dark, with a moon and the diver's torch](guide/theme-switch.webp)
+
+What you choose stays on this device. Switch back to what the device has, and the app follows the device again.
 
 ## The globe
 

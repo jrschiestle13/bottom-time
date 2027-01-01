@@ -3,12 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#eef9f6" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#061a2b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef9f6" data-for="light" />
+    <meta name="theme-color" content="#061a2b" data-for="dark" media="not all" />
     <link rel="icon" href="/logo-small.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- With the login, which it is behind like everything else. -->
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <!-- Before anything is drawn, so that the other theme never flashes by. src/web/theme.ts takes it from there. -->
+    <script>
+      document.documentElement.dataset.theme =
+        localStorage.getItem("theme") ??
+        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    </script>
     <title>Bottom Time</title>
   </head>
   <body>
