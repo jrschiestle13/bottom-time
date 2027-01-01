@@ -7,12 +7,14 @@ import type { Placed } from "../core/photo-times";
 import { countPhotos, type Photo, photosOf } from "../core/photos";
 import { idsOf } from "../core/places";
 import { format } from "../core/units";
-import { pictureAt } from "./api";
+import { NotGiven, pictureAt } from "./api";
 import type { PageProps } from "./DiveForm";
 import "./DivePhotos.css";
+import { GooglePhotos } from "./GooglePhotos";
 import { messageOf, useLog } from "./log";
 import { PhotoAnimals } from "./PhotoAnimals";
-import { PICTURES, prepare } from "./pictures";
+import { type Choice, PICTURES, prepare } from "./pictures";
+import { andSay, useTurns } from "./turns";
 import { useUnits } from "./units";
 
 interface Shown {
@@ -28,7 +30,9 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
   const { photos: all, canKeepPhotos, addPhoto } = useLog();
   const photos = photosOf(dive, all);
   const [message, setMessage] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  /** Shown instead of the message, so that what is said meanwhile isn't lost. */
+  const [progress, setProgress] = useState<string>();
+  const busy = progress !== undefined;
   const isHere = useRef(false);
   useEffect(() => {
     isHere.current = true;
@@ -38,22 +42,28 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     };
   }, [setUnsaved]);
 
-  if (!canKeepPhotos && photos.length === 0) return null;
-
-  const add = async (files: File[]) => {
-    setBusy(true);
+  const add = async (files: Choice[], hasWaited: boolean) => {
+    if (!hasWaited) setMessage(undefined);
     setUnsaved("Leave while photos are being added? Those not reached yet won't be.");
     const [already, unread]: [string[], string[]] = [[], []];
+    const missing: string[] = [];
     const known = new Set(all.map(({ id }) => id));
     let added = 0;
     let stopped: string | undefined;
     try {
       for (const [index, file] of files.entries()) {
         if (!isHere.current) return;
-        setMessage(`Adding ${index + 1} of ${files.length}…`);
-        const ready = await prepare(file);
+        setProgress(`Adding ${index + 1} of ${files.length}…`);
+        const ready =
+          file.id && known.has(file.id)
+            ? "already"
+            : await file.open().catch((error) => {
+                if (error instanceof NotGiven) return "missing" as const;
+                throw error;
+              });
         if (!ready) unread.push(file.name);
-        else if (known.has(ready.photo.id)) already.push(file.name);
+        else if (ready === "missing") missing.push(file.name);
+        else if (ready === "already" || known.has(ready.photo.id)) already.push(file.name);
         else {
           await addPhoto(dive.id, ready);
           known.add(ready.photo.id);
@@ -65,18 +75,21 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     }
     if (!isHere.current) return;
     setMessage(
-      [
+      andSay([
         added > 0 && `Added ${countPhotos(added)}.`,
         already.length > 0 && `In your log already: ${already.join(", ")}.`,
         unread.length > 0 && `Can't be opened as a photo: ${unread.join(", ")}.`,
+        missing.length > 0 &&
+          `Couldn't be fetched from Google Photos: ${missing.join(", ")}. Try again.`,
         stopped,
-      ]
-        .filter(Boolean)
-        .join(" "),
+      ]),
     );
-    setBusy(false);
+    setProgress(undefined);
     setUnsaved(undefined);
   };
+
+  const choose = useTurns(busy, add);
+  if (!canKeepPhotos && photos.length === 0) return null;
 
   return (
     <section className="photos">
@@ -84,15 +97,18 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
       <Grid photos={photos} {...shown} />
       {canKeepPhotos && (
         <div className="photos-add">
-          <PhotoChooser busy={busy} onChoose={add}>
+          <PhotoChooser busy={busy} onChoose={choose}>
             Add photos
           </PhotoChooser>
-          <p role="status">{message}</p>
+          <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
+          <p role="status">{progress ?? message}</p>
         </div>
       )}
     </section>
   );
 }
+
+const fromFile = (file: File): Choice => ({ name: file.name, open: () => prepare(file) });
 
 /** The button that asks for photos on this device. */
 export function PhotoChooser({
@@ -103,7 +119,7 @@ export function PhotoChooser({
 }: {
   busy: boolean;
   isMain?: boolean;
-  onChoose: (files: File[]) => void;
+  onChoose: (files: Choice[]) => void;
   children: string;
 }) {
   const chooser = useRef<HTMLInputElement>(null);
@@ -128,7 +144,7 @@ export function PhotoChooser({
           const files = [...(event.target.files ?? [])];
           // So that choosing the same ones again counts as a change.
           event.target.value = "";
-          if (files.length > 0) onChoose(files);
+          if (files.length > 0) onChoose(files.map(fromFile));
         }}
       />
     </>

@@ -171,7 +171,8 @@ copied. Its two pictures are in R2.
   country alone doesn't tell (`src/core/site-photo.ts`). 1 km is more than for one site on the map, because the name has to be the same here too. It goes with that dive, since a site isn't a record of its own, and stays with it when the site of
   that dive is changed.
 - **The id comes from the content of the file**, so adding the same photo twice does nothing. A reference photo has a random one, since
-  two sites can have the same.
+  two sites can have the same. One from Google Photos has it from Google's own id for
+  it, so that it is known again before it is fetched. Google leaves the position out of the file, so its content wouldn't match the original's anyway.
 - **The pictures of a photo never change.** They can only be added and deleted. What can change is which animals it is tagged with, and of which it is the favourite.
 - **`animals` has names, as the dive has them under Seen** (`src/core/animals.ts`). What was seen is up to the dive, so tagging another
   animal adds it there first, and a tag counts only while the dive that has the photo lists that animal. If its name is corrected there, the photo

@@ -144,12 +144,14 @@ is run by hand or by the build, apart from the app, and `data/` what ships with 
 | `GET /api/places` | The names that the diver gave places, and their version |
 | `PUT /api/places` | Replaces all of those. Body: `{ version, groups }`, where `0` stands for none saved yet |
 | `GET /api/training`, `PUT /api/training` | The same for certifications, plans and goals. Body: `{ version, entries }` |
-| `GET /api/photos` | What is known of every photo, and whether there is storage for them |
+| `GET /api/photos` | What is known of every photo, whether there is storage for them, and Google's client ID if there is one |
 | `PUT /api/photos/:id` | Saves a photo. Body: a line of JSON, the small picture and the large one. Does nothing if it is there |
 | `PUT /api/photos/:id/animals` | Replaces the animals that a photo is tagged with. Body: `{ animals }`, a list of names |
 | `PUT /api/photos/:id/favourite` | Makes a photo the favourite of an animal in place of any other, or leaves the animal without one. Body: `{ animal, isFavourite }` |
 | `DELETE /api/photos/:id` | Deletes a photo for good. Body: `{}` |
 | `GET /api/photos/:id/small`, `…/large` | One of its pictures |
+| `POST /api/google-photos/key` | Turns Google's answer into a key for about an hour. Body: `{ code, verifier }` |
+| `POST /api/google-photos` | One photo that was picked there, as Google sends it. Body: `{ url, token }` |
 | `GET /api/sources/:id` | The files of one import: the original and its readings over time |
 | `PUT /api/sources/:id` | Puts what a file says now in place of what that import said. Body: `{ id, key, fields, files }`, with a new id, so that no device takes readings that it kept for the new ones, and an old copy of the log finds nothing to change. If another dive at the same time has the key, because their order in the file changed, the two swap keys |
 
@@ -201,6 +203,21 @@ an import can be previewed before anything is saved.
   credit. So it is sent what is in the field, which starts as the dive's own place, but only when the button is pressed.
 - Its rules want to know which app asks, so here the browser does send the app's address (as `Referer` and `Origin`).
 - **An answer moves the map, and no more.** The pin only counts at once if the answer is a single spot, not an area.
+
+### Google Photos
+
+- **Only what is picked.** Since 2025, Google lets no other app read someone's albums. Its
+  [Picker API](https://developers.google.com/photos/picker/guides/get-started-picker) shows Google's own window, and the app gets what was picked there.
+- **Optional.** Each deployment has a client of its own at Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), made in Google's Personal mode, which works only
+  for the account that made it and needs no review. Without both, there is no button.
+- **The permission** is asked for with OAuth's code flow and PKCE, as Google recommends. The Worker adds the secret. The key that comes back works for an hour, stays in the
+  memory of the page, and is never stored. There is no lasting one (refresh token), so nothing can reach the photos while nobody is there.
+- **Two windows.** Google's pages can't be in a frame. Its answer comes to `/google-photos`, which shows no log and passes it on through a `BroadcastChannel`, since
+  Google's pages may cut the tie between the windows. For the same reason the app can't tell that the window was closed, so there is a button to stop waiting.
+- **The pictures come by way of the Worker**, because Google doesn't promise that a page may read them. It sends the key only to `lh<number>.googleusercontent.com`,
+  follows no redirects and keeps nothing.
+- **The original is fetched**, which has the time by the camera's clock. Google's own time for a photo is in UTC, and doesn't say what the clock at the dive site
+  showed, so it isn't used. If the browser can't open the original, such as HEIC from an iPhone, the picture is Google's JPEG and the time still the original's.
 
 ### Wildlife
 

@@ -1,5 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CLIENT_ID } from "../src/core/google-photos.ts";
 import { findPhotoStorage } from "./photo-storage.ts";
 
 // Puts Bottom Time on one's own Cloudflare account: see docs/deploying.md.
@@ -23,11 +26,41 @@ if (wrong.length > 0) {
   process.exit(1);
 }
 
-/** The build runs a lot of code by others, and has no use for the key to the account. */
-const withoutToken = () => {
-  const { CLOUDFLARE_API_TOKEN: _, ...others } = process.env;
-  return others;
-};
+// The browser gets the ID, so it mustn't be mixed up with the secret.
+const { GOOGLE_CLIENT_ID: googleId = "", GOOGLE_CLIENT_SECRET: googleSecret = "" } = process.env;
+if ((googleId || googleSecret) && !(CLIENT_ID.test(googleId) && googleSecret)) {
+  console.error(
+    "Not deployed. GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together, and one is missing or not right. See docs/deploying.md.",
+  );
+  process.exit(1);
+}
+
+/** The build runs a lot of code by others, and has no use for the secrets. */
+const withoutSecrets = () => ({
+  ...process.env,
+  // Empty and not left out, or `cloudflare.config.ts` would fill them in again from `.env.local`.
+  CLOUDFLARE_API_TOKEN: "",
+  GOOGLE_CLIENT_SECRET: "",
+});
+
+/**
+ * Cloudflare's tool takes secrets only from a file. It is gone again when this ends, however it does. The ID goes the same
+ * way, since the tool would print a setting in the log, which anyone can read on GitHub.
+ */
+function secretsFile(): string[] {
+  if (!googleSecret) return [];
+  const folder = mkdtempSync(join(tmpdir(), "bottom-time-"));
+  process.on("exit", () => rmSync(folder, { recursive: true, force: true }));
+  // Stopping the deploy stops the tool, and then `run` ends this in the usual way.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => {});
+  const file = join(folder, "secrets.json");
+  writeFileSync(
+    file,
+    JSON.stringify({ GOOGLE_CLIENT_ID: googleId, GOOGLE_CLIENT_SECRET: googleSecret }),
+    { mode: 0o600 },
+  );
+  return ["--secrets-file", file];
+}
 
 const run = (problem: string, ...args: string[]) => {
   const { status } = spawnSync("npx", ["cf", ...args], {
@@ -36,7 +69,7 @@ const run = (problem: string, ...args: string[]) => {
     stdio: ["ignore", "inherit", "inherit"],
     // On Windows, npx is a script that only a shell can start.
     shell: process.platform === "win32",
-    env: args[0] === "build" ? withoutToken() : process.env,
+    env: args[0] === "build" ? withoutSecrets() : process.env,
   });
   if (status !== 0) {
     console.error(`\nStopped there. ${problem}`);
@@ -76,4 +109,9 @@ process.env.PHOTO_STORAGE = photos.kind === "ready" ? "on" : "";
 // database is ready for the new version.
 run(BEFORE, "build");
 run(BEFORE, "d1", "migrations", "apply", process.env.BOTTOM_TIME_DATABASE_ID ?? "");
-run("The new version may be online or not: run this again.", "deploy", "--prebuilt");
+run(
+  "The new version may be online or not: run this again.",
+  "deploy",
+  "--prebuilt",
+  ...secretsFile(),
+);

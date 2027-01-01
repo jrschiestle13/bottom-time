@@ -3,6 +3,7 @@ import { z } from "zod";
 import { animalKey } from "../core/animals";
 import { savedDiveSchema } from "../core/backup";
 import { versionSchema } from "../core/dive";
+import { answerSchema, pictureSchema } from "../core/google-photos";
 import { regroupSchema } from "../core/match";
 import { animalNamesSchema, MOST_PHOTO_BYTES, type PhotoSize, readPhoto } from "../core/photos";
 import { placeGroupsSchema } from "../core/place-groups";
@@ -19,6 +20,7 @@ import {
   updateDive,
 } from "./dives";
 import { getDocument, setDocument } from "./documents";
+import { clientOf, type GoogleEnv, getKey, getPicked } from "./google-photos";
 import { isLoggedIn, type LoginEnv } from "./login";
 import {
   addPhoto,
@@ -31,7 +33,7 @@ import {
   setFavourite,
 } from "./photos";
 
-export interface Env extends LoginEnv {
+export interface Env extends LoginEnv, GoogleEnv {
   DB: D1Database;
   /** Not every account has it: see docs/architecture.md. */
   PHOTOS?: R2Bucket;
@@ -131,7 +133,9 @@ async function routePhotos(request: Request, env: Env, path: string): Promise<Re
   const { DB, PHOTOS } = env;
   if (path === "") {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
-    return jsonText(`{"isOn":${PHOTOS !== undefined},"photos":${await listPhotos(DB)}}`);
+    const client = clientOf(env);
+    const google = client ? `"google":${JSON.stringify(client.id)},` : "";
+    return jsonText(`{"isOn":${PHOTOS !== undefined},${google}"photos":${await listPhotos(DB)}}`);
   }
   const [, id, part] = path.match(/^\/([\w-]{1,64})(?:\/(small|large|animals|favourite))?$/) ?? [];
   if (!id) throw new HttpError(404, "There is nothing here.");
@@ -186,7 +190,7 @@ async function tidy({ DB, PHOTOS }: Env) {
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const { pathname, origin } = new URL(request.url);
 
   if (pathname === "/api/dives") {
     if (request.method !== "GET") throw new HttpError(405, "That can't be done here.");
@@ -239,6 +243,31 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (/^\/api\/photos(\/|$)/.test(pathname)) {
     return routePhotos(request, env, pathname.slice("/api/photos".length));
+  }
+
+  if (/^\/api\/google-photos(\/key)?$/.test(pathname)) {
+    const client = clientOf(env);
+    if (!client) throw new HttpError(404, "There is nothing here.");
+    if (request.method !== "POST") throw new HttpError(405, "That can't be done here.");
+    if (pathname.endsWith("/key")) {
+      const key = await getKey(client, await readBody(request, answerSchema), origin);
+      if (!key) throw new HttpError(502, "Google Photos gave no access. Try again.");
+      return json(key);
+    }
+    const picture = await getPicked(await readBody(request, pictureSchema));
+    if (picture === "no more") {
+      throw new HttpError(503, "Google Photos gives no more photos for now.");
+    }
+    if (picture === "not this one") {
+      throw new HttpError(502, "Google Photos didn't give this photo.");
+    }
+    return new Response(picture, {
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+        ...PRIVATE,
+      },
+    });
   }
 
   const sourceId = pathname.match(/^\/api\/sources\/([\w-]+)$/)?.[1];

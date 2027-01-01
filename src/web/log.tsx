@@ -35,6 +35,8 @@ interface Log {
   photos: Photo[];
   /** Whether there is storage for more. */
   canKeepPhotos: boolean;
+  /** How Google knows this deployment, if it was set up to choose from Google Photos. */
+  googleClient: string | undefined;
   /** Whether the login has run out. */
   isLoggedOut: boolean;
   /** When these dives were loaded, if they are the copy on this device because the log can't be reached. */
@@ -249,6 +251,7 @@ export function LogProvider({ children }: { children: ReactNode }) {
       training: training.entries,
       photos: photos.photos,
       canKeepPhotos: photos.isOn,
+      googleClient: photos.google,
       problem,
       isLoggedOut,
       copyFrom,
