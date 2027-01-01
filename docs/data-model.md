@@ -1,6 +1,6 @@
 # Data model
 
-`src/core/dive.ts` has the fields that can be saved today, and `src/core/source.ts` how imports fill them in. This is where it is heading.
+`src/core/dive.ts` has the fields of a dive, and `src/core/source.ts` how imports fill them in. This says what they mean and why.
 
 ## A dive and its sources
 
@@ -264,7 +264,7 @@ All optional except the id.
 | Conditions   | visibility, current, waves, weather, water type, entry type                             |
 | Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
 | People       | buddies, guide, dive centre                                                             |
-| Subjective   | rating, notes, tags                                                                     |
+| Subjective   | rating, notes                                                                           |
 | Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
 | Media        | photos, or credited reference images, and a link to an album elsewhere                  |
 | Time series  | depth, temperature, tank pressure, no-deco time, and when safety stops began and ended  |

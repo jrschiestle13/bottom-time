@@ -2,6 +2,9 @@
 
 `dive-sites.ts` renews the database of dive sites: see [data/dive-sites](../data/dive-sites/README.md).
 
+`deploy.ts` is `npm run deploy`, with `photo-storage.ts`: see [Your own Bottom Time](../docs/deploying.md). `service-worker.ts` is part of
+the build.
+
 `sea-cells.ts` renews what the dive boat on the globe knows about the sea. How to run it is at its top.
 
 ## Get your dives out of SSI

@@ -203,7 +203,7 @@ The best place for the 277 is OpenDiving Commons, where others gain from them to
   - iNaturalist can be asked by position, but shows wildlife, mostly from the shore. Of 30 sites, 11 had nothing within 1 km.
 - **How wildlife uses it** (`src/core/animals.ts`): the browser asks iNaturalist only when the owner looks an
   animal up, and the species they pick is kept on every dive that has that name then. Pictures are shown straight
-  from iNaturalist's public store on Amazon, because keeping copies needs R2 (see architecture.md).
+  from iNaturalist's public store on Amazon, because keeping copies needs R2, which not everyone has (see architecture.md).
   Licences that forbid changes are left out, since small pictures are cropped.
 - Always show the credit, and mark the image as a reference photo so it is never mistaken for one
-  from the dive. Once there is somewhere to keep them, save a copy with author, licence and source link.
+  from the dive.

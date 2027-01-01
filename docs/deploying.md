@@ -8,7 +8,11 @@ else's copy, including the maintainer's, has anything to do with them.
 It fits in Cloudflare's free plans. Cloudflare does ask for payment details when you set up the login (step 2),
 even for the free plan, and says that it won't charge them. It takes about half an hour, mostly making accounts.
 
-> **What has been tried:** steps 2 and 3 and [deploying automatically](#deploying-automatically), once, in December 2026.
+Two things are optional, and can be added at any time: [storage for photos](#storage-for-photos), also at Cloudflare, and choosing photos from
+[Google Photos](#google-photos), which needs that storage.
+
+> **What has been tried:** steps 2 and 3, [deploying automatically](#deploying-automatically), [storage for photos](#storage-for-photos) and
+> [Google Photos](#google-photos), on one account, in December 2026 and January 2027.
 > Deploying from your own computer follows Cloudflare's documentation and is tested up to the upload, but nobody has put the app
 > online that way yet. If something is off, [an issue](https://github.com/jrschiestle13/bottom-time/issues) helps.
 
@@ -48,14 +52,14 @@ npm ci
 ## 3. Put a login in front, before there is anything behind it
 
 1. Go to **Workers & Pages** and find the card **Cloudflare Access** on the right, under **Account Details**. Turn on its
-   switch. (Cloudflare's own instructions call it "Protect all Workers".)
+   switch. (Cloudflare's own instructions call it "Protect all Workers", with a button **Enable Access**.)
 2. Choose **All traffic**, not "Previews only". This covers everything in your account. If you already have public
    Workers there, make each of those public again afterwards, under its **Access** tab.
 3. As the policy, choose **Cloudflare account**. That lets in the members of your account, which is only you.
    If there is an **Email domain** policy too, remove it: it lets in everyone with an address there.
    **Whoever you add to this policy or to your account later gets your whole log.** To let someone into another Worker,
    give that one an Access application of its own.
-4. Save it. The card no longer says "Not enabled".
+4. Save it, or choose **Apply Access**. The card no longer says "Not enabled".
 5. Go to **Zero Trust → Access controls → Applications**, edit the application this made, and copy the
    **Application Audience (AUD) Tag** under **Additional settings**. You need it in step 5.
 
@@ -112,6 +116,12 @@ Optional. Photos on dives go in R2, Cloudflare's storage for files, which is
 
 If it says "Without photos" instead, R2 is off or your token isn't allowed to use it.
 
+If your copy [deploys automatically](#deploying-automatically), give its token the permission **Workers R2 Storage: Edit** first, and choose
+**CI → Run workflow** on `main` for step 3.
+
+The app itself stops taking photos at 9 GB, before anything costs money. That counts only its own: other files in R2 on the same account use the
+same free amount.
+
 ## Google Photos
 
 Optional, and it needs the storage for photos above. It puts **Choose from Google Photos** next to the buttons that add photos. Google
@@ -138,7 +148,8 @@ If your copy [deploys automatically](#deploying-automatically), add the two as s
 **CI → Run workflow** on `main`.
 
 The secret goes to your Worker, where only it can read it. It gives nobody your photos without your login at Google, but keep it to yourself.
-To undo all this, delete the project at Google, take both lines out, and delete the two secrets under the Worker's **Settings** at Cloudflare.
+To undo all this, delete the project at Google, take both lines out of `.env.local` or both secrets out of GitHub, and delete the two secrets under the
+Worker's **Settings** at Cloudflare.
 
 ## Updating
 
@@ -172,6 +183,7 @@ for yours, **fork the repository** and give your fork credentials for your accou
    Under **Deployment branches**, limit it to `main`, before you add anything to it. Otherwise any branch could read the
    secrets.
 4. In that environment, add five secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and the three values from step 5.
+   For [Google Photos](#google-photos) there are two more.
    The account ID is on **Workers & Pages**, under **Account Details**.
    Not "variables": those show up in the logs, which anyone can read in a public fork.
 5. Under **Actions**, allow workflows to run. Then choose **CI → Run workflow** on `main`.
@@ -206,4 +218,5 @@ read, delete and add files in all storage there, which can cost money. Never put
   Those that were added since are no longer listed, but stay in the bucket without being counted towards the limit.
 
 To take it all down, save a backup of your dives and one of your photos, then delete the Worker, the database and, if there is one, the bucket
-`bottom-time-photos` in the Cloudflare dashboard.
+`bottom-time-photos` in the Cloudflare dashboard. If you made them, also delete the API token there and the project at Google. Switch the login off
+last, and only if nothing else in your account needs it.

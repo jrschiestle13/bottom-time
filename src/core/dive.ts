@@ -42,7 +42,7 @@ const speciesSchema = z.strictObject({
 export type Species = z.infer<typeof speciesSchema>;
 
 /**
- * What can be recorded about a dive. See docs/data-model.md for the full plan.
+ * What can be recorded about a dive. See docs/data-model.md.
  *
  * Every field is optional: a dive remembered only as "Belize, 2014"
  * is as valid as one with a full computer profile. Units are always metric;
