@@ -374,7 +374,7 @@ function CourseLink({ entry, isButton = false }: { entry: TrainingEntry; isButto
       href={link}
       target="_blank"
       rel="noreferrer"
-      className={isButton ? "button training-out" : "training-link"}
+      className={isButton ? "button button-out" : "training-link"}
       aria-label={`${nameOf(entry)}: ${spoken}, opens in a new tab`}
     >
       {where} <span aria-hidden="true">↗</span>

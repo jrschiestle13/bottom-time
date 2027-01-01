@@ -9,8 +9,8 @@ const dives: SavedDive[] = logbook.map(({ dive }, index) => ({
   version: index + 1,
   fields: {
     ...dive,
-    // The one field that no made-up dive has.
-    ...(index === 0 && { guide: "Made-up Guide" }),
+    // The fields that no made-up dive has.
+    ...(index === 0 && { guide: "Made-up Guide", albumLink: "https://photos.example/album" }),
     ...(index === 3 && { cleared: ["notes"], removedFromTanks: [["startBar"]] }),
   },
   sources:
@@ -61,9 +61,9 @@ describe("backup", () => {
     });
   });
 
-  it.each([1, 2, 3, 4, 5])("still reads version %i", (version) => {
+  it.each([1, 2, 3, 4, 5, 6])("still reads version %i", (version) => {
     const old = writeBackup(dives, [], [], new Date(0)).replace(
-      '"version": 6',
+      '"version": 7',
       `"version": ${version}`,
     );
     const { placeGroups: _, training: __, ...before } = JSON.parse(old);
@@ -92,7 +92,7 @@ describe("backup", () => {
       writeBackup([{ id: "a", version: 1e15, fields: {}, sources: [] }], [], [], new Date(0)),
       "dive 1",
     ],
-    ["a later version", '{"format":"bottom-time-backup","version":7}', "newer"],
+    ["a later version", '{"format":"bottom-time-backup","version":8}', "newer"],
     [
       "a dive that can't be right",
       writeBackup(

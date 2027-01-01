@@ -56,6 +56,7 @@ const FULL: DiveFields = {
   guide: "Someone else",
   diveCenter: "Made Up Divers",
   wildlife: [{ name: "Seahorse", species: { taxonId: 49106, latin: "Hippocampus" } }],
+  albumLink: "https://photos.example/album",
   rating: 5,
   notes: "Two\n\nparagraphs.",
 };
@@ -262,6 +263,28 @@ describe("the dive form", () => {
     });
   });
 
+  it("takes the link to an album as it is typed, and only to a web page", () => {
+    const typed = (link: string) => fromDraft(setText(empty(), "albumLink", link));
+    expect(fieldsOf(typed(" photos.example/album "))).toEqual({
+      albumLink: "https://photos.example/album",
+    });
+    expect(fieldsOf(typed(" "))).toEqual({});
+    for (const link of ["photos.example:8080/a?t=1:2", "http://nas:2283/share/a"]) {
+      expect(fieldsOf(typed(link)).albumLink).toMatch(/^https?:\/\/[pn]/);
+    }
+    const problem = { albumLink: expect.stringContaining("Use the whole link") };
+    for (const link of [
+      "javascript:alert(1)",
+      "my album",
+      "album",
+      "/album",
+      "https://a.example/my album",
+      `https://a.example/${"x".repeat(2000)}`,
+    ]) {
+      expect(errorsOf(typed(link))).toEqual(problem);
+    }
+  });
+
   it("carries over what stays the same on a trip, and nothing about the dive itself", () => {
     expect(sameTrip(FULL)).toEqual({
       date: FULL.date,
@@ -273,6 +296,7 @@ describe("the dive form", () => {
       buddies: FULL.buddies,
       guide: FULL.guide,
       diveCenter: FULL.diveCenter,
+      albumLink: FULL.albumLink,
     });
     expect(sameTrip({})).toEqual({});
   });

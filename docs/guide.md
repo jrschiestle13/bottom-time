@@ -91,13 +91,17 @@ search for its name. The first time, Google asks whether Bottom Time may see wha
 to it later have to be picked too. What you pick is copied and sorted like any other photo. The same photo added once from Google Photos and once from a file
 is there twice. The button is only there if your copy is [set up for it](deploying.md#google-photos).
 
+**Photo album**, under **More details** when you edit a dive, takes the link to an album, such as one in Google Photos: open the album there and copy the
+address from the browser. The dive then has a button **Open the album**. Nothing is copied from the album. That address only works for people who may see the
+album. A link made with **Share** may open it for anyone who has it, and your backups have the link too, so look after those.
+
 On a dive with a file from a dive computer, the photos taken during the dive are white squares on the depth chart. The one nearest to the
 moment you are looking at is shown below it; press it to see it large, with how deep you were. This goes by the camera's clock, so if that is a minute off, so is
 the photo. One without a time, or from before or after the dive, is only in the list of photos.
 
 ![Squares on the depth chart where photos were taken, and the nearest photo below](guide/dive-photos.webp)
 
-You only see all this if your copy has [storage for photos](deploying.md#storage-for-photos).
+You only see all this if your copy has [storage for photos](deploying.md#storage-for-photos), except for the album, which needs none.
 
 ## Add a dive
 
@@ -116,7 +120,7 @@ list of dives can show only those. Leave it open if you don't know: that isn't t
 
 **After saving,** Bottom Time looks for dives up to three days before or after at the same place. If they lack something you just
 entered, such as training, the weights or the buddies, it asks whether to fill it in for them too. What usually goes for a whole trip, such as training or the buddies, starts out ticked for all of them, and the
-place, weights, suit, tank, entry and guide only for dives of the same day. Untick what doesn't apply, open a
+place, weights, suit, tank, entry, guide and photo album only for dives of the same day. Untick what doesn't apply, open a
 field to pick its dives one by one, or choose **Not now**. What you typed for those dives never changes. SSI marks every dive as fun unless told otherwise, so those are
 listed for training too, but only changed if you tick them. **Fill in the dives around it**, on a dive, asks again later.
 
