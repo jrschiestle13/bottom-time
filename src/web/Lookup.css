@@ -14,10 +14,9 @@
   display: block;
   width: 100%;
   min-height: var(--touch);
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--round-button);
   background: transparent;
   color: inherit;
   font: inherit;

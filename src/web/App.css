@@ -22,6 +22,10 @@
   text-decoration: none;
 }
 
+.header-name img {
+  border-radius: var(--round-small);
+}
+
 .header nav {
   display: flex;
   gap: var(--space-3);

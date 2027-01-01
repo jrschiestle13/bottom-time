@@ -10,6 +10,7 @@
   aspect-ratio: 4 / 3;
   width: 100%;
   max-width: 640px;
+  border-radius: var(--round-box);
   object-fit: cover;
   margin: 0;
 }

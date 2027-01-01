@@ -39,7 +39,8 @@
   top: 50%;
   left: calc(50% + var(--space-2));
   display: none;
-  padding: 2px var(--space-1);
+  padding: 4px var(--space-2);
+  border-radius: var(--round-box);
   background: var(--signal);
   font-weight: 600;
   width: max-content;
@@ -84,20 +85,23 @@
 }
 
 .globe-map .maplibregl-ctrl-group {
-  border-radius: 0;
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--ink);
+  overflow: hidden;
+  border-radius: var(--round-button);
+  /* As a button, but solid, since the map is behind it. */
+  background: linear-gradient(var(--soft), var(--soft)), var(--bg);
+  box-shadow: none;
 }
 
 .globe-map .maplibregl-ctrl-group button {
   width: var(--touch);
   height: var(--touch);
+  border: 0;
   border-radius: 0;
 }
 
 .globe-map .maplibregl-ctrl-attrib {
   padding: 2px var(--space-1);
-  border-radius: 0;
+  border-radius: var(--round-small);
   /* Not solid: Chromium can then leave out a strip of the map, at the wrong end of it. */
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   color: var(--ink);

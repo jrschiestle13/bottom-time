@@ -35,6 +35,7 @@
 .animal-blank {
   width: 64px;
   height: 64px;
+  border-radius: var(--round-box);
   object-fit: cover;
 }
 

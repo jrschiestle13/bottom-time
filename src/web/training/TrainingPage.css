@@ -96,6 +96,7 @@ a.training-name {
   place-items: center;
   height: 40px;
   margin-block: 6px;
+  border-radius: var(--round-small);
 }
 
 .calendar-month {
@@ -115,6 +116,7 @@ a.training-name {
   content: "";
   width: 4px;
   height: 4px;
+  border-radius: 50%;
   background: var(--muted);
 }
 
@@ -137,6 +139,7 @@ a.training-name {
   position: absolute;
   inset: auto 4px 4px;
   height: 3px;
+  border-radius: 2px;
   background: var(--signal);
   box-shadow: 0 0 0 2px var(--bg);
 }
@@ -192,6 +195,7 @@ a.training-name {
   position: relative;
   width: 20px;
   height: 20px;
+  border-radius: 5px;
 }
 
 .calendar-key .calendar-now::after {
@@ -333,8 +337,10 @@ a.training-name {
 }
 
 .progress > div {
-  height: 8px;
+  overflow: hidden;
+  height: 10px;
   border: 1px solid var(--ink);
+  border-radius: 5px;
 }
 
 .progress > div > div {
@@ -375,6 +381,7 @@ a.training-name {
   height: var(--space-4);
   border: 1px dashed var(--muted);
   border-top: 0;
+  border-radius: 0 0 var(--round-box) var(--round-box);
 }
 
 .training-dive {
@@ -447,6 +454,7 @@ a.training-name {
   }
 
   .calendar-month {
+    border-radius: 5px;
     font-size: var(--text-small);
   }
 }
