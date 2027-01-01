@@ -300,6 +300,7 @@ function TrainingForm({
         })}
         {text("notes", "Notes", { rows: 4, className: "field-wide" })}
         {text("link", "Web page", {
+          inputMode: "url",
           className: "field-wide",
           hint: "Known courses of PADI and SSI get one by themselves",
         })}

@@ -98,8 +98,10 @@ export const diveFieldsSchema = z.strictObject({
   /** The name is the diver's own words, and stays that way when a species is chosen. */
   wildlife: z.array(z.strictObject({ name: text, species: speciesSchema.optional() })).optional(),
 
-  /** Where its photos are, such as an album in Google Photos. Only ever opened. */
-  // Some browsers take a name with a space for an address.
+  /**
+   * Where its photos are, such as an album in Google Photos. Only ever opened. Some browsers take a name with a space
+   * for an address, so that is refused here. `webPage` doesn't, because training saved before may have one.
+   */
   albumLink: webPage.regex(/^\S+$/).optional(),
 
   rating: z.number().int().min(1).max(5).optional(),

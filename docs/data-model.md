@@ -80,6 +80,7 @@ turned down ones the oldest makes room.
 **The link to an album** (`albumLink`) is only ever opened, by the diver's browser. The app fetches nothing from it, so it can be any web
 page, and it can't tell whether the album is still there. Only `http` and `https` are taken, since another kind of link could run something.
 Often one album has the photos of a whole trip, so "Same trip" and filling in the dives around one take it along.
+A link can give access to the album, so the code for SSI and UDDF leave it out. The backup has it.
 
 ## In the database
 
@@ -236,7 +237,8 @@ The backup page also makes a file in UDDF 3.2.3, the exchange format other dive 
 - **A tank without a starting pressure:** UDDF insists on one. **Readings of more than one tank:** telling them
   apart takes a list of the diver's own equipment, with the diver's name.
 - **Left out so far because nobody has asked:** water type, boat or shore, training or fun and the course, tank
-  material, suit and dive centre, the link to an album, and certifications. **No place for them:** highest water temperature and the route.
+  material, suit and dive centre, and certifications. **No place for them:** highest water temperature and the route.
+- **The link to an album**, on purpose: whoever has the file could open the album.
 - **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
   as UDDF gives a site one position. The first dive's is used.
 

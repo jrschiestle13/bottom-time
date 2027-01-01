@@ -194,16 +194,18 @@ export function fromDraft(
     const [first, , inTank] = issue.path;
     const key = (first === "tanks" ? inTank : first) as FieldKey | "date";
     if (key === "date") errors.day = NO_SUCH_DAY;
-    else errors[key] = key === "albumLink" ? WHOLE_ADDRESS : explain(issue);
+    else errors[key] = key === "albumLink" ? WHOLE_LINK : explain(issue);
   }
   return result.success && Object.keys(errors).length === 0 ? { fields: result.data } : { errors };
 }
 
-/** An address as people type it, without what comes before it. */
+/** An address as people type it, such as example.com/a. A word without a point is no address. */
 export const withHttps = (address: string) =>
-  address && !address.includes(":") ? `https://${address}` : address;
+  /^[^\s/:?#]+\.[^\s/:?#]/.test(address) ? `https://${address}` : address;
 
 export const WHOLE_ADDRESS = "Use a whole address, such as https://www.example.com.";
+
+const WHOLE_LINK = "Use the whole link to the album, starting with https://.";
 
 export const NO_SUCH_DAY = "There is no such day in that month.";
 

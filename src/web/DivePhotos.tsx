@@ -49,31 +49,26 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     const missing: string[] = [];
     const known = new Set(all.map(({ id }) => id));
     let added = 0;
-    let at: Choice | undefined;
     let stopped: string | undefined;
-    try {
-      for (const [index, file] of files.entries()) {
-        if (!isHere.current) return;
-        at = file;
-        setProgress(`Adding ${index + 1} of ${files.length}…`);
-        const ready =
-          file.id && known.has(file.id)
-            ? "already"
-            : await file.open().catch((error) => {
-                if (error instanceof NotGiven) return "missing" as const;
-                throw error;
-              });
+    for (const [index, file] of files.entries()) {
+      if (!isHere.current) return;
+      setProgress(`Adding ${index + 1} of ${files.length}…`);
+      try {
+        const ready = file.id && known.has(file.id) ? "already" : await file.open();
         if (!ready) unread.push(file.name);
-        else if (ready === "missing") missing.push(file.name);
         else if (ready === "already" || known.has(ready.photo.id)) already.push(file.name);
         else {
           await addPhoto(dive.id, ready);
           known.add(ready.photo.id);
           added++;
         }
+      } catch (error) {
+        if (error instanceof NotGiven) missing.push(file.name);
+        else {
+          stopped = stoppedAt(file, error);
+          break;
+        }
       }
-    } catch (error) {
-      stopped = at && stoppedAt(at, error);
     }
     if (!isHere.current) return;
     setMessage(
@@ -100,14 +95,6 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
       <Grid photos={photos} {...shown} />
       {(canKeepPhotos || albumLink) && (
         <div className="photos-add">
-          {canKeepPhotos && (
-            <>
-              <PhotoChooser busy={busy} onChoose={choose}>
-                Add photos
-              </PhotoChooser>
-              <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
-            </>
-          )}
           {albumLink && (
             <a
               href={albumLink}
@@ -119,7 +106,15 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
               Open the album <span aria-hidden="true">↗</span>
             </a>
           )}
-          <p role="status">{progress ?? message}</p>
+          {canKeepPhotos && (
+            <>
+              <PhotoChooser busy={busy} onChoose={choose}>
+                Add photos
+              </PhotoChooser>
+              <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
+              <p role="status">{progress ?? message}</p>
+            </>
+          )}
         </div>
       )}
     </section>

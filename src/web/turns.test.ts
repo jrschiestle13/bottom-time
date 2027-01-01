@@ -62,3 +62,20 @@ it("adds to what the page says after waiting, also behind a lot that came just b
   await act(async () => rerender({ busy: false }));
   expect(seen).toEqual([false, true]);
 });
+
+it("adds to what the page says if it comes just as the work before ends", async () => {
+  const work = vi.fn(async () => {});
+  let choose: (photos: Choice[]) => Promise<void> = async () => {};
+  const { rerender } = renderHook(
+    ({ busy }) => {
+      choose = useTurns(busy, work);
+    },
+    { initialProps: { busy: false } },
+  );
+  rerender({ busy: true });
+  await act(async () => {
+    choose([]);
+    rerender({ busy: false });
+  });
+  expect(work).toHaveBeenCalledWith([], true);
+});

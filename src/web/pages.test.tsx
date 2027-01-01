@@ -2141,6 +2141,16 @@ describe("photos of a dive", () => {
     expect(screen.queryByRole("button", { name: "Add photos" })).toBeNull();
   });
 
+  it("in an album are something recorded, even if nothing else is", async () => {
+    photos.isOn = false;
+    log = [
+      { id: "bare", version: 1, fields: { albumLink: "https://photos.example/a" }, sources: [] },
+    ];
+    open("/dives/bare");
+    await screen.findByRole("link", { name: "Open the album in a new tab" });
+    expect(screen.queryByText(/^Nothing else recorded/)).toBeNull();
+  });
+
   it("are added, and what can't be is named", async () => {
     photos.photos = [photo("old")];
     const user = open("/dives/reef");

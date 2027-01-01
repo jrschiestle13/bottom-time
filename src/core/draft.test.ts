@@ -269,10 +269,15 @@ describe("the dive form", () => {
       albumLink: "https://photos.example/album",
     });
     expect(fieldsOf(typed(" "))).toEqual({});
-    const problem = { albumLink: expect.stringContaining("Use a whole address") };
+    for (const link of ["photos.example:8080/a?t=1:2", "http://nas:2283/share/a"]) {
+      expect(fieldsOf(typed(link)).albumLink).toMatch(/^https?:\/\/[pn]/);
+    }
+    const problem = { albumLink: expect.stringContaining("Use the whole link") };
     for (const link of [
       "javascript:alert(1)",
       "my album",
+      "album",
+      "/album",
       "https://a.example/my album",
       `https://a.example/${"x".repeat(2000)}`,
     ]) {
