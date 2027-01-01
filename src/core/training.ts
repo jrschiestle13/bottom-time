@@ -142,8 +142,8 @@ export const tickStep = (
   all.map((entry) => {
     const steps = entry.id === id && entry[of];
     if (!steps) return entry;
-    const at = steps.indexOf(sameStep(shown, index, steps) as Step);
-    return { ...entry, [of]: steps.map((one, n) => (n === at ? { ...one, isDone } : one)) };
+    const ticked = sameStep(shown, index, steps);
+    return { ...entry, [of]: steps.map((one) => (one === ticked ? { ...one, isDone } : one)) };
   });
 
 /** Adds what isn't here. What is here stays as it is. */

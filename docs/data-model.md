@@ -148,7 +148,8 @@ places, it is saved as a whole, with one version. Of each, only `id` and `kind` 
   earned ones of the same agency that `courses.ts` knows as one, each once.
 - **Two devices can change different entries at once:** the change is made again on the newer list. One to an entry that was itself changed
   elsewhere is refused, but ticks are kept from both. Steps are told apart by their text, and by their
-  order if that repeats.
+  order if that repeats. One case isn't told apart: a tick made elsewhere on classroom work, just before the plan was saved as earned, that answer was
+  lost, and it was made a plan again.
 - **A plan whose last possible day is over** isn't changed by itself. The page asks whether it is finished.
 - Restoring a backup adds the entries whose id isn't here, and changes none that is.
 

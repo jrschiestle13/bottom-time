@@ -240,9 +240,12 @@ function Cell({ month, isNow }: { month: Month; isNow: boolean }) {
   const [units] = useUnits();
   const { maxDepthMeters: depth, hasDives, isCertified, isPlanned } = month;
   const band = depth === undefined ? undefined : bandOf(depth);
+  const shown =
+    depth === undefined ? undefined : Math.round(unitFor("depth", units).fromMetric(depth));
   const className = [
     "calendar-month",
     isNow && "calendar-now",
+    shown !== undefined && shown >= 100 && "is-three-digits",
     isCertified && "is-certified",
     isPlanned && !isCertified && "is-planned",
     !hasDives && !isCertified && !isPlanned && "is-empty",
@@ -259,11 +262,7 @@ function Cell({ month, isNow }: { month: Month; isNow: boolean }) {
             }
       }
     >
-      {depth !== undefined
-        ? Math.round(unitFor("depth", units).fromMetric(depth))
-        : hasDives
-          ? "–"
-          : null}
+      {shown ?? (hasDives ? "–" : null)}
     </span>
   );
 }
