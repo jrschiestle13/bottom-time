@@ -12,6 +12,8 @@ const WAKE_LASTS = 1.8;
 /** The seconds the boat needs for all of a way when the map isn't on its way too, and to fade at the end. */
 const ALONE = 4;
 const FADE = 0.7;
+/** The seconds that it takes at least to come into sight or out of it. */
+const QUICKEST_FADE = 0.3;
 /** The boat goes with the dots of the land, which fade into pictures between these zoom levels. */
 const [DOTS_TO, GONE_AT] = [3, 4.6];
 /** How far from the middle of the globe the boat begins to fade, and is gone, in kilometres. Further out is the edge. */
@@ -78,6 +80,7 @@ export function voyage(
   const atFirst = distanceKm(middle(), goal);
   let [part, time, left, turned, width] = [0, 0, FADE, 1, 0];
   let facing = 0;
+  let seen = 0;
   let wake: { position: Position; age: number }[] = [];
   let isDone = false;
   /** From 0 to 1, by how far it is from the edge of the globe. */
@@ -115,7 +118,11 @@ export function voyage(
       if (isNew) turned = facing;
       turned += (facing - turned) * Math.min(1, seconds * 7);
       const inDots = Math.min(1, (GONE_AT - chart.getZoom()) / (GONE_AT - DOTS_TO));
-      show(Math.max(0, Math.min(inDots, left / FADE, inSight(here))));
+      // Never at once, however fast the map goes.
+      const most = seconds / QUICKEST_FADE;
+      const wanted = Math.max(0, Math.min(inDots, left / FADE, inSight(here)));
+      seen += Math.max(-most, Math.min(most, wanted - seen));
+      show(seen);
       if (left <= 0) {
         isDone = true;
         onDone();

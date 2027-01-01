@@ -4,6 +4,7 @@
  *
  *     curl -O https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_land.geojson
  *     node tools/sea-cells.ts ne_10m_land.geojson
+ *     npm run format
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -14,7 +15,7 @@ export interface Land {
 }
 
 /** Where lines of latitude go from sea to land and back, from west to east. The first line is half a gap off the pole. */
-export function shores(land: Land, gap: number) {
+function shores(land: Land, gap: number) {
   const lines = Array.from({ length: Math.round(180 / gap) }, (): number[] => []);
   const rings = land.features.flatMap(({ geometry }) =>
     geometry.type === "Polygon"
@@ -47,8 +48,8 @@ function runsOf(degrees: number, isSo: (west: number, row: number) => boolean) {
   return runs;
 }
 
-const isSea = (shores: number[], longitude: number) =>
-  shores.filter((lon) => lon < longitude).length % 2 === 0;
+const isSea = (line: number[], longitude: number) =>
+  line.filter((lon) => lon < longitude).length % 2 === 0;
 
 /** How many lines are looked at in each small cell. */
 const LINES = 10;
@@ -72,7 +73,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [from] = process.argv.slice(2);
   if (!from) throw new Error("Which file? See the top of this one.");
   const cells = cellsOf(JSON.parse(readFileSync(from, "utf8")));
-  // In lines, because the formatter would give each number one of its own.
   writeFileSync(
     new URL("../src/web/globe/sea-cells.json", import.meta.url),
     `${JSON.stringify(cells)}\n`,

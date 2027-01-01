@@ -60,6 +60,19 @@ describe("a way by sea", () => {
     expect(seaRoute(LONGYEARBYEN, ATHENS)).toBeDefined();
   });
 
+  it.each([
+    ["Suez", ATHENS, MUMBAI],
+    ["Panama", MIAMI, LIMA],
+    ["the Bosporus", ODESA, ATHENS],
+  ] as [string, Position, Position][])(
+    "can start from everywhere on a way through %s",
+    (_, from, to) => {
+      const way = new Way(seaRoute(from, to) ?? []);
+      for (let part = 0; part <= 1; part += 0.005)
+        expect(seaRoute(way.at(part), from), String(way.at(part))).toBeDefined();
+    },
+  );
+
   it("doesn't cross Siberia", () => {
     const inside = pointsOf(seaRoute(ROTTERDAM, TOKYO)).filter(
       ([lon, lat]) => lon > 60 && lon < 130 && lat > 45,
@@ -144,13 +157,13 @@ describe("a boat", () => {
 
   it("is seen only as long as the land is in dots, and not on the far side", () => {
     const close = sail(() => true, 8);
-    close.run(0.1);
+    close.run(0.5);
     expect(close.show.mock.lastCall?.[0]).toBe(0);
     const far = sail(() => true);
-    far.run(0.1);
+    far.run(0.5);
     expect(far.show.mock.lastCall?.[0]).toBe(1);
     far.move([0, 0]);
-    far.run(0.1);
+    far.run(0.5);
     expect(far.show.mock.lastCall?.[0]).toBe(0);
   });
 

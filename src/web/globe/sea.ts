@@ -10,7 +10,7 @@ class Grid {
     this.rows = 180 / degrees;
   }
 
-  /** Each run of cells is the other kind than the one before. The first is what it isn't. */
+  /** Runs of cells that alternate between no and yes, starting with no. */
   read(runs: number[]) {
     const cells = new Uint8Array(this.rows * this.columns);
     let at = 0;
@@ -201,7 +201,8 @@ function wayOut(place: Position): Position[] | undefined {
   const ocean = oceans();
   coast ??= NARROW.read(cells.coast);
   const start = NARROW.cellAt(place);
-  if (!coast[start]) return undefined;
+  // Open sea counts too: a boat that is sent elsewhere can be in a canal, where there is no coast on the map.
+  if (!coast[start] && !ocean[WIDE.cellAt(place)]) return undefined;
   const before = new Map([[start, -1]]);
   for (const cell of before.keys()) {
     if (ocean[WIDE.cellAt(NARROW.middleOf(cell))]) {
