@@ -124,13 +124,18 @@ a.training-name {
   outline-style: dashed;
 }
 
-/* A line where this month begins. */
+.calendar-now {
+  z-index: 2;
+}
+
+/* A line where this month begins, clear of a frame around the month before. */
 .calendar-now::after {
   content: "";
   position: absolute;
   inset: -6px auto -6px -3px;
   width: 4px;
   background: var(--signal);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .calendar-unknown {

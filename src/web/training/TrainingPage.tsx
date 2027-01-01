@@ -324,8 +324,8 @@ function Steps({ entry, of }: { entry: TrainingEntry; of: keyof typeof STEPS }) 
   const steps = entry[of];
   if (!steps) return null;
 
-  const tick = async (index: number, text: string, isDone: boolean) => {
-    const mine = { index, text, isDone };
+  const tick = async (index: number, isDone: boolean) => {
+    const mine = { shown: steps, index, isDone };
     setSaving((all) => [...all, mine]);
     setProblem(undefined);
     try {
@@ -347,7 +347,7 @@ function Steps({ entry, of }: { entry: TrainingEntry; of: keyof typeof STEPS }) 
               <input
                 type="checkbox"
                 checked={saving.findLast((one) => one.index === index)?.isDone ?? isDone}
-                onChange={(event) => tick(index, text, event.target.checked)}
+                onChange={(event) => tick(index, event.target.checked)}
               />
               <span>{text}</span>
             </label>

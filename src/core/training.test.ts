@@ -212,20 +212,40 @@ describe("changes from two devices", () => {
     expect(changeEntry([undone], "a", [undone], earned)).toEqual([earned]);
   });
 
+  it("keeps the ticks of an earlier try apart from those made since", () => {
+    const exam = (isDone: boolean) => ({ classwork: [{ text: "Exam", isDone }] });
+    const opened = { ...plan, ...exam(false) };
+    const tried = { ...plan, ...exam(true), kind: "earned" as const };
+    // Earned after all not, once its lost answer turns out to have arrived.
+    expect(changeEntry([tried], "a", [opened, tried], opened)).toEqual([opened]);
+  });
+
+  it("knows steps with the same text by their order", () => {
+    const pool = (...done: boolean[]) => done.map((isDone) => ({ text: "Pool", isDone }));
+    const book = { text: "Book", isDone: false };
+    const two = { ...plan, todo: pool(false, true) };
+    const longer = { ...plan, todo: [book, ...pool(false, true)] };
+    expect(toEntry({ ...textsOf(two), todo: "Book\nPool\nPool" }, two)).toEqual({ entry: longer });
+    expect(changeEntry([two], "a", [two], longer)).toEqual([longer]);
+    // The second was ticked while the form was open.
+    const before = { ...plan, todo: pool(false, false) };
+    const typed = { ...plan, todo: [book, ...pool(false, false)] };
+    expect(changeEntry([two], "a", [before], typed)).toEqual([longer]);
+    const tick = { shown: before.todo, index: 1, isDone: true };
+    expect(tickStep([before], "a", "todo", tick)).toEqual([two]);
+    expect(tickStep([typed], "a", "todo", tick)).toEqual([longer]);
+  });
+
   it("ticks a step by its text once others came before it", () => {
-    const moved = { ...plan, todo: [{ text: "Book", isDone: false }, ...(plan.todo ?? [])] };
-    const tick = { index: 0, text: "Pack", isDone: true };
+    const book = { text: "Book", isDone: false };
+    const moved = { ...plan, todo: [book, ...(plan.todo ?? [])] };
+    const tick = { shown: plan.todo ?? [], index: 0, isDone: true };
     expect(tickStep([moved, other], "a", "todo", tick)).toEqual([
-      {
-        ...plan,
-        todo: [
-          { text: "Book", isDone: false },
-          { text: "Pack", isDone: true },
-        ],
-      },
+      { ...plan, todo: [book, { text: "Pack", isDone: true }] },
       other,
     ]);
-    expect(tickStep([moved], "a", "todo", { ...tick, text: "Gone" })).toEqual([moved]);
+    const gone = { ...plan, todo: [book] };
+    expect(tickStep([gone], "a", "todo", tick)).toEqual([gone]);
   });
 });
 

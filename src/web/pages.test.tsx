@@ -3091,6 +3091,39 @@ describe("training", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("ticks one of two steps with the same text, also right after adding the second", async () => {
+    training.entries = [{ id: "a", kind: "planned", todo: [{ text: "Pool", isDone: false }] }];
+    const user = open("/training/a/edit");
+    await user.type(await screen.findByLabelText("To do first"), "\nPool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click((await screen.findAllByRole("checkbox"))[1] as HTMLElement);
+    await waitFor(() => expect(training.version).toBe(2));
+    expect(training.entries[0]?.todo?.map(({ isDone }) => isDone)).toEqual([false, true]);
+  });
+
+  it("sends nothing more behind a tick that gets no answer, until the next try", async () => {
+    const todo = ["A", "B"].map((text) => ({ text, isDone: false }));
+    training.entries = [{ id: "a", kind: "planned", todo }];
+    const user = open("/training");
+    await screen.findByRole("checkbox", { name: "A" });
+    let fail = () => {};
+    const stalled = new Promise<Response>((_, reject) => {
+      fail = () => reject(new TypeError("Failed to fetch"));
+    });
+    answer.mockImplementationOnce(() => stalled);
+    answer.mockClear();
+    await user.click(screen.getByRole("checkbox", { name: "A" }));
+    await user.click(screen.getByRole("checkbox", { name: "B" }));
+    fail();
+    await screen.findByRole("alert");
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "B" }).checked).toBe(false),
+    );
+    expect(answer).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("checkbox", { name: "B" }));
+    await waitFor(() => expect(training.entries[0]?.todo?.[1]?.isDone).toBe(true));
+  });
+
   it("never saves over what was changed in the same one elsewhere", async () => {
     training.entries = [{ id: "a", kind: "earned", name: "Deep Diver" }];
     const user = open("/training/a/edit");

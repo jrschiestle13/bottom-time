@@ -1,5 +1,5 @@
 import { NO_SUCH_DAY, readDate } from "./draft";
-import { type TrainingEntry, trainingSchema } from "./training";
+import { sameStep, type TrainingEntry, trainingSchema } from "./training";
 
 const PLAIN = [
   "name",
@@ -52,10 +52,8 @@ function stepsOf(typed: string, before: Steps = []): Steps {
     .map((line) => line.trim())
     .filter(Boolean);
   if (lines.length === 0) return undefined;
-  return lines.map((text) => ({
-    text,
-    isDone: before.some((one) => one.text === text && one.isDone),
-  }));
+  const steps = lines.map((text) => ({ text, isDone: false }));
+  return steps.map((step, index) => sameStep(steps, index, before) ?? step);
 }
 
 const TOO_MANY = "Use at most 100 lines, of at most 200 characters.";

@@ -88,6 +88,8 @@ export function LogProvider({ children }: { children: ReactNode }) {
   const newestTraining = useRef(NO_TRAINING);
   /** One change after the other, since they all save the same list. */
   const trainingQueue = useRef<Promise<unknown>>(Promise.resolve());
+  /** How many of those got no answer. What was waiting behind one isn't sent. */
+  const stalls = useRef(0);
   const setTraining = useCallback((now: api.Training) => {
     newestTraining.current = now;
     showTraining(now);
@@ -305,11 +307,20 @@ export function LogProvider({ children }: { children: ReactNode }) {
           setTraining(await api.saveTraining(current, work(current.entries)));
         };
         const isChanged = (error: unknown) => error instanceof api.ApiError && error.status === 409;
-        const run = () =>
-          change(save).catch((error) => {
-            if (isChanged(error)) return change(save);
+        const asked = stalls.current;
+        const run = async () => {
+          // Each would wait as long again for an answer that doesn't come.
+          if (stalls.current !== asked) throw new api.Unreachable();
+          try {
+            await change(save).catch((error) => {
+              if (isChanged(error)) return change(save);
+              throw error;
+            });
+          } catch (error) {
+            if (error instanceof api.Unreachable) stalls.current++;
             throw error;
-          });
+          }
+        };
         const done = trainingQueue.current.then(run, run);
         trainingQueue.current = done;
         return done;

@@ -70,11 +70,16 @@ export const withEntry = (all: TrainingEntry[], entry: TrainingEntry): TrainingE
     ? all.map((one) => (one.id === entry.id ? entry : one))
     : [...all, entry];
 
-type Step = NonNullable<TrainingEntry["todo"]>[number];
+export type Step = NonNullable<TrainingEntry["todo"]>[number];
 
-/** The step with this text: the one in the same place, since a text can repeat, or else wherever it is now. */
-const stepLike = (steps: Step[], { text }: Pick<Step, "text">, index: number) =>
-  steps[index]?.text === text ? steps[index] : steps.find((one) => one.text === text);
+/**
+ * The step of another list that is the one at `index` here. Steps are known by their text, and when that repeats, the
+ * second here is the second there.
+ */
+export function sameStep(here: Step[], index: number, there: Step[] = []): Step | undefined {
+  const isSame = ({ text }: Step) => text === here[index]?.text;
+  return there.filter(isSame)[here.slice(0, index).filter(isSame).length];
+}
 
 const unticked = (steps: Step[] | undefined) => steps?.map(({ text }) => text);
 
@@ -87,12 +92,24 @@ const isAsBefore = (one: TrainingEntry | undefined, now: TrainingEntry | undefin
       )
     : one === now;
 
-/** With the ticks as they are now. The classroom work of an earned one is all done. */
-function withTicksOf(now: TrainingEntry | undefined, entry: TrainingEntry): TrainingEntry {
+/** With what was ticked or unticked beside the form since it was as in `was`. */
+function withTicksOf(
+  now: TrainingEntry | undefined,
+  was: TrainingEntry | undefined,
+  entry: TrainingEntry,
+): TrainingEntry {
   const ticked = (of: "todo" | "classwork") => {
     const steps = entry[of];
-    if (!steps || !now || (of === "classwork" && entry.kind === "earned")) return undefined;
-    return { [of]: steps.map((step, index) => stepLike(now[of] ?? [], step, index) ?? step) };
+    // The classroom work of an earned one is all done.
+    if (!steps || (of === "classwork" && entry.kind === "earned")) return undefined;
+    const merged = steps.map((step, index) => {
+      const before = sameStep(steps, index, was?.[of]);
+      const after = sameStep(steps, index, now?.[of]);
+      return before && after && before.isDone !== after.isDone
+        ? { ...step, isDone: after.isDone }
+        : step;
+    });
+    return { [of]: merged };
   };
   return { ...entry, ...ticked("todo"), ...ticked("classwork") };
 }
@@ -108,22 +125,25 @@ export function changeEntry(
   entry: TrainingEntry | undefined,
 ): TrainingEntry[] | undefined {
   const now = all.find((one) => one.id === id);
-  if (!before.some((one) => isAsBefore(one, now))) return undefined;
-  return entry ? withEntry(all, withTicksOf(now, entry)) : all.filter((one) => one.id !== id);
+  const at = before.findLastIndex((one) => isAsBefore(one, now));
+  if (at < 0) return undefined;
+  return entry
+    ? withEntry(all, withTicksOf(now, before[at], entry))
+    : all.filter((one) => one.id !== id);
 }
 
-/** Ticks one step. If the steps were changed elsewhere, it is the one with the same text, wherever that is now. */
+/** Ticks the step at `index` of those that are `shown`. They may have been changed elsewhere since. */
 export const tickStep = (
   all: TrainingEntry[],
   id: string,
   of: "todo" | "classwork",
-  { index, text, isDone }: { index: number; text: string; isDone: boolean },
+  { shown, index, isDone }: { shown: Step[]; index: number; isDone: boolean },
 ): TrainingEntry[] =>
   all.map((entry) => {
     const steps = entry.id === id && entry[of];
     if (!steps) return entry;
-    const ticked = stepLike(steps, { text }, index);
-    return { ...entry, [of]: steps.map((one) => (one === ticked ? { ...one, isDone } : one)) };
+    const at = steps.indexOf(sameStep(shown, index, steps) as Step);
+    return { ...entry, [of]: steps.map((one, n) => (n === at ? { ...one, isDone } : one)) };
   });
 
 /** Adds what isn't here. What is here stays as it is. */
