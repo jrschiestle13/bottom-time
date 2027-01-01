@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { SMALL_FISH } from "./fish";
+import { SMALL } from "./kinds";
 import "./PassingBy.css";
 import { Chances, Crossing } from "./passing";
 import { play } from "./stage";
@@ -28,7 +28,7 @@ export function PassingBy() {
     return play(canvas.current, {
       resize(...size) {
         [width, height] = size;
-        shape = new Path2D(SMALL_FISH);
+        shape = new Path2D(SMALL.body);
       },
       step(seconds) {
         const { visitor, hasFish } = chances.step(seconds);

@@ -1,16 +1,9 @@
 import { useEffect, useRef } from "react";
+import type { Dive } from "../../core/dive";
 import { runsOf, valueAt } from "../../core/profile";
 import type { Readings } from "../../core/source";
-import {
-  ANGELFISH,
-  type Fish,
-  SMALL_FISH,
-  type Spot,
-  schoolIn,
-  swim,
-  type Water,
-  waterOf,
-} from "./fish";
+import { Passage, type Spot, waterOf } from "./fish";
+import { drawKind, kindsIn } from "./kinds";
 import { play } from "./stage";
 import "./FishInWater.css";
 
@@ -22,29 +15,30 @@ interface Props {
   deepest: number;
   /** What is written on the water, by the moment and the depth just under its middle. */
   words: { spot: number | undefined; meters: number }[];
-  /** Whether the large one is an angelfish. */
-  hasAngelfish: boolean;
+  /** What was seen on the dive, which is what can come by. */
+  wildlife: Dive["wildlife"];
 }
 
 /** Half the height of a line of small text. */
 const HALF_LINE = 10;
 
-/** A few fish that live in the water of a depth profile. Fills the box it is in, and shies from a pointer there. */
-export function FishInWater({ readings, end, deepest, words, hasAngelfish }: Props) {
+/**
+ * Fish and other animals that cross the water of a depth profile, from one side to the other. Fills the box it is
+ * in, and they shy from a pointer there.
+ */
+export function FishInWater({ readings, end, deepest, words, wildlife }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const box = canvas.current?.parentElement;
     if (!canvas.current || !box || end <= 0) return;
-    let water: Water | undefined;
-    let school: Fish[] = [];
+    const seen = kindsIn(wildlife);
+    let passage: Passage | undefined;
     let edge: Path2D;
-    let [small, large]: Path2D[] = [];
-    let time = 0;
     let pointer: Spot | undefined;
     const stop = play(canvas.current, {
       resize(width, height) {
-        water = waterOf(
+        const water = waterOf(
           width,
           (x) => ((valueAt(readings, (x / width) * end) ?? 0) / deepest) * height,
           words.flatMap(({ spot, meters }) =>
@@ -53,9 +47,7 @@ export function FishInWater({ readings, end, deepest, words, hasAngelfish }: Pro
               : { x: (spot / end) * width, y: (meters / deepest) * height - HALF_LINE },
           ),
         );
-        school = water ? schoolIn(water) : [];
-        small = new Path2D(SMALL_FISH);
-        large = hasAngelfish ? new Path2D(ANGELFISH) : small;
+        passage = water && new Passage(water, seen);
         edge = new Path2D();
         for (const run of runsOf(readings)) {
           const points = run.map(([second, depth]) => [
@@ -68,25 +60,22 @@ export function FishInWater({ readings, end, deepest, words, hasAngelfish }: Pro
           edge.closePath();
         }
       },
-      step(seconds) {
-        time += seconds;
-        if (water) swim(school, water, time, seconds, pointer);
-      },
+      step: (seconds) => passage?.step(seconds, pointer),
+      isEmpty: () => !passage?.groups.length,
       draw(pen, colour) {
-        if (!small || !large) return;
+        // They come and go behind the slopes.
         pen.clip(edge);
-        pen.fillStyle = colour("--on-shallow");
-        for (const { x, y, speedY, facing, stroke, isLarge } of school) {
+        pen.fillStyle = pen.strokeStyle = colour("--on-shallow");
+        for (const { kind, x, y, speedY, facing, stroke, size } of passage?.groups.flat() ?? []) {
           const side = facing < 0 ? -1 : 1;
-          const size = isLarge && !hasAngelfish ? 2.2 : 1.2;
           pen.save();
           pen.translate(x, y);
-          pen.rotate(Math.max(-0.4, Math.min(0.4, speedY / 90)) * side);
+          // A long one tilts less, or its tail would swing over the words.
+          const most = Math.min(0.35, 16 / kind.long);
+          pen.rotate(Math.max(-most, Math.min(most, speedY / 110)) * side);
           // Never so thin that it is gone in the middle of a turn.
-          const width = side * Math.max(0.25, Math.abs(facing)) * (1 + Math.sin(stroke) * 0.06);
-          pen.scale(width * size, size);
-          pen.globalAlpha = isLarge ? 0.75 : 0.6;
-          pen.fill(isLarge ? large : small);
+          pen.scale(side * Math.max(0.25, Math.abs(facing)) * size, size);
+          drawKind(pen, kind, stroke);
           pen.restore();
         }
       },
@@ -109,7 +98,7 @@ export function FishInWater({ readings, end, deepest, words, hasAngelfish }: Pro
       stop();
       for (const [name, heard] of events) box.removeEventListener(name, heard);
     };
-  }, [readings, end, deepest, words, hasAngelfish]);
+  }, [readings, end, deepest, words, wildlife]);
 
   return <canvas ref={canvas} className="fish-in-water" />;
 }

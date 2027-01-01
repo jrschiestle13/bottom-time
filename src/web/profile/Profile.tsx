@@ -1,4 +1,5 @@
-import { type CSSProperties, type PointerEvent, useId, useMemo } from "react";
+import { type CSSProperties, type PointerEvent, useId, useMemo, useRef } from "react";
+import type { Dive } from "../../core/dive";
 import type { Placed } from "../../core/photo-times";
 import {
   BANDS,
@@ -12,6 +13,7 @@ import {
 import type { Readings, Series } from "../../core/source";
 import { format, formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
 import { FishInWater } from "../motion/FishInWater";
+import { type Surface, Waterline } from "../motion/Waterline";
 import { useUnits } from "../units";
 import type { Moment } from "./Instruments";
 
@@ -37,13 +39,18 @@ export function Profile({
   readings,
   stops = [],
   photos,
-  hasAngelfish,
+  wildlife,
   end,
   moment,
   onMove,
-}: Props & { stops: Series["safetyStops"]; photos: Placed[]; hasAngelfish: boolean }) {
+}: Props & {
+  stops: Series["safetyStops"];
+  photos: Placed[];
+  wildlife: Dive["wildlife"];
+}) {
   const [units] = useUnits();
   const clip = useId();
+  const box = useRef<HTMLDivElement>(null);
   const deepest = useMemo(() => Math.max(5, highest(readings.values) ?? 0), [readings]);
   const water = useMemo(
     () =>
@@ -55,6 +62,17 @@ export function Profile({
         .join(""),
     [readings],
   );
+  const surfaces = useMemo(() => {
+    const ends = runsOf(readings).map((run) => [run[0]?.[0] ?? 0, run.at(-1)?.[0] ?? 0] as const);
+    return ({ clientHeight }: HTMLElement, width: number): Surface[] => {
+      const across = width / (end || 1);
+      return ends.map(([first, last]) => ({
+        from: first * across,
+        to: last * across,
+        depthAt: (x) => ((valueAt(readings, x / across) ?? 0) / deepest) * clientHeight,
+      }));
+    };
+  }, [readings, end, deepest]);
   const depth = valueAt(readings, moment);
   const { symbol } = unitFor("depth", units);
   const marks = useMemo(() => {
@@ -70,7 +88,7 @@ export function Profile({
   });
 
   return (
-    <div className="profile" {...follow(end, onMove)}>
+    <div ref={box} className="profile" {...follow(end, onMove)}>
       <svg viewBox={`0 0 ${end || 1} ${deepest}`} preserveAspectRatio="none" aria-hidden="true">
         <clipPath id={clip}>
           <path d={water} />
@@ -87,12 +105,13 @@ export function Profile({
           ))}
         </g>
       </svg>
+      <Waterline box={box} surfaces={surfaces} />
       <FishInWater
         readings={readings}
         end={end}
         deepest={deepest}
         words={marks}
-        hasAngelfish={hasAngelfish}
+        wildlife={wildlife}
       />
       {marks.map(
         ({ meters, spot }) =>

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { breathe, rise } from "./bubbles";
 import { dipScene } from "./dip";
-import { hasAngelfishIn, schoolIn, swim, type Water, waterOf } from "./fish";
+import { type Fish, groupOf, Passage, type Spot, swim, type Water, waterOf } from "./fish";
+import { type Kind, kindsIn, SMALL } from "./kinds";
 import { Chances } from "./passing";
 import { Ripples } from "./ripples";
 import { play, type Scene } from "./stage";
@@ -75,43 +76,93 @@ describe("the surface", () => {
 describe("fish", () => {
   /** Down to 300 px in the middle, like the letter V. */
   const valley = (x: number) => 300 * (1 - Math.abs(x - 500) / 500);
+  const flat = (x: number) => (x >= 0 && x <= 1000 ? 300 : 0);
+  const [turtle, jack, shark] = kindsIn([
+    { name: "Green turtle" },
+    { name: "Horse-eye jack" },
+    { name: "Nurse shark" },
+  ]) as [Kind, Kind, Kind];
+  const cross = (school: Fish[], water: Water, each: (fish: Fish) => void, pointer?: Spot) => {
+    for (let frame = 0; frame < 6000; frame++) {
+      swim(school, water, FRAME, pointer);
+      for (const fish of school) each(fish);
+    }
+  };
+  const hidden = ({ x, kind, size }: Fish, width = 1000) =>
+    x < (-kind.long * size) / 2 || x > width + (kind.long * size) / 2;
+
+  it.each([SMALL, turtle, jack])(
+    "come from out of sight and leave on the other side: $name",
+    (kind) => {
+      const random = chance();
+      for (let time = 0; time < 20; time++) {
+        const water = waterOf(1000, flat) as Water;
+        const school = groupOf(kind, water, random);
+        expect(school.every((fish) => hidden(fish))).toBe(true);
+        const sides = school.map(({ heading }) => heading);
+        cross(school, water, () => {});
+        expect(school.map(({ x }) => Math.sign(x - 500))).toEqual(sides);
+        expect(school.every((fish) => hidden(fish))).toBe(true);
+      }
+    },
+  );
+
+  it("swim over a hill, and below the surface", () => {
+    const hill = (x: number) => flat(x) - 180 * Math.exp(-(((x - 500) / 120) ** 2));
+    const random = chance();
+    for (let time = 0; time < 20; time++) {
+      const water = waterOf(1000, hill) as Water;
+      cross(groupOf(time % 2 ? turtle : SMALL, water, random), water, ({ x, y }) => {
+        if (y <= 0 || (x > 0 && x < 1000 && y >= hill(x))) expect({ x, y }).toBe("in the water");
+      });
+    }
+  });
+
+  it("keep away from a pointer, and still leave", () => {
+    const water = waterOf(1000, flat) as Water;
+    const random = chance();
+    let nearest = 1000;
+    for (let time = 0; time < 20; time++) {
+      const school = groupOf(SMALL, water, random);
+      const pointer = { x: 500, y: school[0]?.lane ?? 0 };
+      cross(
+        school,
+        water,
+        ({ x, y }) => {
+          nearest = Math.min(nearest, Math.hypot(x - pointer.x, y - pointer.y));
+        },
+        pointer,
+      );
+      expect(school.every((fish) => hidden(fish))).toBe(true);
+    }
+    expect(nearest).toBeGreaterThan(25);
+  });
 
   it.each([
-    ["left alone", undefined],
-    ["fleeing into the seabed", { x: 500, y: 60 }],
-  ])("stay in the water, %s", (_, pointer) => {
-    const water = waterOf(1000, valley) as Water;
-    const school = schoolIn(water, chance());
-    for (let frame = 0; frame < 3600; frame++) {
-      swim(school, water, frame * FRAME, FRAME, pointer);
-      for (const { x, y } of school) {
-        expect(y).toBeGreaterThan(0);
-        expect(y).toBeLessThan(valley(x));
-      }
-    }
-  });
-
-  it("keep away from a pointer", () => {
-    const water = waterOf(1000, () => 300) as Water;
-    const school = schoolIn(water, chance());
-    const pointer = { x: 500, y: 110 };
-    for (let frame = 0; frame < 300; frame++) swim(school, water, 0, FRAME, pointer);
-    for (const { x, y } of school) expect(Math.hypot(x - 500, y - 110)).toBeGreaterThan(35);
-  });
-
-  it("swim around what is written on the water", () => {
-    const words = [
-      { x: 500, y: 110 },
-      { x: 420, y: 210 },
-    ];
-    const water = waterOf(1000, () => 300, words) as Water;
-    const school = schoolIn(water, chance());
-    for (let frame = 0; frame < 7200; frame++) {
-      swim(school, water, frame * FRAME, FRAME);
-      for (const { x, y } of school)
-        for (const word of words)
-          expect(Math.abs(x - word.x) < 26 && Math.abs(y - word.y) < 13).toBe(false);
-    }
+    [1000, [110, 210]],
+    [390, [70, 140, 210]],
+  ])("swim around what is written on water %i wide", (width, depths) => {
+    const words = depths.map((y, index) => ({ x: width * (0.45 - index * 0.12), y }));
+    // Shallower to the right, like most dives.
+    const floor = (x: number) => (x < 0 || x > width ? 0 : 300 * (1 - x / width));
+    const water = waterOf(width, floor, words) as Water;
+    const random = chance();
+    let covered = 0;
+    for (let time = 0; time < 40; time++)
+      cross(
+        groupOf([SMALL, turtle, jack, shark][time % 4] as Kind, water, random),
+        water,
+        (fish) => {
+          const [long, high] = [fish.kind.long * fish.size, fish.kind.high * fish.size];
+          for (const word of words)
+            if (
+              Math.abs(fish.x - word.x) < long / 2 + 12 &&
+              Math.abs(fish.y - word.y) < high / 2 + 5
+            )
+              covered++;
+        },
+      );
+    expect(covered).toBe(0);
   });
 
   it("aren't there without room for them", () => {
@@ -119,22 +170,79 @@ describe("fish", () => {
     expect(waterOf(1000, (x) => (x > 400 && x < 480 ? 300 : 0))).toBeUndefined();
   });
 
-  it("have a single large one, and more of them in a wide window", () => {
-    const [narrow, wide] = [390, 1280].map((width) => schoolIn(waterOf(width, () => 300) as Water));
-    expect([narrow?.length, wide?.length]).toEqual([6, 8]);
-    expect(wide?.filter(({ isLarge }) => isLarge)).toHaveLength(1);
+  const watch = (seen: Kind[], width = 1000) => {
+    const passage = new Passage(waterOf(width, () => 300) as Water, seen, chance());
+    const groups = new Set<Fish[]>();
+    let [empty, most] = [0, 0];
+    const frames = 60 * 60 * 10;
+    for (let frame = 0; frame < frames; frame++) {
+      passage.step(FRAME);
+      for (const group of passage.groups) groups.add(group);
+      most = Math.max(most, passage.groups.length);
+      if (!passage.groups.length) empty++;
+    }
+    return { groups: [...groups], empty: empty / frames, most };
+  };
+
+  it("come in varying numbers, with moments without any", () => {
+    for (const [width, groups] of [
+      [390, 2],
+      [1000, 3],
+    ] as const) {
+      const seen = watch([], width);
+      expect(seen.most).toBeLessThanOrEqual(groups);
+      expect(seen.empty).toBeGreaterThan(0.03);
+      expect(new Set(seen.groups.map(({ length }) => length)).size).toBeGreaterThan(4);
+    }
+  });
+
+  it("are only what was seen on the dive, and plain small ones", () => {
+    const kindOf = (group: Fish[]) => group[0]?.kind;
+    expect(new Set(watch([]).groups.map(kindOf))).toEqual(new Set([SMALL]));
+    const { groups } = watch([turtle, jack]);
+    expect(new Set(groups.map(kindOf))).toEqual(new Set([turtle, jack, SMALL]));
+    expect(kindOf(groups[0] ?? [])).not.toBe(SMALL);
+  });
+
+  it("start hidden right behind a slope", () => {
+    const water = waterOf(1000, valley) as Water;
+    const random = chance();
+    for (let time = 0; time < 40; time++) {
+      const school = groupOf([SMALL, turtle][time % 2] as Kind, water, random);
+      for (const { x, y, kind, size } of school)
+        expect(valley(x)).toBeLessThanOrEqual(y - (kind.high * size) / 2);
+      // Within a second or so, unless it is a slow one.
+      const [first] = school as [Fish];
+      const front = first.x + (first.heading * first.kind.long * first.size) / 2;
+      expect(valley(front + first.heading * 60)).toBeGreaterThan(0);
+    }
+  });
+
+  it("aren't stopped by a slope at either side", () => {
+    const water = waterOf(1000, valley) as Water;
+    const school = groupOf(turtle, water, chance());
+    cross(school, water, () => {});
+    expect(school.every((fish) => hidden(fish))).toBe(true);
   });
 });
 
-describe("the large fish", () => {
+describe("the kinds seen on a dive", () => {
   it.each([
-    [[{ name: "French angelfish" }], true],
-    [[{ name: "Turtle" }, { name: "two Angel Fish" }], true],
-    [[{ name: "Queen", species: { taxonId: 1, latin: "Holacanthus ciliaris" } }], true],
-    [[{ name: "Angel shark" }], false],
-    [undefined, false],
-  ])("is an angelfish only if one was seen: %j", (wildlife, expected) => {
-    expect(hasAngelfishIn(wildlife)).toBe(expected);
+    [[{ name: "French angelfish" }], ["angelfish"]],
+    [
+      [{ name: "Turtle" }, { name: "two Angel Fish" }],
+      ["turtle", "angelfish"],
+    ],
+    [[{ name: "Queen", species: { taxonId: 1, latin: "Holacanthus ciliaris" } }], ["angelfish"]],
+    [[{ name: "Angel shark" }, { name: "Whale shark" }], ["shark"]],
+    [
+      [{ name: "Spotted eagle ray" }, { name: "Moray" }],
+      ["ray", "eel"],
+    ],
+    [[{ name: "Hermit crab" }, { name: "Crayfish" }, { name: "Jackknife fish" }], []],
+    [undefined, []],
+  ])("are told by name or species: %j", (wildlife, expected) => {
+    expect(kindsIn(wildlife).map(({ name }) => name)).toEqual(expected);
   });
 });
 
