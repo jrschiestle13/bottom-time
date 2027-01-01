@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { schoolIn, swim, type Water, waterOf } from "./fish";
+import { Ripples } from "./ripples";
+
+/** The same "chance" every time. */
+const chance = () => {
+  let seed = 7;
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+};
+const FRAME = 1 / 60;
+
+describe("the surface", () => {
+  const range = (ripples: Ripples) => {
+    const heights = Array.from({ length: 200 }, (_, index) => ripples.at(index * 5));
+    return Math.max(...heights) - Math.min(...heights);
+  };
+
+  it("only swells by a few pixels when left alone", () => {
+    const ripples = new Ripples();
+    ripples.resize(1000);
+    for (let frame = 0; frame < 600; frame++) ripples.step(FRAME);
+    expect(range(ripples)).toBeGreaterThan(1);
+    expect(range(ripples)).toBeLessThan(9);
+  });
+
+  it("ripples where it is touched, and calms down", () => {
+    const [touched, calm] = [new Ripples(), new Ripples()];
+    for (const one of [touched, calm]) one.resize(1000);
+    for (let move = 0; move < 60; move++) {
+      touched.touch(480 + move, 2);
+      for (const one of [touched, calm]) one.step(FRAME);
+    }
+    const stirred = () =>
+      Math.max(
+        ...Array.from({ length: 200 }, (_, index) =>
+          Math.abs(touched.at(index * 5) - calm.at(index * 5)),
+        ),
+      );
+    expect(stirred()).toBeGreaterThan(2);
+    for (let frame = 0; frame < 900; frame++) for (const one of [touched, calm]) one.step(FRAME);
+    expect(stirred()).toBeLessThan(0.5);
+  });
+
+  it("doesn't sink, however long it is touched", () => {
+    const ripples = new Ripples();
+    ripples.resize(600);
+    let sum = 0;
+    for (let move = 0; move < 1200; move++) {
+      ripples.touch(200 + (move % 200), 2);
+      ripples.step(FRAME);
+      if (move >= 600) for (let x = 0; x < 600; x += 6) sum += ripples.at(x);
+    }
+    expect(Math.abs(sum / 600 / 100)).toBeLessThan(1.5);
+  });
+
+  it("can be touched outside its edges", () => {
+    const ripples = new Ripples();
+    ripples.resize(300);
+    ripples.touch(-50, 2);
+    ripples.touch(900, 2);
+    ripples.step(FRAME);
+    expect(ripples.at(300)).not.toBeNaN();
+    expect(ripples.at(-20)).not.toBeNaN();
+  });
+});
+
+describe("fish", () => {
+  /** Down to 300 px in the middle, like the letter V. */
+  const valley = (x: number) => 300 * (1 - Math.abs(x - 500) / 500);
+
+  it.each([
+    ["left alone", undefined],
+    ["fleeing into the seabed", { x: 500, y: 60 }],
+  ])("stay in the water, %s", (_, pointer) => {
+    const water = waterOf(1000, valley) as Water;
+    const school = schoolIn(water, chance());
+    for (let frame = 0; frame < 3600; frame++) {
+      swim(school, water, frame * FRAME, FRAME, pointer);
+      for (const { x, y } of school) {
+        expect(y).toBeGreaterThan(0);
+        expect(y).toBeLessThan(valley(x));
+      }
+    }
+  });
+
+  it("keep away from a pointer", () => {
+    const water = waterOf(1000, () => 300) as Water;
+    const school = schoolIn(water, chance());
+    const pointer = { x: 500, y: 110 };
+    for (let frame = 0; frame < 300; frame++) swim(school, water, 0, FRAME, pointer);
+    for (const { x, y } of school) expect(Math.hypot(x - 500, y - 110)).toBeGreaterThan(35);
+  });
+
+  it("aren't there without room for them", () => {
+    expect(waterOf(1000, () => 40)).toBeUndefined();
+    expect(waterOf(1000, (x) => (x > 400 && x < 480 ? 300 : 0))).toBeUndefined();
+  });
+
+  it("have a single large one, and more of them in a wide window", () => {
+    const [narrow, wide] = [390, 1280].map((width) => schoolIn(waterOf(width, () => 300) as Water));
+    expect([narrow?.length, wide?.length]).toEqual([6, 8]);
+    expect(wide?.filter(({ isLarge }) => isLarge)).toHaveLength(1);
+  });
+});

@@ -110,7 +110,10 @@ export function Instruments({
   }
   if (series === null) return null;
   if (!series?.depthMeters) return <Blank dive={dive} hasPhotos={shared.photos.length > 0} />;
-  return <Loaded series={series} depth={series.depthMeters} {...shared} />;
+  const hasAngelfish = (dive.wildlife ?? []).some(({ name }) => /angelfish/i.test(name));
+  return (
+    <Loaded series={series} depth={series.depthMeters} hasAngelfish={hasAngelfish} {...shared} />
+  );
 }
 
 const tankName = (index: number, tanks: number) =>
@@ -160,9 +163,10 @@ function Loaded({
   series,
   depth,
   photos,
+  hasAngelfish,
   onShowPhoto,
   ...shared
-}: { series: Series; depth: Readings } & WithPhotos & Moment) {
+}: { series: Series; depth: Readings; hasAngelfish: boolean } & WithPhotos & Moment) {
   const [units] = useUnits();
   const { end, moment, onMove } = shared;
   const move = (to: number) => onMove(Math.round(to));
@@ -204,7 +208,13 @@ function Loaded({
 
   return (
     <section className="deep instruments" aria-label="The dive over time">
-      <Profile readings={depth} stops={series.safetyStops} photos={photos} {...shared} />
+      <Profile
+        readings={depth}
+        stops={series.safetyStops}
+        photos={photos}
+        hasAngelfish={hasAngelfish}
+        {...shared}
+      />
       <div className="reading">
         <p className="reading-depth">{reading ?? "–"}</p>
         <p className="reading-line">{[`${time} into the dive`, ...together].join(", ")}</p>

@@ -172,6 +172,8 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
   window.scrollTo = () => {};
+  // Nothing is drawn here, so nothing moves.
+  HTMLCanvasElement.prototype.getContext = () => null;
   Element.prototype.scrollIntoView = () => {};
 });
 
@@ -284,7 +286,6 @@ describe("adding a dive", () => {
 vi.mock("./globe/Globe", () => ({ default: () => null }));
 // The map needs a graphics card. This one only knows where it was sent.
 vi.mock("./globe/map", () => ({
-  STILL: "",
   createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
     const heard: Record<string, () => void> = {};
     return {

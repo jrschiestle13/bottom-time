@@ -8,7 +8,6 @@ import { mapStyle } from "./style";
 setWorkerUrl(workerUrl);
 
 const DARK = "(prefers-color-scheme: dark)";
-export const STILL = "(prefers-reduced-motion: reduce)";
 
 /** The zoom at which the whole globe is just inside the box. */
 export function wholeGlobe({ clientWidth, clientHeight }: HTMLElement, latitude: number): number {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
@@ -10,6 +10,7 @@ import "./DivesPage.css";
 import { purposeOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
+import { Waterline } from "./motion/Waterline";
 import { UnitsSwitch, useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 
@@ -159,6 +160,8 @@ function showChosen(box: HTMLFieldSetElement | null) {
 const TALLEST = 230;
 /** The least the scale runs to, so that a few shallow dives still look shallow. */
 const SCALE_METERS = 30;
+/** Long enough for the last column in a wide window to have come down. */
+const POURED_MS = 4000;
 
 /** Every dive hanging from the surface. The list below says the same, so this is hidden from readers. */
 function Columns({ dives }: { dives: Dive[] }) {
@@ -166,31 +169,65 @@ function Columns({ dives }: { dives: Dive[] }) {
   const box = useRef<HTMLDivElement>(null);
   const deepest = Math.max(SCALE_METERS, ...dives.map((dive) => dive.maxDepthMeters ?? 0));
 
+  /** The first column in view while they pour down, one after the other. Nothing once they have. */
+  const [pouringFrom, setPouringFrom] = useState<number | undefined>(0);
+
   // Start at the newest, like the list.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the dives decide how wide it is
-  useEffect(() => {
-    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
+  useLayoutEffect(() => {
+    const columns = box.current;
+    if (!columns) return;
+    columns.scrollLeft = columns.scrollWidth;
+    setPouringFrom((old) =>
+      old === undefined
+        ? old
+        : Math.floor((columns.scrollLeft / (columns.scrollWidth || 1)) * dives.length),
+    );
   }, [dives.length]);
+  // Only when the page opens, not while searching.
+  useEffect(() => {
+    const done = setTimeout(() => setPouringFrom(undefined), POURED_MS);
+    return () => clearTimeout(done);
+  }, []);
 
   return (
-    <div className="columns" ref={box} aria-hidden="true" tabIndex={-1}>
-      {dives.map((dive) => (
-        <Link key={dive.id} href={`/dives/${dive.id}`} className="column" tabIndex={-1}>
-          {dive.maxDepthMeters === undefined ? (
-            <>
-              <div className="column-unknown" />
-              <span className="column-none">No depth</span>
-            </>
-          ) : (
-            <>
-              <WaterColumn depth={dive.maxDepthMeters} pixelsPerMeter={TALLEST / deepest} />
-              <span className="column-depth">
-                {formatValue(dive.maxDepthMeters, "depth", units)}
-              </span>
-            </>
-          )}
-        </Link>
-      ))}
+    <div className="surface" aria-hidden="true">
+      <div
+        className={`columns ${pouringFrom === undefined ? "" : "columns-pouring"}`}
+        ref={box}
+        tabIndex={-1}
+      >
+        {dives.map((dive, index) => (
+          <Link
+            key={dive.id}
+            href={`/dives/${dive.id}`}
+            className="column"
+            tabIndex={-1}
+            style={
+              pouringFrom === undefined
+                ? undefined
+                : ({
+                    "--turn": Math.max(0, index - pouringFrom),
+                    "--drop": `${((dive.maxDepthMeters ?? 0) * TALLEST) / deepest}px`,
+                  } as CSSProperties)
+            }
+          >
+            {dive.maxDepthMeters === undefined ? (
+              <>
+                <div className="column-unknown" />
+                <span className="column-none">No depth</span>
+              </>
+            ) : (
+              <>
+                <WaterColumn depth={dive.maxDepthMeters} pixelsPerMeter={TALLEST / deepest} />
+                <span className="column-depth">
+                  {formatValue(dive.maxDepthMeters, "depth", units)}
+                </span>
+              </>
+            )}
+          </Link>
+        ))}
+      </div>
+      <Waterline columns={box} />
     </div>
   );
 }

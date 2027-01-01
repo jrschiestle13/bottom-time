@@ -14,6 +14,7 @@ Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage fo
 | Globe and map    | MapLibre GL JS                 | Has a globe that turns into a flat map as you zoom: exactly the feature wanted, in one library |
 | Dive route in 3D | Plain SVG, `src/core/route.ts` | Turning a line is a few lines of maths; a 3D library would be over 100 times that              |
 | Depth charts     | Plain SVG, `src/web/profile/`  | Water coloured by depth, drawn our own way; a chart library would be mostly unused             |
+| Living things    | Canvas, `src/web/motion/`      | A few moving shapes need a loop that stops when out of sight, not an animation library         |
 | Quality          | Biome, Vitest, GitHub Actions  | One fast tool each                                                                             |
 
 The pages are tested in jsdom with Testing Library, not in a real browser: it takes seconds and needs nothing
