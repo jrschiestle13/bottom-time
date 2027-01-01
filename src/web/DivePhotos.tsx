@@ -1,5 +1,6 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "wouter";
 import { animalKey, animalsOn, isFavourite } from "../core/animals";
 import { formatDate } from "../core/dates";
 import type { Dive } from "../core/dive";
@@ -95,7 +96,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
       <Grid photos={photos} {...shown} />
       {(canKeepPhotos || albumLink) && (
         <div className="photos-add">
-          {albumLink && (
+          {albumLink ? (
             <a
               href={albumLink}
               target="_blank"
@@ -105,6 +106,10 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
             >
               Open the album <span aria-hidden="true">↗</span>
             </a>
+          ) : (
+            <Link href={`/dives/${dive.id}/edit?album`} className="button">
+              Add an album link
+            </Link>
           )}
           {canKeepPhotos && (
             <>
