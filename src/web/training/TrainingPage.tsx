@@ -240,9 +240,12 @@ function Cell({ month, isNow }: { month: Month; isNow: boolean }) {
   const [units] = useUnits();
   const { maxDepthMeters: depth, hasDives, isCertified, isPlanned } = month;
   const band = depth === undefined ? undefined : bandOf(depth);
+  const shown =
+    depth === undefined ? undefined : Math.round(unitFor("depth", units).fromMetric(depth));
   const className = [
     "calendar-month",
     isNow && "calendar-now",
+    shown !== undefined && shown >= 100 && "is-three-digits",
     isCertified && "is-certified",
     isPlanned && !isCertified && "is-planned",
     !hasDives && !isCertified && !isPlanned && "is-empty",
@@ -259,11 +262,7 @@ function Cell({ month, isNow }: { month: Month; isNow: boolean }) {
             }
       }
     >
-      {depth !== undefined
-        ? Math.round(unitFor("depth", units).fromMetric(depth))
-        : hasDives
-          ? "–"
-          : null}
+      {shown ?? (hasDives ? "–" : null)}
     </span>
   );
 }
@@ -324,8 +323,8 @@ function Steps({ entry, of }: { entry: TrainingEntry; of: keyof typeof STEPS }) 
   const steps = entry[of];
   if (!steps) return null;
 
-  const tick = async (index: number, text: string, isDone: boolean) => {
-    const mine = { index, text, isDone };
+  const tick = async (index: number, isDone: boolean) => {
+    const mine = { shown: steps, index, isDone };
     setSaving((all) => [...all, mine]);
     setProblem(undefined);
     try {
@@ -347,7 +346,7 @@ function Steps({ entry, of }: { entry: TrainingEntry; of: keyof typeof STEPS }) 
               <input
                 type="checkbox"
                 checked={saving.findLast((one) => one.index === index)?.isDone ?? isDone}
-                onChange={(event) => tick(index, text, event.target.checked)}
+                onChange={(event) => tick(index, event.target.checked)}
               />
               <span>{text}</span>
             </label>
@@ -374,7 +373,7 @@ function CourseLink({ entry, isButton = false }: { entry: TrainingEntry; isButto
       href={link}
       target="_blank"
       rel="noreferrer"
-      className={isButton ? "button training-out" : "training-link"}
+      className={isButton ? "button button-out" : "training-link"}
       aria-label={`${nameOf(entry)}: ${spoken}, opens in a new tab`}
     >
       {where} <span aria-hidden="true">↗</span>

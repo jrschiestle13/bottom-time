@@ -29,13 +29,13 @@ import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import { askAround } from "./Around";
-import { Unreachable } from "./api";
 import { MONTH_OPTIONS, SelectField, TextField, type TextProps } from "./Fields";
 import { LoadProblem } from "./LoadProblem";
-import { messageOf, useClearOnceBack, useLog } from "./log";
+import { useLog } from "./log";
 import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
+import { useSaving } from "./saving";
 import { UnitsSwitch, useUnits } from "./units";
 
 /** Where to go after saving: to the dive, with a question if what was entered may go for others too. */
@@ -173,9 +173,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const [shownUnits, setShownUnits] = useState(units);
   const [filled, setFilled] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [problem, setProblem] = useState<string>();
-  useClearOnceBack(setProblem);
-  const [busy, setBusy] = useState(false);
+  const { form, problem, problemLine, busy, refuse, attempt } = useSaving(setUnsaved);
   const [open, setOpen] = useState(() => usesMore(draft));
   const { dives = [] } = useLog();
   const [naming, setNaming] = useState(false);
@@ -187,8 +185,6 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const known = useMemo(() => animalsIn(dives), [dives]);
   const animals = knownAnimals(known, draft.texts.wildlife);
   const wildlifeBox = useRef<HTMLTextAreaElement>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const running = useRef(false);
   const { photos: allPhotos } = useLog();
   const lost = dive ? photosLostWith(dive, dives ?? [], allPhotos) : [];
   const own = lost.filter(({ credit }) => !credit).length;
@@ -196,21 +192,11 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
   const deleteQuestion = `${["Delete this dive", ...alsoGone].filter(Boolean).join(" and ")} for good?`;
   /** Whether it was last saved with the button at the top, so what went wrong is said there. */
   const [fromTop, setFromTop] = useState(false);
-  const shown = useRef(true);
 
   if (shownUnits !== units) {
     setShownUnits(units);
     setDraft(switchUnits(draft, units));
   }
-
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-      // However the form is left, including with the browser's back button.
-      setUnsaved(undefined);
-    };
-  }, [setUnsaved]);
 
   const change = (next: Draft, key: FieldKey) => {
     setDraft(next);
@@ -234,52 +220,10 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     form.current?.querySelector("textarea")?.focus();
   };
 
-  // Enter in a field saves too, far from where a problem is said. A marked field says more itself.
-  const problemLine = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (problem && !form.current?.querySelector('[aria-invalid="true"]')) {
-      problemLine.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [problem]);
-
-  // Take the reader to the first mistake, once it is on the page.
-  const [refusals, setRefusals] = useState(0);
-  useEffect(() => {
-    if (!refusals) return;
-    const mistake = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    mistake?.focus();
-    // It may have the focus already, which scrolls nothing.
-    // With its label, and what is wrong with it below.
-    (mistake?.closest(".field") ?? mistake)?.scrollIntoView({ block: "nearest" });
-  }, [refusals]);
-
   // After "Save and add the next", carry on typing.
   useEffect(() => {
     if (status) form.current?.querySelector("textarea")?.focus({ preventScroll: true });
-  }, [status]);
-
-  const attempt = async (what: "saved" | "deleted", work: () => Promise<() => void>) => {
-    // Enter in a text field can come again before the buttons are switched off.
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      const next = await work();
-      if (!shown.current) return;
-      setUnsaved(undefined);
-      next();
-    } catch (error) {
-      setProblem(
-        error instanceof Unreachable
-          ? // It may have arrived, with only the answer lost.
-            `Can't reach the log, so this may not be ${what} yet. Check your connection.`
-          : `Not ${what} yet. ${messageOf(error)}`,
-      );
-      setBusy(false);
-      running.current = false;
-    }
-  };
+  }, [status, form]);
 
   const save = (another: boolean) => {
     const result = fromDraft(draft, initial);
@@ -289,8 +233,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
     if (time?.validity.badInput) errors.entryTime = "Finish the time, or clear it.";
     if ("errors" in result || errors.entryTime) {
       setErrors(errors);
-      setRefusals((count) => count + 1);
-      setProblem("Not saved yet. Fix the marked fields.");
+      refuse();
       if (Object.keys(errors).some((key) => !COMMON.includes(key as FieldKey))) {
         setOpen(true);
       }
@@ -496,6 +439,11 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           {number("avgDepthMeters", "Average depth")}
           {number("latitude", "Latitude", "South is negative")}
           {number("longitude", "Longitude", "West is negative")}
+          {text("albumLink", "Photo album", {
+            inputMode: "url",
+            className: "field-wide",
+            hint: "The link to an album, such as one in Google Photos",
+          })}
         </Group>
       </details>
 

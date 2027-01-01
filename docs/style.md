@@ -151,7 +151,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - **Dial:** once round is the whole dive, longer marks are deeper, and the estimated route is in the
   middle. Moving along the profile, slider or dial moves all three.
 - **Calendar of training:** a row for each year and a square for each month, in the colour of its deepest dive with the depth in
-  it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line before it says that it is this month. A month without dives is a small dot, and one
+  it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line under the number, inside the square, says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned

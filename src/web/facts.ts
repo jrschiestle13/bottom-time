@@ -92,6 +92,12 @@ function pressures(
   return (start && `${start} at the start`) || (end && `${end} at the end`);
 }
 
+/** A link to an album can be very long. The start says where it is, and the end tells one from another. */
+const shortened = (link: string) => {
+  const rest = link.replace(/^https?:\/\//, "");
+  return rest.length > 48 ? `${rest.slice(0, 30)}…${rest.slice(-12)}` : rest;
+};
+
 /** Everything a dive has, as one list. */
 export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boolean): Rows {
   const show = showIn(units);
@@ -108,6 +114,7 @@ export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boole
       ["Coldest", show(dive.minWaterTempCelsius, "temperature")],
       ["Seen", dive.wildlife?.map(({ name }) => name).join(", ")],
       ["Notes", dive.notes],
+      ["Photo album", dive.albumLink && shortened(dive.albumLink)],
     ]),
     ...sectionsOf(dive, units, numberTanks).flatMap(([, rows]) => rows),
   ];

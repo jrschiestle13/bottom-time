@@ -53,6 +53,7 @@ const PLAIN_TEXTS = [
   "suit",
   "guide",
   "diveCenter",
+  "albumLink",
   "notes",
 ] as const;
 
@@ -161,6 +162,7 @@ export function fromDraft(
     } else put(isTankNumber(key) ? tank : fields, key, value);
   }
   for (const key of PLAIN_TEXTS) put(fields, key, texts[key].trim());
+  put(fields, "albumLink", withHttps(texts.albumLink.trim()));
   // Only training has one, and only then the form shows it.
   if (texts.purpose !== "training") put(fields, "course", undefined);
   put(tank, "material", texts.material);
@@ -192,10 +194,18 @@ export function fromDraft(
     const [first, , inTank] = issue.path;
     const key = (first === "tanks" ? inTank : first) as FieldKey | "date";
     if (key === "date") errors.day = NO_SUCH_DAY;
-    else errors[key] = explain(issue);
+    else errors[key] = key === "albumLink" ? WHOLE_LINK : explain(issue);
   }
   return result.success && Object.keys(errors).length === 0 ? { fields: result.data } : { errors };
 }
+
+/** An address as people type it, such as example.com/a. A word without a point is no address. */
+export const withHttps = (address: string) =>
+  /^[^\s/:?#]+\.[^\s/:?#]/.test(address) ? `https://${address}` : address;
+
+export const WHOLE_ADDRESS = "Use a whole address, such as https://www.example.com.";
+
+const WHOLE_LINK = "Use the whole link to the album, starting with https://.";
 
 export const NO_SUCH_DAY = "There is no such day in that month.";
 
@@ -237,7 +247,7 @@ function explain(issue: z.core.$ZodIssue): string {
  */
 export function sameTrip(last: DiveFields): DiveFields {
   const { date, place, country, waterType, weightKilograms, suit } = last;
-  const { buddies, guide, diveCenter } = last;
+  const { buddies, guide, diveCenter, albumLink } = last;
   const kept = {
     date,
     place,
@@ -248,6 +258,7 @@ export function sameTrip(last: DiveFields): DiveFields {
     buddies,
     guide,
     diveCenter,
+    albumLink,
   };
   return Object.fromEntries(
     Object.entries(kept).filter(([, value]) => value !== undefined),

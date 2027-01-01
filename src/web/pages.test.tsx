@@ -2143,6 +2143,28 @@ describe("photos of a dive", () => {
     }));
   });
 
+  it("can be in an album elsewhere, also without storage for photos", async () => {
+    photos.isOn = false;
+    const user = open("/dives/reef/edit");
+    await user.click(await screen.findByText("More details"));
+    await user.type(screen.getByLabelText("Photo album"), "photos.example/album");
+    await user.click(screen.getAllByRole("button", { name: "Save dive" })[0] as HTMLElement);
+    const link = await screen.findByRole("link", { name: "Open the album in a new tab" });
+    expect(link.getAttribute("href")).toBe("https://photos.example/album");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+    expect(screen.queryByRole("button", { name: "Add photos" })).toBeNull();
+  });
+
+  it("in an album are something recorded, even if nothing else is", async () => {
+    photos.isOn = false;
+    log = [
+      { id: "bare", version: 1, fields: { albumLink: "https://photos.example/a" }, sources: [] },
+    ];
+    open("/dives/bare");
+    await screen.findByRole("link", { name: "Open the album in a new tab" });
+    expect(screen.queryByText(/^Nothing else recorded/)).toBeNull();
+  });
+
   it("are added, and what can't be is named", async () => {
     photos.photos = [photo("old")];
     const user = open("/dives/reef");
@@ -2169,7 +2191,7 @@ describe("photos of a dive", () => {
     instead = () => Response.json({ error: "There is no room." }, { status: 507 });
     await user.upload(input, [file("one.jpg"), file("two.jpg")]);
     expect(
-      await screen.findByText("There is no room. Choose them again to add the rest."),
+      await screen.findByText(/^Stopped at .*. There is no room. Choose it and the rest again.$/),
     ).toBeTruthy();
     expect(sent("PUT")).toEqual(["PUT /api/photos/one"]);
     expect(grid()).toHaveLength(0);
@@ -2810,6 +2832,48 @@ describe("the page with all photos", () => {
       expect(both.textContent).toMatch(/The browser didn't open Google's window/);
     });
 
+    it.each(["/dives/noon", "/photos"])(
+      "says both if this device's were done first at %s",
+      async (page) => {
+        refusal = { of: "/a=", status: 502 };
+        polls = -1000;
+        const user = open(page);
+        const input = await screen.findByLabelText("Photos to add");
+        const readGoogle = vi.mocked(pictures.prepare).getMockImplementation();
+        vi.mocked(pictures.prepare).mockImplementation(
+          async (from, known) => known && readGoogle?.(from, known),
+        );
+        await user.click(screen.getByRole("button", { name: BUTTON }));
+        fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+        await screen.findByText("Can't be opened as a photo: notes.txt.");
+        polls = 1;
+        expect(
+          await screen.findByText(
+            /^Can't be opened as a photo: notes.txt..*Google Photos: a.jpg. Try again.$/,
+            undefined,
+            { timeout: 3000 },
+          ),
+        ).toBeTruthy();
+      },
+    );
+
+    it("says that Google refused beside what became of photos from this device", async () => {
+      polls = -1000;
+      const user = open("/dives/noon");
+      const input = await screen.findByLabelText("Photos to add");
+      vi.mocked(pictures.prepare).mockResolvedValue(undefined);
+      await user.click(screen.getByRole("button", { name: BUTTON }));
+      fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+      await screen.findByText("Can't be opened as a photo: notes.txt.");
+      await waitFor(() => expect(wentTo).toBeTruthy());
+      vi.mocked(fetch).mockImplementation(async () => Response.json({}, { status: 403 }));
+      expect(
+        await screen.findByText(/^Can't be opened as a photo: notes.txt. .*Google/, undefined, {
+          timeout: 3000,
+        }),
+      ).toBeTruthy();
+    });
+
     it("keeps what became of photos from this device beside what Google said", async () => {
       vi.mocked(window.open).mockReturnValue(null);
       const user = open("/dives/noon");
@@ -3103,6 +3167,39 @@ describe("training", () => {
       true,
     );
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ticks one of two steps with the same text, also right after adding the second", async () => {
+    training.entries = [{ id: "a", kind: "planned", todo: [{ text: "Pool", isDone: false }] }];
+    const user = open("/training/a/edit");
+    await user.type(await screen.findByLabelText("To do first"), "\nPool");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click((await screen.findAllByRole("checkbox"))[1] as HTMLElement);
+    await waitFor(() => expect(training.version).toBe(2));
+    expect(training.entries[0]?.todo?.map(({ isDone }) => isDone)).toEqual([false, true]);
+  });
+
+  it("sends nothing more behind a tick that gets no answer, until the next try", async () => {
+    const todo = ["A", "B"].map((text) => ({ text, isDone: false }));
+    training.entries = [{ id: "a", kind: "planned", todo }];
+    const user = open("/training");
+    await screen.findByRole("checkbox", { name: "A" });
+    let fail = () => {};
+    const stalled = new Promise<Response>((_, reject) => {
+      fail = () => reject(new TypeError("Failed to fetch"));
+    });
+    answer.mockImplementationOnce(() => stalled);
+    answer.mockClear();
+    await user.click(screen.getByRole("checkbox", { name: "A" }));
+    await user.click(screen.getByRole("checkbox", { name: "B" }));
+    fail();
+    await screen.findByRole("alert");
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "B" }).checked).toBe(false),
+    );
+    expect(answer).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("checkbox", { name: "B" }));
+    await waitFor(() => expect(training.entries[0]?.todo?.[1]?.isDone).toBe(true));
   });
 
   it("never saves over what was changed in the same one elsewhere", async () => {

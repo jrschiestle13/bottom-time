@@ -77,6 +77,11 @@ another part may have a value for it.
 Pairs that were turned down are kept under `differentFrom`. A dive can name at most 100 others in each; of the
 turned down ones the oldest makes room.
 
+**The link to an album** (`albumLink`) is only ever opened, by the diver's browser. The app fetches nothing from it, so it can be any web
+page, and it can't tell whether the album is still there. Only `http` and `https` are taken, since another kind of link could run something.
+Often one album has the photos of a whole trip, so "Same trip" and filling in the dives around one take it along.
+A link can give access to the album, so the code for SSI and UDDF leave it out. The backup has it.
+
 ## In the database
 
 Seven tables: `dives`, `sources`, `source_files`, `sites`, `documents`, `photos` and `photo_use`. The descriptive fields of the others are one JSON
@@ -147,7 +152,9 @@ places, it is saved as a whole, with one version. Of each, only `id` and `kind` 
 - **A goal's progress is counted, not typed.** Dives are those in the log, or the highest dive number if that is more. Specialties are the
   earned ones of the same agency that `courses.ts` knows as one, each once.
 - **Two devices can change different entries at once:** the change is made again on the newer list. One to an entry that was itself changed
-  elsewhere is refused, but ticks are kept from both.
+  elsewhere is refused, but ticks are kept from both. Steps are told apart by their text, and by their
+  order if that repeats. One case isn't told apart: a tick made elsewhere on classroom work, just before the plan was saved as earned, that answer was
+  lost, and it was made a plan again.
 - **A plan whose last possible day is over** isn't changed by itself. The page asks whether it is finished.
 - Restoring a backup adds the entries whose id isn't here, and changes none that is.
 
@@ -194,7 +201,7 @@ One JSON file, made and read by `src/core/backup.ts`:
 | Key | What it holds |
 | --- | --- |
 | `format` | `bottom-time-backup` |
-| `version` | `6`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, `3` no training or fun, `4` no `placeGroups`, and `5` no `training`. All can still be read |
+| `version` | `7`. Goes up when an older app couldn't read the file. `1` had no `removedFromTanks`, `2` no safety stops, no-deco time and length of the route, `3` no training or fun, `4` no `placeGroups`, `5` no `training`, and `6` no `albumLink`. All can still be read |
 | `exportedAt` | When it was made, in UTC |
 | `dives` | Every dive, in the order they were added: its `id`, its `version`, the `fields` typed for it, and its `sources`, each with its files |
 | `placeGroups` | The names that the diver gave places. Missing in older files |
@@ -233,6 +240,7 @@ The backup page also makes a file in UDDF 3.2.3, the exchange format other dive 
   apart takes a list of the diver's own equipment, with the diver's name.
 - **Left out so far because nobody has asked:** water type, boat or shore, training or fun and the course, tank
   material, suit and dive centre, and certifications. **No place for them:** highest water temperature and the route.
+- **The link to an album**, on purpose: whoever has the file could open the album.
 - **The exact position of some dives:** dives at a site of the same name share it if they started within 300 m,
   as UDDF gives a site one position. The first dive's is used.
 
@@ -258,7 +266,7 @@ All optional except the id.
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes, tags                                                                     |
 | Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
-| Media        | photos, or credited reference images                                                    |
+| Media        | photos, or credited reference images, and a link to an album elsewhere                  |
 | Time series  | depth, temperature, tank pressure, no-deco time, and when safety stops began and ended  |
 | Route        | points in metres east and north of an origin position, and its length from the watch    |
 

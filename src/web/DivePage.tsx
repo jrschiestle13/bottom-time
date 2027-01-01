@@ -106,6 +106,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
     !notes &&
     wildlife.length === 0 &&
     sections.length === 0 &&
+    !dive.albumLink &&
     own.length === 0;
 
   return (
