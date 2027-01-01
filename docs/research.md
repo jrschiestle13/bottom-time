@@ -159,10 +159,11 @@ came from SSI. The number is read from the original that each import keeps, so i
   [Natural Earth](https://www.naturalearthdata.com) (public domain): rows 2.6 degrees apart
   from 58 south to 82 north, with a dot every 2.6 / cos(latitude) degrees, rounded so that a whole number goes
   round. They are about equally far apart everywhere, and kept where they fall on land.
-- **Sea cells for the boat:** `src/web/globe/sea-cells.json`, made from the 1:50m land of Natural Earth (public domain). Cells of half a
-  degree in rows from the north pole, each row from the date line eastwards. The numbers are how many cells in a row have their
-  middle on land, then at sea, and so on. Narrow waters and canals are added in `sea.ts`. Routes between
-  22 places all over the world touched only those and a few small islands.
+- **Sea cells for the boat:** `src/web/globe/sea-cells.json`, which `tools/sea-cells.ts` makes from the 1:10m land of
+  [Natural Earth](https://www.naturalearthdata.com) (public domain). Cells of half a degree whose middle is sea, for the way, and of a
+  quarter of a degree with any sea in them, for getting in and out of bays. Narrow waters and canals are added in `sea.ts`. Checked
+  against the coast lines between 40 places: land is touched at canals, at narrow waters and along coasts, nowhere else. Of the
+  3,100 sites on a coast in our database of dive sites all but one, in Saint Petersburg, can be reached. So can 18 of the 1,165 inland.
 
 ## Dive sites
 

@@ -12,6 +12,11 @@ const SUVA: Position = [178.43, -18.14];
 const APIA: Position = [-171.76, -13.82];
 const ODESA: Position = [30.75, 46.49];
 const STOCKHOLM: Position = [18.9, 59.3];
+const SEWARD: Position = [-149.4, 60.0];
+const REYKJAVIK: Position = [-21.95, 64.16];
+const LONGYEARBYEN: Position = [15.6, 78.23];
+const ROTTERDAM: Position = [4.0, 51.98];
+const TOKYO: Position = [139.8, 35.55];
 const GENEVA: Position = [6.15, 46.2];
 
 const lengthOf = (route: Position[] | undefined) => new Way(route ?? []).km;
@@ -40,16 +45,45 @@ describe("a way by sea", () => {
     expect(distanceKm(route.at(-1) as Position, STOCKHOLM)).toBeLessThan(75);
   });
 
+  /** Every place on a way, about 100 km apart. */
+  const pointsOf = (route: Position[] | undefined) => {
+    expect(route).toBeDefined();
+    const way = new Way(route ?? []);
+    const count = Math.ceil(way.km / 100);
+    return Array.from({ length: count + 1 }, (_, index) => way.at(index / count));
+  };
+
   it("isn't a short cut through the ice", () => {
-    const route = seaRoute([-149.9, 60.5], [-21.9, 64.3]) ?? [];
-    expect(Math.max(...route.map(([, latitude]) => latitude))).toBeLessThan(67);
+    const points = pointsOf(seaRoute(SEWARD, REYKJAVIK));
+    expect(Math.max(...points.map(([, latitude]) => latitude))).toBeLessThan(67);
     // Still, Spitsbergen can be reached.
-    expect(seaRoute([15, 78.1], ATHENS)).toBeDefined();
+    expect(seaRoute(LONGYEARBYEN, ATHENS)).toBeDefined();
   });
 
-  it("isn't there for a lake", () => {
-    expect(seaRoute(GENEVA, ATHENS)).toBeUndefined();
-    expect(seaRoute(ATHENS, GENEVA)).toBeUndefined();
+  it("doesn't cross Siberia", () => {
+    const inside = pointsOf(seaRoute(ROTTERDAM, TOKYO)).filter(
+      ([lon, lat]) => lon > 60 && lon < 130 && lat > 45,
+    );
+    expect(inside).toEqual([]);
+  });
+
+  it.each([
+    ["Vancouver, behind an island", [-123.25, 49.34]],
+    ["Seattle, in a sound", [-122.39, 47.59]],
+    ["Patras, in a gulf", [21.73, 38.25]],
+    ["Narvik, in a fjord", [17.42, 68.44]],
+    ["Helsinki", [24.96, 60.15]],
+  ] as [string, Position][])("gets out of %s", (_, place) => {
+    expect(seaRoute(place, MIAMI)).toBeDefined();
+  });
+
+  it.each([
+    ["Lake Geneva", GENEVA],
+    ["a lake 40 km from the coast", [-85.95, 30.77]],
+    ["the Caspian Sea", [50.3, 40.3]],
+  ] as [string, Position][])("isn't there for %s", (_, place) => {
+    expect(seaRoute(place, ATHENS)).toBeUndefined();
+    expect(seaRoute(ATHENS, place)).toBeUndefined();
   });
 });
 
@@ -118,5 +152,12 @@ describe("a boat", () => {
     far.move([0, 0]);
     far.run(0.1);
     expect(far.show.mock.lastCall?.[0]).toBe(0);
+  });
+
+  it("goes by itself when the map is there already", () => {
+    const { run, move, onMove } = sail(() => true);
+    move([-170, 10]);
+    run(1);
+    for (const [[lon, lat]] of onMove.mock.calls) expect(Number.isFinite(lon + lat)).toBe(true);
   });
 });

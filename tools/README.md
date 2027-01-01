@@ -2,6 +2,8 @@
 
 `dive-sites.ts` renews the database of dive sites: see [data/dive-sites](../data/dive-sites/README.md).
 
+`sea-cells.ts` renews what the dive boat on the globe knows about the sea. How to run it is at its top.
+
 ## Get your dives out of SSI
 
 `ssi-export.ts` saves your own SSI logbook to a file, which you can then choose on Bottom Time's import

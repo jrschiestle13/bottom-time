@@ -14,8 +14,8 @@ const ALONE = 4;
 const FADE = 0.7;
 /** The boat goes with the dots of the land, which fade into pictures between these zoom levels. */
 const [DOTS_TO, GONE_AT] = [3, 4.6];
-/** Around the middle of the globe, in kilometres. Further out is its edge. */
-const IN_SIGHT = 7200;
+/** How far from the middle of the globe the boat begins to fade, and is gone, in kilometres. Further out is the edge. */
+const [EDGE, OUT_OF_SIGHT] = [6400, 7200];
 
 /** The parts of a map that a boat needs. */
 export interface Chart {
@@ -77,10 +77,15 @@ export function voyage(
   const goal = way.at(1);
   const atFirst = distanceKm(middle(), goal);
   let [part, time, left, turned, width] = [0, 0, FADE, 1, 0];
-  let facing = 1;
+  let facing = 0;
   let wake: { position: Position; age: number }[] = [];
   let isDone = false;
-  const isNear = (position: Position) => distanceKm(middle(), position) < IN_SIGHT;
+  /** From 0 to 1, by how far it is from the edge of the globe. */
+  const inSight = (position: Position) =>
+    Math.max(
+      0,
+      Math.min(1, (OUT_OF_SIGHT - distanceKm(middle(), position)) / (OUT_OF_SIGHT - EDGE)),
+    );
 
   return {
     resize(wide) {
@@ -89,7 +94,8 @@ export function voyage(
     step(seconds) {
       if (isDone) return;
       time += seconds;
-      if (chart.isFlying()) part = Math.max(part, 1 - distanceKm(middle(), goal) / atFirst);
+      if (chart.isFlying() && atFirst > 0)
+        part = Math.max(part, 1 - distanceKm(middle(), goal) / atFirst);
       else part = Math.min(1, part + seconds / ALONE);
       if (part > 0.995) left -= seconds;
       const here = way.at(part);
@@ -104,10 +110,12 @@ export function voyage(
         wake.push({ position: here, age: 0 });
       // The way it goes on the screen, unless that is straight up or down.
       const ahead = chart.project(way.at(part + 0.02)).x - now.x;
-      if (Math.abs(ahead) > 1) facing = Math.sign(ahead);
+      const isNew = facing === 0;
+      if (Math.abs(ahead) > 1 || isNew) facing = ahead < 0 ? -1 : 1;
+      if (isNew) turned = facing;
       turned += (facing - turned) * Math.min(1, seconds * 7);
       const inDots = Math.min(1, (GONE_AT - chart.getZoom()) / (GONE_AT - DOTS_TO));
-      show(isNear(here) ? Math.max(0, Math.min(inDots, left / FADE)) : 0);
+      show(Math.max(0, Math.min(inDots, left / FADE, inSight(here))));
       if (left <= 0) {
         isDone = true;
         onDone();
@@ -123,7 +131,7 @@ export function voyage(
       };
       pen.fillStyle = colour("--ink");
       for (const { position, age } of wake) {
-        if (!isNear(position)) continue;
+        if (inSight(position) === 0) continue;
         const { x, y } = chart.project(position);
         circle(x, y, dot * 0.85 * Math.sqrt(1 - age / WAKE_LASTS));
       }

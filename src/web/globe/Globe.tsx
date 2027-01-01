@@ -131,6 +131,8 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
   // Goes to what was chosen, and back out to the whole globe when nothing is.
   const site = target?.sites.find(({ key }) => key === chosenSite);
   const seen = JSON.stringify(site ? [site.position] : target?.sites.map((one) => one.position));
+  /** As far as the dives say. A lake near the coast looks like the coast from far away. */
+  const isLake = (site ?? target)?.dives.every(({ waterType }) => waterType === "fresh") ?? false;
   /** Where the boat is, or will be in a moment. At first that is where the globe opens. */
   const port = useRef(start.current);
   const [route, setRoute] = useState<Position[]>();
@@ -146,7 +148,8 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
       if (same && tracks.length > 0) goTo(map, tracks.flat(), 16);
       else {
         const positions: Position[] = JSON.parse(seen);
-        const [from, to] = [port.current, positions[0]];
+        if (same) return goTo(map, positions);
+        const [from, to] = [port.current, isLake ? undefined : positions[0]];
         port.current = to;
         const isFar = from && to && distanceKm(from, to) > SHORTEST_VOYAGE;
         const way = isFar && !matchMedia(STILL).matches ? seaRoute(from, to) : undefined;
@@ -158,7 +161,7 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
     const { lng, lat } = map.getCenter();
     const animate = !matchMedia(STILL).matches;
     map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
-  }, [map, seen, large, tracks]);
+  }, [map, seen, large, tracks, isLake]);
 
   useEffect(() => {
     if (!map) return;

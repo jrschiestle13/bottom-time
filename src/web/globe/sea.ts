@@ -1,10 +1,56 @@
 import { distanceKm, type Position } from "../../core/places";
 import cells from "./sea-cells.json";
 
-/** Half a degree each, in rows from the north pole, each from the date line eastwards. */
-const COLUMNS = 720;
-const ROWS = 360;
-const DEGREES = 0.5;
+/** Rows from the north pole, each from the date line eastwards. */
+class Grid {
+  readonly columns: number;
+  readonly rows: number;
+  constructor(readonly degrees: number) {
+    this.columns = 360 / degrees;
+    this.rows = 180 / degrees;
+  }
+
+  /** Each run of cells is the other kind than the one before. The first is what it isn't. */
+  read(runs: number[]) {
+    const cells = new Uint8Array(this.rows * this.columns);
+    let at = 0;
+    for (const [index, length] of runs.entries()) {
+      if (index % 2 === 1) cells.fill(1, at, at + length);
+      at += length;
+    }
+    return cells;
+  }
+
+  cellAt = ([lon, lat]: Position) => {
+    const column = Math.floor(((((lon + 180) % 360) + 360) % 360) / this.degrees) % this.columns;
+    const row = Math.max(0, Math.min(this.rows - 1, Math.floor((90 - lat) / this.degrees)));
+    return row * this.columns + column;
+  };
+
+  rowOf = (cell: number) => Math.floor(cell / this.columns);
+
+  middleOf = (cell: number): Position => [
+    ((cell % this.columns) + 0.5) * this.degrees - 180,
+    90 - (this.rowOf(cell) + 0.5) * this.degrees,
+  ];
+
+  neighbour(cell: number, rows: number, columns: number) {
+    const row = Math.max(0, Math.min(this.rows - 1, this.rowOf(cell) + rows));
+    return row * this.columns + (((cell % this.columns) + columns + this.columns) % this.columns);
+  }
+}
+
+/** Cells whose middle is sea, for the way, and smaller ones with any sea in them, for its ends. */
+const WIDE = new Grid(0.5);
+const NARROW = new Grid(0.25);
+
+const SIDES = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+const AROUND = [...SIDES, [-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
 
 /** Narrow waters and canals, whose cells have land in the middle. Each lets a boat through from one end to the other. */
 const PASSAGES: Position[][] = [
@@ -108,40 +154,34 @@ const PASSAGES: Position[][] = [
   ],
 ];
 
-let sea: Uint8Array | undefined;
+let open: Uint8Array | undefined;
+let coast: Uint8Array | undefined;
 
-const cellAt = ([lon, lat]: Position) => {
-  const column = Math.floor(((((lon + 180) % 360) + 360) % 360) / DEGREES) % COLUMNS;
-  const row = Math.max(0, Math.min(ROWS - 1, Math.floor((90 - lat) / DEGREES)));
-  return row * COLUMNS + column;
-};
-const middleOf = (cell: number): Position => [
-  ((cell % COLUMNS) + 0.5) * DEGREES - 180,
-  90 - (Math.floor(cell / COLUMNS) + 0.5) * DEGREES,
-];
-
-/** Each run of cells is the other kind than the one before. The first is land. */
-function seaCells() {
-  if (sea) return sea;
-  sea = new Uint8Array(ROWS * COLUMNS);
-  let at = 0;
-  for (const [index, length] of cells.entries()) {
-    if (index % 2 === 1) sea.fill(1, at, at + length);
-    at += length;
-  }
+/** All sea that the middle of the Atlantic can be reached from. */
+function oceans() {
+  if (open) return open;
+  const sea = WIDE.read(cells.sea);
   for (const passage of PASSAGES)
     for (const [index, to] of passage.entries()) {
       const from = passage[index - 1] ?? to;
-      let before = cellAt(from);
+      let before = WIDE.cellAt(from);
       for (const cell of along(from, to)) {
         // Never only from corner to corner, which no route may pass.
-        const down = Math.floor(cell / COLUMNS) - Math.floor(before / COLUMNS);
-        sea[neighbour(before, down, 0)] = 1;
+        sea[WIDE.neighbour(before, WIDE.rowOf(cell) - WIDE.rowOf(before), 0)] = 1;
         sea[cell] = 1;
         before = cell;
       }
     }
-  return sea;
+  open = new Uint8Array(sea.length);
+  const found = [WIDE.cellAt([-30, 0])];
+  for (const cell of found)
+    for (const [rows, columns] of SIDES) {
+      const other = WIDE.neighbour(cell, rows, columns);
+      if (!sea[other] || open[other]) continue;
+      open[other] = 1;
+      found.push(other);
+    }
+  return open;
 }
 
 /** The cells on a straight line on the map, the short way round. */
@@ -149,83 +189,63 @@ function along([lon, lat]: Position, [toLon, toLat]: Position) {
   const east = ((toLon - lon + 540) % 360) - 180;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(east), Math.abs(toLat - lat)) / 0.1));
   return Array.from({ length: steps + 1 }, (_, step) =>
-    cellAt([lon + (east * step) / steps, lat + ((toLat - lat) * step) / steps]),
+    WIDE.cellAt([lon + (east * step) / steps, lat + ((toLat - lat) * step) / steps]),
   );
 }
 
-/** A place further from open water than this can't be reached by boat, such as a lake. */
-const MOST_KM = 75;
+/** The most cells of coast that are looked at to get out of a bay or a sound. */
+const LARGEST_SOUND = 1500;
 
-/** The cell of sea that is the closest to a place on the coast. */
-function harbour(place: Position) {
-  const open = seaCells();
-  const cell = cellAt(place);
-  let [nearest, least] = [-1, MOST_KM];
-  for (let rows = -2; rows <= 2; rows++)
-    for (let columns = -2; columns <= 2; columns++) {
-      const one = neighbour(cell, rows, columns);
-      const away = distanceKm(place, middleOf(one));
-      if (open[one] && away < least) [nearest, least] = [one, away];
+/** The way from a place on the coast out to open sea. Undefined if the place isn't on the coast, such as a lake. */
+function wayOut(place: Position): Position[] | undefined {
+  const ocean = oceans();
+  coast ??= NARROW.read(cells.coast);
+  const start = NARROW.cellAt(place);
+  if (!coast[start]) return undefined;
+  const before = new Map([[start, -1]]);
+  for (const cell of before.keys()) {
+    if (ocean[WIDE.cellAt(NARROW.middleOf(cell))]) {
+      const path: Position[] = [];
+      for (let at = cell; at >= 0; at = before.get(at) ?? -1) path.unshift(NARROW.middleOf(at));
+      return path;
     }
-  return nearest;
+    if (before.size > LARGEST_SOUND) return undefined;
+    for (const [rows, columns] of SIDES) {
+      const other = NARROW.neighbour(cell, rows, columns);
+      if (coast[other] && !before.has(other)) before.set(other, cell);
+    }
+  }
+  return undefined;
 }
 
-function neighbour(cell: number, rows: number, columns: number) {
-  const row = Math.max(0, Math.min(ROWS - 1, Math.floor(cell / COLUMNS) + rows));
-  return row * COLUMNS + (((cell % COLUMNS) + columns + COLUMNS) % COLUMNS);
-}
-
-const AROUND = [
-  [-1, 0],
-  [1, 0],
-  [0, -1],
-  [0, 1],
-  [-1, -1],
-  [-1, 1],
-  [1, -1],
-  [1, 1],
-] as const;
-
-const RADIANS = Math.PI / 180;
-const EARTH_KM = 6371;
-/** Where there is ice for most of the year, a way counts as longer, so that no boat goes across the Arctic for a short cut. */
+/** Where there is ice for most of the year, a way counts as longer, so that no boat takes a short cut across the Arctic. */
 const ICY = { beyond: 67, times: 4 };
-/** For each row: its sine and cosine, and how far it is to the next cell straight down, sideways and aslant. */
-const LINES = Array.from({ length: ROWS }, (_, row) => {
-  const degrees = 90 - (row + 0.5) * DEGREES;
-  const latitude = degrees * RADIANS;
-  const ice = Math.abs(degrees) > ICY.beyond ? ICY.times : 1;
-  const down = DEGREES * RADIANS * EARTH_KM * ice;
-  const side = down * Math.cos(latitude);
-  return {
-    sin: Math.sin(latitude),
-    cos: Math.cos(latitude),
-    down,
-    side,
-    both: Math.hypot(down, side),
-  };
+/** How far it is to the next cell straight down, sideways and aslant, for each row. */
+const STEPS = Array.from({ length: WIDE.rows }, (_, row) => {
+  const here = WIDE.middleOf(row * WIDE.columns);
+  const ice = Math.abs(here[1]) > ICY.beyond ? ICY.times : 1;
+  const down = distanceKm([0, 0], [0, WIDE.degrees]) * ice;
+  const side = distanceKm(here, [here[0] + WIDE.degrees, here[1]]) * ice;
+  return { down, side, both: Math.hypot(down, side) };
 });
-
-const lineOf = (cell: number) => LINES[Math.floor(cell / COLUMNS)] as (typeof LINES)[number];
 
 /** Ways whose lengths differ by less than this, in kilometres, are as good as each other. */
 const ABOUT = 10;
 
-/**
- * A way by sea, from corner to corner. Undefined if there is none, such as to a lake. The corners are in the
- * middle of cells, so it ends a little off the coast.
- */
+/** A way by sea, from corner to corner. Undefined if there is none, such as to a lake. */
 export function seaRoute(from: Position, to: Position): Position[] | undefined {
-  const open = seaCells();
-  const [start, end] = [harbour(from), harbour(to)];
-  if (start < 0 || end < 0) return undefined;
-  const last = lineOf(end);
+  const [out, back] = [wayOut(from), wayOut(to)?.reverse()];
+  const [leaves, arrives] = [out?.at(-1), back?.[0]];
+  if (!out || !back || !leaves || !arrives) return undefined;
+  const across = overOcean(WIDE.cellAt(leaves), WIDE.cellAt(arrives));
+  return across && [...out, ...across.slice(1, -1), ...back];
+}
+
+function overOcean(start: number, end: number): Position[] | undefined {
+  const open = oceans();
+  const goal = WIDE.middleOf(end);
   /** As the crow flies. */
-  const left = (cell: number) => {
-    const line = lineOf(cell);
-    const turn = Math.cos(((cell - end) % COLUMNS) * DEGREES * RADIANS);
-    return EARTH_KM * Math.acos(Math.min(1, line.sin * last.sin + line.cos * last.cos * turn));
-  };
+  const left = (cell: number) => distanceKm(WIDE.middleOf(cell), goal);
   const costs = new Float64Array(open.length).fill(Number.POSITIVE_INFINITY);
   const before = new Int32Array(open.length).fill(-1);
   const isDone = new Uint8Array(open.length);
@@ -238,19 +258,20 @@ export function seaRoute(from: Position, to: Position): Position[] | undefined {
     for (const cell of waiting[at] ?? []) {
       if (isDone[cell]) continue;
       isDone[cell] = 1;
-      const line = lineOf(cell);
+      const steps = STEPS[WIDE.rowOf(cell)];
+      if (!steps) continue;
       for (const [rows, columns] of AROUND) {
-        const other = neighbour(cell, rows, columns);
+        const other = WIDE.neighbour(cell, rows, columns);
         if (!open[other] || isDone[other]) continue;
         // Not between two corners of land.
         if (
           rows &&
           columns &&
-          !open[neighbour(cell, rows, 0)] &&
-          !open[neighbour(cell, 0, columns)]
+          !open[WIDE.neighbour(cell, rows, 0)] &&
+          !open[WIDE.neighbour(cell, 0, columns)]
         )
           continue;
-        const step = rows && columns ? line.both : rows ? line.down : line.side;
+        const step = rows && columns ? steps.both : rows ? steps.down : steps.side;
         const total = (costs[cell] ?? 0) + step;
         if (total >= (costs[other] ?? 0)) continue;
         costs[other] = total;
@@ -263,7 +284,7 @@ export function seaRoute(from: Position, to: Position): Position[] | undefined {
   if (!isDone[end]) return undefined;
   const path: number[] = [];
   for (let cell = end; cell >= 0; cell = before[cell] ?? -1) path.push(cell);
-  return straighten(path.reverse().map(middleOf), open);
+  return straighten(path.reverse().map(WIDE.middleOf), open);
 }
 
 /** Leaves out the corners that a straight line over sea can do without. */
