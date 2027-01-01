@@ -25,7 +25,7 @@ import { LoadProblem } from "../LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "../log";
 import { NotFound } from "../NotFound";
 import { useUnits } from "../units";
-import { WaterColumn } from "../WaterColumn";
+import { WaterColumn, waterBeside } from "../WaterColumn";
 import "./TrainingPage.css";
 
 const pageOf = ({ id }: TrainingEntry) => `/training/${id}`;
@@ -527,12 +527,16 @@ function MadeFor({ dives }: { dives: Dive[] }) {
         {dives.length} training {dives.length === 1 ? "dive" : "dives"}
       </h2>
       <ul className="training-dives">
-        {dives.map((dive) => (
+        {dives.map((dive, index) => (
           <li key={dive.id}>
             {dive.maxDepthMeters === undefined ? (
               <div className="column-unknown" />
             ) : (
-              <WaterColumn depth={dive.maxDepthMeters} pixelsPerMeter={230 / deepest} />
+              <WaterColumn
+                depth={dive.maxDepthMeters}
+                pixelsPerMeter={230 / deepest}
+                beside={waterBeside(dives, index)}
+              />
             )}
             <div className="training-dive">
               <span className="training-depth">

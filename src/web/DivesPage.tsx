@@ -20,7 +20,7 @@ import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { inColumns, Waterline } from "./motion/Waterline";
 import { UnitsSwitch, useUnits } from "./units";
-import { WaterColumn } from "./WaterColumn";
+import { WaterColumn, waterBeside } from "./WaterColumn";
 
 const PURPOSES = [
   [undefined, "Any kind"],
@@ -228,7 +228,11 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
               </>
             ) : (
               <>
-                <WaterColumn depth={dive.maxDepthMeters} pixelsPerMeter={TALLEST / deepest} />
+                <WaterColumn
+                  depth={dive.maxDepthMeters}
+                  pixelsPerMeter={TALLEST / deepest}
+                  beside={waterBeside(dives, index)}
+                />
                 <span className="column-depth">
                   {formatValue(dive.maxDepthMeters, "depth", units)}
                 </span>

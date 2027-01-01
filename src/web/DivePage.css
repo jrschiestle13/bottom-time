@@ -130,6 +130,13 @@
   font-weight: 600;
 }
 
+/* Water without a profile ends in the middle of the page here, so its corner there is round. */
+@media (min-width: 701px) {
+  .dive-water .water-column {
+    --right: 0;
+  }
+}
+
 @media (max-width: 700px) {
   .title-long-on-phone {
     font-size: var(--text-title-long);

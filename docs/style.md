@@ -114,7 +114,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 ## Shape and layout
 
 - Round corners, from the tokens below, on everything that can be pressed or typed in, and on pictures and instruments. What runs to the
-  edge of the window stays square there, except for the foot of a water column. Solid 1 px rules between rows. No cards, shadows or gradients. One exception:
+  edge of the window stays square there. Solid 1 px rules between rows. No cards, shadows or gradients. One exception:
   a dark glow around words that may have to lie on the water, so that they hide none of it.
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
@@ -124,7 +124,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 | Token | Size | Use |
 | --- | --- | --- |
 | `--round-button` | half of `--touch` | Buttons, choices, search fields and the map's buttons: their ends are half circles |
-| `--round-box` | 14 px | Fields, pictures, the foot of a water column, names on the map |
+| `--round-box` | 14 px | Fields, pictures, the outline of the water columns, names on the map |
 | `--round-small` | 8 px | A month of the calendar, bars, the logo in the header, and credits on the map |
 | `--round-tiny` | 4 px | A month on a phone, and small marks: half of it for a photo on the profile |
 
@@ -161,7 +161,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 ## The instruments
 
-- **Water columns:** each dive hangs from the surface, as deep as it went, with round corners at its foot.
+- **Water columns:** each dive hangs from the surface, as deep as it went. Columns that touch are softened as one piece of water:
+  its outline is round where it turns, outwards and inwards, and nowhere else. A column without a depth stays square.
 - **Profile:** water coloured by depth above a black seabed, full width, with the live depth under it, where
   it never hides the water. A safety stop is a line on the seabed under it. Its name is under the line. On a phone it hangs lower, clear of the water.
   A photo is a small, nearly square mark in `--ink` with a ring in the deep colour, at the depth where it was taken. The nearest one is shown under the
