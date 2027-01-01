@@ -47,6 +47,10 @@
   padding: 0 var(--space-2);
 }
 
+.surface {
+  position: relative;
+}
+
 .columns {
   display: flex;
   overflow-x: auto;
@@ -80,6 +84,38 @@
   font-size: var(--text-lead);
   font-weight: 600;
   letter-spacing: var(--track-lead);
+}
+
+/* The water comes down from the surface, and the depth comes along under it. */
+.columns-pouring .water-column,
+.columns-pouring .column-depth {
+  animation: 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--turn) * 60ms) backwards;
+}
+
+.columns-pouring .water-column {
+  animation-name: pour;
+}
+
+.columns-pouring .column-depth {
+  animation-name: sink;
+}
+
+@keyframes pour {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+
+  /* Written out, because there is no way from a part to no clipping at all. */
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes sink {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--drop)));
+  }
 }
 
 .totals {

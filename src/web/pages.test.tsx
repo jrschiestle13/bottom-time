@@ -172,6 +172,8 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
   window.scrollTo = () => {};
+  // Nothing is drawn here, so nothing moves.
+  HTMLCanvasElement.prototype.getContext = () => null;
   Element.prototype.scrollIntoView = () => {};
 });
 
@@ -284,7 +286,6 @@ describe("adding a dive", () => {
 vi.mock("./globe/Globe", () => ({ default: () => null }));
 // The map needs a graphics card. This one only knows where it was sent.
 vi.mock("./globe/map", () => ({
-  STILL: "",
   createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
     const heard: Record<string, () => void> = {};
     return {
@@ -302,6 +303,19 @@ vi.mock("./globe/map", () => ({
     };
   },
 }));
+
+describe("the columns of dives", () => {
+  it("pour down when the page opens, and not again after a search that finds nothing", async () => {
+    const user = open("/dives");
+    const search = await screen.findByLabelText("Search your dives");
+    expect(document.querySelector(".columns-pouring")).not.toBeNull();
+    await user.type(search, "zzz");
+    await screen.findByText("No dives match.");
+    await user.clear(search);
+    expect(document.querySelector(".columns")).not.toBeNull();
+    expect(document.querySelector(".columns-pouring")).toBeNull();
+  });
+});
 
 describe("training dives", () => {
   it("marks one in the form, and shows only those in the list", async () => {

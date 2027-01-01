@@ -1,7 +1,8 @@
 import { type GeoJSONSource, type Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Place, Position, Site } from "../../core/places";
-import { createMap, STILL, wholeGlobe } from "./map";
+import { STILL } from "../motion/stage";
+import { createMap, wholeGlobe } from "./map";
 import { SITES_FROM } from "./style";
 
 interface Props {
