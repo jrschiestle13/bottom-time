@@ -119,8 +119,8 @@ If it says "Without photos" instead, R2 is off or your token isn't allowed to us
 If your copy [deploys automatically](#deploying-automatically), give its token the permission **Workers R2 Storage: Edit** first, and choose
 **CI → Run workflow** on `main` for step 3.
 
-The app itself stops taking photos at 9 GB, before anything costs money. That counts only its own: other files in R2 on the same account use the
-same free amount.
+The app itself stops taking photos at 9 GB, below the free 10 GB. That counts only its own: other files in R2 on the same account use the
+same free amount, and can make it cost money sooner.
 
 ## Google Photos
 
@@ -218,5 +218,5 @@ read, delete and add files in all storage there, which can cost money. Never put
   Those that were added since are no longer listed, but stay in the bucket without being counted towards the limit.
 
 To take it all down, save a backup of your dives and one of your photos, then delete the Worker, the database and, if there is one, the bucket
-`bottom-time-photos` in the Cloudflare dashboard. If you made them, also delete the API token there and the project at Google. Switch the login off
+`bottom-time-photos` in the Cloudflare dashboard. A bucket has to be emptied first, under its **Settings → Empty Bucket**. If you made them, also delete the API token there and the project at Google. Switch the login off
 last, and only if nothing else in your account needs it.

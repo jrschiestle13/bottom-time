@@ -1,7 +1,7 @@
 # Architecture
 
 Status: **agreed** December 2026, and how it is built today. Hosting is Cloudflare, within what it gives for free. Only storage for
-photos could cost money, and the app stops before that.
+photos could cost money, so the app has [a limit of its own](#photos) for that, below the free amount.
 
 ## Stack
 
@@ -56,13 +56,13 @@ must survive a cleared browser.
 
 ### Free limits that matter
 
-From Cloudflare's documentation, December 2026:
+From Cloudflare's documentation, January 2027:
 
 | Part | Free | For this app |
 | --- | --- | --- |
 | Workers | 100,000 requests a day, 10 ms of processing each | Plenty. Parse files in the browser, not the Worker |
 | D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
-| R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month (since January 2027) | The only part that can cost money |
+| R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month (for R2 from before 2027, $0.015 until 15 March 2027) | The only part that can cost money |
 | Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
 ### Photos

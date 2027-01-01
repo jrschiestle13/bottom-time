@@ -261,8 +261,8 @@ All optional except the id.
 | Purpose      | training or fun, and the course. Open means that nobody said, which isn't fun           |
 | Where        | site, place and country as text, and a position                                         |
 | Measurements | duration, max and average depth, min and max water temperature, air temperature         |
-| Conditions   | visibility, current, waves, weather, water type, entry type                             |
-| Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit, notes            |
+| Conditions   | visibility, current, water type, entry type                                             |
+| Gear         | tanks (size, material, gas mix, start and end pressure), weight, suit                   |
 | People       | buddies, guide, dive centre                                                             |
 | Subjective   | rating, notes                                                                           |
 | Wildlife     | the diver's own name for it, and optionally the species with a credited reference photo |
