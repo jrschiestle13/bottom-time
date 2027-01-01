@@ -69,7 +69,6 @@
   height: var(--space-4);
   border: 1px dashed var(--muted);
   border-top: 0;
-  border-radius: 0 0 var(--round-box) var(--round-box);
 }
 
 .column-none,
@@ -109,9 +108,9 @@
     clip-path: inset(0 0 100%);
   }
 
-  /* Written out, because there is no way from a part to no clipping at all. */
+  /* Written out, because there is no way from a part to no clipping at all. The curves reach below the foot. */
   to {
-    clip-path: inset(0);
+    clip-path: inset(0 0 calc(-1 * var(--round-box)));
   }
 }
 
