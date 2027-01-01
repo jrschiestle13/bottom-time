@@ -1,0 +1,69 @@
+/** What the device asks for when its owner wants things to keep still. */
+export const STILL = "(prefers-reduced-motion: reduce)";
+
+export interface Scene {
+  /** Called first, and again whenever the size changes. */
+  resize(width: number, height: number): void;
+  /** Moves everything on by a part of a second. */
+  step(seconds: number): void;
+  /** Draws on an empty canvas. Takes the colours of `tokens.css` by name, as they are in this theme. */
+  draw(pen: CanvasRenderingContext2D, colour: (name: string) => string): void;
+}
+
+/** A longer wait between two frames counts as this much, so that nothing jumps after a pause. */
+const LONGEST_STEP = 0.04;
+
+/**
+ * Plays a scene on a canvas, in the size that CSS gives it. Only while it is in view, and never where
+ * reduced motion is asked for: the canvas is empty then. Returns what stops it.
+ */
+export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
+  const pen = canvas.getContext("2d");
+  if (!pen) return () => {};
+  const still = matchMedia(STILL);
+  const colours = getComputedStyle(canvas);
+  const colour = (name: string) => colours.getPropertyValue(name).trim();
+  let [inView, width, height, before, frame] = [false, 0, 0, 0, 0];
+
+  const next = (now: number) => {
+    scene.step(Math.min(LONGEST_STEP, (now - before) / 1000));
+    before = now;
+    pen.clearRect(0, 0, width, height);
+    pen.save();
+    scene.draw(pen, colour);
+    pen.restore();
+    frame = requestAnimationFrame(next);
+  };
+  const update = () => {
+    cancelAnimationFrame(frame);
+    if (still.matches) pen.clearRect(0, 0, width, height);
+    else if (inView && width > 0) {
+      before = performance.now();
+      frame = requestAnimationFrame(next);
+    }
+  };
+
+  const size = new ResizeObserver(() => {
+    [width, height] = [canvas.clientWidth, canvas.clientHeight];
+    // Sharper than this can't be seen in something that moves.
+    const density = Math.min(2, devicePixelRatio);
+    canvas.width = width * density;
+    canvas.height = height * density;
+    pen.scale(density, density);
+    if (width > 0) scene.resize(width, height);
+    update();
+  });
+  const view = new IntersectionObserver((entries) => {
+    inView = entries.at(-1)?.isIntersecting ?? false;
+    update();
+  });
+  size.observe(canvas);
+  view.observe(canvas);
+  still.addEventListener("change", update);
+  return () => {
+    cancelAnimationFrame(frame);
+    size.disconnect();
+    view.disconnect();
+    still.removeEventListener("change", update);
+  };
+}

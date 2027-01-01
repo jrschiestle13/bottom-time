@@ -56,7 +56,7 @@ function Field({
 
 export interface TextProps extends FieldProps {
   type?: "text" | "time";
-  inputMode?: "text" | "numeric" | "decimal";
+  inputMode?: "text" | "numeric" | "decimal" | "url";
   /** More than one line. */
   rows?: number;
   /** The text area itself, if it has several rows. */
@@ -104,6 +104,7 @@ export function TextField({
             {...props}
             type={type}
             inputMode={inputMode}
+            autoCapitalize={inputMode === "url" ? "none" : undefined}
             autoComplete="off"
             value={value}
             onChange={(event) => onChange(event.target.value)}

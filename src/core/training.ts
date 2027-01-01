@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { findCourse, isSameCourse } from "./courses";
-import { type Dive, diveFieldsSchema } from "./dive";
+import { type Dive, diveFieldsSchema, webPage } from "./dive";
 import { oldestFirst, plain } from "./logbook";
 import { idSchema, same } from "./source";
 
@@ -32,11 +32,7 @@ const entrySchema = z.strictObject({
   instructor: text.optional(),
   /** What is on the card. */
   number: text.optional(),
-  /** Only a web page, since a link could also run something. */
-  link: z
-    .url({ protocol: /^https?$/ })
-    .max(2000)
-    .optional(),
+  link: webPage.optional(),
   notes: z.string().trim().min(1).max(20_000).optional(),
   /** What to do before it. */
   todo: steps.optional(),

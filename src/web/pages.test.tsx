@@ -172,6 +172,8 @@ beforeEach(() => {
     removeEventListener: () => {},
   }));
   window.scrollTo = () => {};
+  // Nothing is drawn here, so nothing moves.
+  HTMLCanvasElement.prototype.getContext = () => null;
   Element.prototype.scrollIntoView = () => {};
 });
 
@@ -284,7 +286,6 @@ describe("adding a dive", () => {
 vi.mock("./globe/Globe", () => ({ default: () => null }));
 // The map needs a graphics card. This one only knows where it was sent.
 vi.mock("./globe/map", () => ({
-  STILL: "",
   createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
     const heard: Record<string, () => void> = {};
     return {
@@ -302,6 +303,19 @@ vi.mock("./globe/map", () => ({
     };
   },
 }));
+
+describe("the columns of dives", () => {
+  it("pour down when the page opens, and not again after a search that finds nothing", async () => {
+    const user = open("/dives");
+    const search = await screen.findByLabelText("Search your dives");
+    expect(document.querySelector(".columns-pouring")).not.toBeNull();
+    await user.type(search, "zzz");
+    await screen.findByText("No dives match.");
+    await user.clear(search);
+    expect(document.querySelector(".columns")).not.toBeNull();
+    expect(document.querySelector(".columns-pouring")).toBeNull();
+  });
+});
 
 describe("training dives", () => {
   it("marks one in the form, and shows only those in the list", async () => {
@@ -2129,6 +2143,28 @@ describe("photos of a dive", () => {
     }));
   });
 
+  it("can be in an album elsewhere, also without storage for photos", async () => {
+    photos.isOn = false;
+    const user = open("/dives/reef/edit");
+    await user.click(await screen.findByText("More details"));
+    await user.type(screen.getByLabelText("Photo album"), "photos.example/album");
+    await user.click(screen.getAllByRole("button", { name: "Save dive" })[0] as HTMLElement);
+    const link = await screen.findByRole("link", { name: "Open the album in a new tab" });
+    expect(link.getAttribute("href")).toBe("https://photos.example/album");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
+    expect(screen.queryByRole("button", { name: "Add photos" })).toBeNull();
+  });
+
+  it("in an album are something recorded, even if nothing else is", async () => {
+    photos.isOn = false;
+    log = [
+      { id: "bare", version: 1, fields: { albumLink: "https://photos.example/a" }, sources: [] },
+    ];
+    open("/dives/bare");
+    await screen.findByRole("link", { name: "Open the album in a new tab" });
+    expect(screen.queryByText(/^Nothing else recorded/)).toBeNull();
+  });
+
   it("are added, and what can't be is named", async () => {
     photos.photos = [photo("old")];
     const user = open("/dives/reef");
@@ -2155,7 +2191,7 @@ describe("photos of a dive", () => {
     instead = () => Response.json({ error: "There is no room." }, { status: 507 });
     await user.upload(input, [file("one.jpg"), file("two.jpg")]);
     expect(
-      await screen.findByText("There is no room. Choose them again to add the rest."),
+      await screen.findByText(/^Stopped at .*. There is no room. Choose it and the rest again.$/),
     ).toBeTruthy();
     expect(sent("PUT")).toEqual(["PUT /api/photos/one"]);
     expect(grid()).toHaveLength(0);
@@ -2794,6 +2830,48 @@ describe("the page with all photos", () => {
       finish();
       const both = await screen.findByText(/Can't be opened as a photo: notes.txt./);
       expect(both.textContent).toMatch(/The browser didn't open Google's window/);
+    });
+
+    it.each(["/dives/noon", "/photos"])(
+      "says both if this device's were done first at %s",
+      async (page) => {
+        refusal = { of: "/a=", status: 502 };
+        polls = -1000;
+        const user = open(page);
+        const input = await screen.findByLabelText("Photos to add");
+        const readGoogle = vi.mocked(pictures.prepare).getMockImplementation();
+        vi.mocked(pictures.prepare).mockImplementation(
+          async (from, known) => known && readGoogle?.(from, known),
+        );
+        await user.click(screen.getByRole("button", { name: BUTTON }));
+        fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+        await screen.findByText("Can't be opened as a photo: notes.txt.");
+        polls = 1;
+        expect(
+          await screen.findByText(
+            /^Can't be opened as a photo: notes.txt..*Google Photos: a.jpg. Try again.$/,
+            undefined,
+            { timeout: 3000 },
+          ),
+        ).toBeTruthy();
+      },
+    );
+
+    it("says that Google refused beside what became of photos from this device", async () => {
+      polls = -1000;
+      const user = open("/dives/noon");
+      const input = await screen.findByLabelText("Photos to add");
+      vi.mocked(pictures.prepare).mockResolvedValue(undefined);
+      await user.click(screen.getByRole("button", { name: BUTTON }));
+      fireEvent.change(input, { target: { files: [new File([""], "notes.txt")] } });
+      await screen.findByText("Can't be opened as a photo: notes.txt.");
+      await waitFor(() => expect(wentTo).toBeTruthy());
+      vi.mocked(fetch).mockImplementation(async () => Response.json({}, { status: 403 }));
+      expect(
+        await screen.findByText(/^Can't be opened as a photo: notes.txt. .*Google/, undefined, {
+          timeout: 3000,
+        }),
+      ).toBeTruthy();
     });
 
     it("keeps what became of photos from this device beside what Google said", async () => {

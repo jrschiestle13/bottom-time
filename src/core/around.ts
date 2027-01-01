@@ -29,6 +29,7 @@ const TRAITS = {
   buddies: pick("buddies"),
   guide: pick("guide"),
   diveCenter: pick("diveCenter"),
+  albumLink: pick("albumLink"),
 };
 
 export type Trait = keyof typeof TRAITS;

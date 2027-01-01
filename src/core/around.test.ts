@@ -118,5 +118,6 @@ describe("changedTraits", () => {
     expect(changedTraits({ purpose: "training", suit: "5 mm" }, training)).toEqual(["purpose"]);
     expect(changedTraits({}, { notes: "Windy", tanks: [{ startBar: 200 }] })).toEqual([]);
     expect(changedTraits({}, { tanks: [{ volumeLiters: 12 }] })).toEqual(["tank"]);
+    expect(changedTraits({}, { albumLink: "https://photos.example/a" })).toEqual(["albumLink"]);
   });
 });
