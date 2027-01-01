@@ -209,7 +209,7 @@ describe("fish", () => {
 
   it("come from the side if there is nowhere to hide", () => {
     // Shallow wherever it is looked at, and deep in between.
-    const comb = (x: number) => (x % 8 === 4 ? 300 : 70);
+    const comb = (x: number) => (x < 404 || x > 596 ? 0 : x % 8 === 4 ? 300 : 70);
     const school = groupOf(shark, waterOf(1000, comb) as Water, () => 0.99);
     expect(school.every((fish) => hidden(fish))).toBe(true);
   });
@@ -243,6 +243,11 @@ describe("fish", () => {
       expect(seen.empty).toBeGreaterThan(0.03);
       expect(new Set(seen.groups.map(({ length }) => length)).size).toBeGreaterThan(4);
     }
+  });
+
+  it("leave the water empty at times, however slow they are", () => {
+    const jellyfish = kindsIn([{ name: "Moon jelly" }]);
+    expect(watch(jellyfish, 1280).empty).toBeGreaterThan(0.05);
   });
 
   it("are only what was seen on the dive, and plain small ones", () => {
@@ -293,6 +298,10 @@ describe("the kinds seen on a dive", () => {
       ["manta", "parrotfish", "shark"],
     ],
     [[{ name: "Hermit crab" }, { name: "Crayfish" }, { name: "Jackknife fish" }], []],
+    [
+      [{ name: "Coral grouper" }, { name: "Turtle and shrimp" }, { name: "Morays near coral" }],
+      ["grouper", "turtle", "eel"],
+    ],
     [[{ name: "Turtle grass" }, { name: "Shark nose goby" }, { name: "Jack-knifefish" }], []],
     [[{ name: "Molly Miller", species: { taxonId: 2, latin: "Scartella cristata" } }], []],
     [undefined, []],

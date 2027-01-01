@@ -27,12 +27,18 @@ export const floorOf =
 /** Shorter than this part of the dive can't be seen. An odd file can have very many of them. */
 const SHORTEST = 1 / 2000;
 
-/** Finds the surfaces of a profile: one for each stretch without a gap. */
+/** The stretches without a gap that are long enough to see. */
+export const stretchesOf = ({ readings, end }: Shape) =>
+  runsOf(readings).filter(
+    (run) => (run.at(-1)?.[0] ?? 0) - (run[0]?.[0] ?? 0) > (end || 1) * SHORTEST,
+  );
+
+/** Finds the surfaces of a profile: one for each stretch. */
 export function surfacesOf(shape: Shape): (width: number, height: number) => Surface[] {
   const end = shape.end || 1;
-  const parts = runsOf(shape.readings)
-    .map((run) => [(run[0]?.[0] ?? 0) / end, (run.at(-1)?.[0] ?? 0) / end] as const)
-    .filter(([from, to]) => to - from > SHORTEST);
+  const parts = stretchesOf(shape).map(
+    (run) => [(run[0]?.[0] ?? 0) / end, (run.at(-1)?.[0] ?? 0) / end] as const,
+  );
   return (width, height) => {
     const depthAt = floorOf(shape, width, height);
     return parts.map(([from, to]) => ({ from: from * width, to: to * width, depthAt }));

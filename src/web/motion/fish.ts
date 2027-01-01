@@ -55,6 +55,10 @@ const NARROW = 700;
 const WAIT = { narrow: [5, 17], wide: [9, 26] } as const;
 /** How many groups can be there together. */
 const MOST_GROUPS = { narrow: 2, wide: 3 } as const;
+/** How often the next ones only come some time after the water is empty. Slow ones would always overlap otherwise. */
+const PAUSE_CHANCE = 0.4;
+/** How many seconds it is empty then. */
+const PAUSE = [3, 9] as const;
 /** How often it is something that was seen on the dive, if anything was. */
 const SEEN_CHANCE = 0.6;
 
@@ -219,6 +223,7 @@ const isGone = ({ x, y, heading, kind, size }: Fish, water: Water) =>
 export class Passage {
   readonly groups: Fish[][] = [];
   private wait = 0.3;
+  private isPausing = false;
   private before: Kind | undefined;
 
   constructor(
@@ -231,10 +236,11 @@ export class Passage {
   step(seconds: number, pointer?: Spot) {
     const { groups, water, random } = this;
     const size = water.width < NARROW ? "narrow" : "wide";
-    this.wait -= seconds;
+    if (!this.isPausing || groups.length === 0) this.wait -= seconds;
     if (this.wait <= 0 && groups.length < MOST_GROUPS[size]) {
       groups.push(groupOf(this.choose(), water, random));
-      const [least, most] = WAIT[size];
+      this.isPausing = random() < PAUSE_CHANCE;
+      const [least, most] = this.isPausing ? PAUSE : WAIT[size];
       this.wait = least + random() * (most - least);
     }
     // Those of another group pass in front or behind.

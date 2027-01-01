@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { Dive } from "../../core/dive";
-import { runsOf } from "../../core/profile";
 import type { Readings } from "../../core/source";
 import { Passage, type Spot, waterOf } from "./fish";
-import { floorOf } from "./floor";
+import { floorOf, stretchesOf } from "./floor";
 import { drawKind, kindsIn } from "./kinds";
 import { play } from "./stage";
 import "./FishInWater.css";
@@ -33,6 +32,7 @@ export function FishInWater({ readings, end, deepest, words, wildlife }: Props) 
   useEffect(() => {
     const box = canvas.current?.parentElement;
     if (!canvas.current || !box || end <= 0) return;
+    const shape = { readings, end, deepest };
     const seen = kindsIn(wildlife);
     let passage: Passage | undefined;
     let edge: Path2D;
@@ -41,7 +41,7 @@ export function FishInWater({ readings, end, deepest, words, wildlife }: Props) 
       resize(width, height) {
         const water = waterOf(
           width,
-          floorOf({ readings, end, deepest }, width, height),
+          floorOf(shape, width, height),
           words.flatMap(({ spot, meters }) =>
             spot === undefined
               ? []
@@ -50,7 +50,7 @@ export function FishInWater({ readings, end, deepest, words, wildlife }: Props) 
         );
         passage = water && new Passage(water, seen);
         edge = new Path2D();
-        for (const run of runsOf(readings)) {
+        for (const run of stretchesOf(shape)) {
           const points = run.map(([second, depth]) => [
             (second / end) * width,
             (depth / deepest) * height,

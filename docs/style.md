@@ -182,7 +182,7 @@ readers don't hear of what moves. They stop when out of sight.
 - **Surface of a profile:** swells and ripples in the same way. A wave is never higher than the water under it is deep, so that it ends
   gently on a slope. In a trough the page above shows (`--air`), not the dark ground.
 - **Life in the water:** fish and other animals cross the water of a profile, from out of sight on one side to out of sight on the other.
-  They come in groups of changing size, a few seconds to half a minute apart, with at most three groups at once (two on a phone) and
+  They come in groups of changing size, a few seconds to half a minute apart or only after the last have left, with at most three groups at once (two on a phone) and
   moments without any. Apart from plain small fish, only what the dive has under Seen comes by, told by its name or its species:
   turtles, sharks, rays, eels, jellyfish, angelfish and more, one of which is always the first. What was seen but has no drawing, such as
   a crab, stays away. Plain silhouettes in `--on-shallow`, seen through. They shy from a pointer, and swim around the depths written on

@@ -185,7 +185,7 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     },
   },
   {
-    words: /\b(moray|eels?)\b/i,
+    words: /\b(morays?|eels?)\b/i,
     latin: /^(Gymnothorax|Echidna|Muraena|Conger|Myrichthys|Enchelycore|Rhinomuraena|Anguilla)\b/i,
     kind: {
       name: "eel",
@@ -372,9 +372,18 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
   },
 ];
 
-/** What makes "turtle grass" or "shark nose goby" something else. */
+/** The last word says what it is: "turtle grass" is no turtle, and "coral grouper" is a grouper. */
 const OTHER =
-  /\b(crabs?|shrimps?|gob(y|ies)|blenn(y|ies)|grass(es)?|weeds?|eggs?|egg ?cases?|sponges?|corals?|anemones?|slugs?|nudibranchs?|suckers?|jack ?-?knife)/i;
+  /\b(crabs?|shrimps?|gob(y|ies)|blenn(y|ies)|grass(es)?|weeds?|eggs?|cases?|sponges?|corals?|anemones?|slugs?|nudibranchs?|suckers?|jack ?-?knife ?-?(fish(es)?)?)\W*$/i;
+/** What stands between two animals in one line. */
+const BETWEEN = /[,;&+/()]|\b(?:and|with|near|on|in|under|by|at)\b/i;
+
+const named = (name: string) =>
+  name
+    .split(BETWEEN)
+    .flatMap((part) =>
+      OTHER.test(part) ? [] : (SEEN.find(({ words }) => words.test(part)) ?? []),
+    );
 
 /** What was seen on a dive that can swim through its water, each kind once. */
 export function kindsIn(wildlife: Dive["wildlife"] = []): Kind[] {
@@ -382,10 +391,8 @@ export function kindsIn(wildlife: Dive["wildlife"] = []): Kind[] {
     // What the species is called counts for more than a diver's own word for it. Few species are listed above, so for the
     // others that word still tells.
     const latin = species?.latin;
-    const found =
-      (latin && SEEN.find((one) => one.latin.test(latin))) ||
-      (OTHER.test(name) ? undefined : SEEN.find(({ words }) => words.test(name)));
-    return found ? found.kind : [];
+    const found = latin && SEEN.find((one) => one.latin.test(latin));
+    return (found ? [found] : named(name)).map(({ kind }) => kind);
   });
   return [...new Set(kinds)];
 }
