@@ -22,10 +22,10 @@ empty.
 
 ## Day and night
 
-The app is light or dark, as your device is. The small window on the water at the top of every page changes that: a day dive is
-light, a night dive is dark. Press it to switch.
+The app is light or dark, as your device is. The switch at the top of every page changes that: with the sun it is a day dive and
+light, with the moon a night dive and dark. Press it, or slide it across.
 
-![The switch in light, with the sun over a diver, and in dark, with a moon and the diver's torch](guide/theme-switch.webp)
+![The switch in light, with the sun on the left, and in dark, with the moon on the right](guide/theme-switch.webp)
 
 What you choose stays on this device. Switch back to what the device has, and the app follows the device again.
 

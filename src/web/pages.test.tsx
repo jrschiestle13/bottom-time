@@ -225,6 +225,26 @@ describe("the theme", () => {
     expect(shown()).toBe("dark");
   });
 
+  it("slides to the side it is moved to, and the click that ends it changes nothing", () => {
+    open("/dives");
+    const night = screen.getByRole("switch", { name: "Dark mode" });
+    const slide = (from: number, to: number) => {
+      fireEvent.pointerDown(night, { clientX: from });
+      fireEvent.pointerMove(night, { clientX: to });
+      fireEvent.pointerUp(night, { clientX: to });
+      fireEvent.click(night, { detail: 1 });
+    };
+    slide(10, 50);
+    expect(shown()).toBe("dark");
+    slide(10, 50);
+    expect(shown()).toBe("dark");
+    slide(50, 10);
+    expect(shown()).toBe("light");
+    // Hardly moved, so it is a press.
+    slide(10, 13);
+    expect(shown()).toBe("dark");
+  });
+
   it("follows the device again once both are the same", async () => {
     const user = open("/dives");
     const night = screen.getByRole("switch", { name: "Dark mode" });
