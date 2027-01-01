@@ -37,6 +37,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--signal` | `#ffe45c` | `#06263c` | The one accent: main action, chosen place, "you are here", the route swum on a map, and this month and certifications on the calendar |
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe |
+| `--shade` | `#0c2b43` | `#c8e2e0` | What passes by behind the globe page |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
 | `--map-coast` | `#7fd3d2` | `#eef9f6` | Closer in: the coast line |
 | `--map-text`, `--map-halo` | `#eefaf8`, `#061a2b` at 80% | the same | Closer in: names, and the edge around them |
@@ -175,8 +176,12 @@ readers don't hear of them. They stop when out of sight.
   `--on-shallow`, seen through. They shy from a pointer, and swim around the
   depths written on the water. The larger one is an angelfish if the dive has one under Seen.
 
+- **Passing visitor:** a turtle, ray or shark, seen from above in `--shade`, glides by behind the globe page and all its text. It
+  comes on one visit in ten. After that there is a one in four chance for each minute that the page is in view. A few small fish cross about once a minute.
+
 ![The waterline on the dives page](design/motion-waterline.webp)
 ![Life in the water of a profile](design/motion-fish.webp)
+![A ray behind the globe page](design/motion-visitor.webp)
 
 ## Words
 

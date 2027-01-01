@@ -6,6 +6,8 @@ export interface Scene {
   resize(width: number, height: number): void;
   /** Moves everything on by a part of a second. */
   step(seconds: number): void;
+  /** Whether there is nothing to draw right now, which saves the work of it. */
+  isEmpty?(): boolean;
   /** Draws on an empty canvas. Takes the colours of `tokens.css` by name, as they are in this theme. */
   draw(pen: CanvasRenderingContext2D, colour: (name: string) => string): void;
 }
@@ -18,21 +20,32 @@ const LONGEST_STEP = 0.04;
  * reduced motion is asked for: the canvas is empty then. Returns what stops it.
  */
 export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
+  // Nothing in it is worth telling to someone who can't see it.
+  canvas.ariaHidden = "true";
   const pen = canvas.getContext("2d");
   if (!pen) return () => {};
   const still = matchMedia(STILL);
   const colours = getComputedStyle(canvas);
   const colour = (name: string) => colours.getPropertyValue(name).trim();
   let [inView, width, height, before, frame] = [false, 0, 0, 0, 0];
+  let isClear = true;
 
+  const draw = () => {
+    const isEmpty = scene.isEmpty?.() ?? false;
+    if (!isClear || !isEmpty) pen.clearRect(0, 0, width, height);
+    if (!isEmpty) {
+      pen.save();
+      scene.draw(pen, colour);
+      pen.restore();
+    }
+    isClear = isEmpty;
+  };
   const next = (now: number) => {
+    // First, because a step may be the last and stop this.
+    frame = requestAnimationFrame(next);
     scene.step(Math.min(LONGEST_STEP, (now - before) / 1000));
     before = now;
-    pen.clearRect(0, 0, width, height);
-    pen.save();
-    scene.draw(pen, colour);
-    pen.restore();
-    frame = requestAnimationFrame(next);
+    draw();
   };
   const update = () => {
     cancelAnimationFrame(frame);
@@ -50,7 +63,11 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
     canvas.width = width * density;
     canvas.height = height * density;
     pen.scale(density, density);
-    if (width > 0) scene.resize(width, height);
+    if (width > 0) {
+      scene.resize(width, height);
+      // A new size empties the canvas, which would show until the next frame.
+      if (inView && !still.matches) draw();
+    }
     update();
   });
   const view = new IntersectionObserver((entries) => {

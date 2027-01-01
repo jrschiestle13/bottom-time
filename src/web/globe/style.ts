@@ -65,7 +65,12 @@ export function mapStyle(dark: boolean, token: (name: string) => string): StyleS
       drawn: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
     },
     layers: [
-      { id: "ground", type: "background", paint: { "background-color": token("--bg") } },
+      {
+        id: "ground",
+        type: "background",
+        // See-through as a globe, for what passes by behind the page. Solid once the pictures show.
+        paint: { "background-color": token("--bg"), "background-opacity": fade(3.2, 0, 3.6, 1) },
+      },
       {
         id: "satellite",
         type: "raster",

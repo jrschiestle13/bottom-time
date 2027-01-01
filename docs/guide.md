@@ -24,6 +24,7 @@ empty.
 Every place with a position is a dot, and the list beside it says how often and how deep you dived there. Choose one to
 fly there. Closer in, the globe turns into a map with satellite pictures. Dives without a position can be
 [put on the map](#put-old-dives-on-the-map).
+Small fish cross behind the page now and then. If you are lucky, or patient, so does something larger.
 
 ![The globe with dots where dives were](guide/globe.webp)
 
