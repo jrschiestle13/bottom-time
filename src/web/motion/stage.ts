@@ -6,6 +6,8 @@ export interface Scene {
   resize(width: number, height: number): void;
   /** Moves everything on by a part of a second. */
   step(seconds: number): void;
+  /** Whether there is nothing to draw right now, which saves the work of it. */
+  isEmpty?(): boolean;
   /** Draws on an empty canvas. Takes the colours of `tokens.css` by name, as they are in this theme. */
   draw(pen: CanvasRenderingContext2D, colour: (name: string) => string): void;
 }
@@ -24,14 +26,19 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
   const colours = getComputedStyle(canvas);
   const colour = (name: string) => colours.getPropertyValue(name).trim();
   let [inView, width, height, before, frame] = [false, 0, 0, 0, 0];
+  let isClear = true;
 
   const next = (now: number) => {
     scene.step(Math.min(LONGEST_STEP, (now - before) / 1000));
     before = now;
-    pen.clearRect(0, 0, width, height);
-    pen.save();
-    scene.draw(pen, colour);
-    pen.restore();
+    const isEmpty = scene.isEmpty?.() ?? false;
+    if (!isClear || !isEmpty) pen.clearRect(0, 0, width, height);
+    if (!isEmpty) {
+      pen.save();
+      scene.draw(pen, colour);
+      pen.restore();
+    }
+    isClear = isEmpty;
     frame = requestAnimationFrame(next);
   };
   const update = () => {

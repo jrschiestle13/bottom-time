@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hasAngelfishIn, schoolIn, swim, type Water, waterOf } from "./fish";
+import { Chances } from "./passing";
 import { Ripples } from "./ripples";
 import { play, type Scene } from "./stage";
 
@@ -134,11 +135,43 @@ describe("the large fish", () => {
   });
 });
 
+describe("what passes by", () => {
+  /** How many of many visits have seen a large animal by then. */
+  const seenBy = (minutes: number) => {
+    const random = chance();
+    const visits = 2000;
+    let seen = 0;
+    for (let visit = 0; visit < visits; visit++) {
+      const chances = new Chances(random);
+      for (let second = 0; second < minutes * 60 + 5; second++)
+        if (chances.step(1).visitor) {
+          seen++;
+          break;
+        }
+    }
+    return seen / visits;
+  };
+
+  it("is there on one visit in ten, and more likely the longer the page is open", () => {
+    expect(seenBy(0)).toBeCloseTo(0.1, 1);
+    expect(seenBy(3)).toBeCloseTo(0.62, 1);
+    expect(seenBy(10)).toBeGreaterThan(0.93);
+  });
+
+  it("is a few small fish about once a minute", () => {
+    const chances = new Chances(chance());
+    let times = 0;
+    for (let second = 0; second < 3600; second++) if (chances.step(1).hasFish) times++;
+    expect(times).toBeGreaterThan(45);
+    expect(times).toBeLessThan(75);
+  });
+});
+
 describe("a scene", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** A stand-in for a browser that only draws when told to. */
-  const open = (isStill = false) => {
+  const open = (isStill = false, isEmpty = () => false) => {
     let frame: ((now: number) => void) | undefined;
     let show = (_: boolean) => {};
     let heard = () => {};
@@ -181,7 +214,7 @@ describe("a scene", () => {
         disconnect() {}
       },
     );
-    const scene = { resize: vi.fn(), step: vi.fn(), draw: vi.fn() } satisfies Scene;
+    const scene = { resize: vi.fn(), step: vi.fn(), draw: vi.fn(), isEmpty } satisfies Scene;
     const stop = play(canvas as unknown as HTMLCanvasElement, scene);
     return {
       scene,
@@ -209,6 +242,14 @@ describe("a scene", () => {
     show(true);
     stop();
     expect(isPlaying()).toBe(false);
+  });
+
+  it("isn't drawn while there is nothing in it", () => {
+    const { show, next, scene } = open(false, () => true);
+    show(true);
+    next(performance.now() + 20);
+    expect(scene.step).toHaveBeenCalledOnce();
+    expect(scene.draw).not.toHaveBeenCalled();
   });
 
   it("keeps still where reduced motion is asked for, also later", () => {

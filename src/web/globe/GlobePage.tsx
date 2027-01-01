@@ -9,6 +9,7 @@ import { fetchSeries, mayHaveSeries } from "../api";
 import type { PageProps } from "../DiveForm";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
+import { PassingBy } from "../motion/PassingBy";
 import { PlaceSuggestion } from "../PlaceSuggestion";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
@@ -94,6 +95,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
       style={{ "--digits": String(dives?.length ?? 0).length } as CSSProperties}
     >
       <title>Bottom Time</title>
+      <PassingBy />
       <div className="globe-text">
         {!dives && (problem || isLoggedOut) ? (
           <h1 className="heading">Dives</h1>
