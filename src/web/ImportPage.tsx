@@ -274,6 +274,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
       setBusy(false);
       return;
     }
+    let isAnyAdded = false;
     try {
       const packed = new Map<string, SavedDive>();
       const adding = waiting.flatMap(({ id, found }) => (found ? [{ ...found, id }] : []));
@@ -298,7 +299,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
         packed.delete(id);
         mark(id, { state: "updated", replaces });
       }
-      await addDives([...packed.values()], (sent, added) =>
+      await addDives([...packed.values()], (sent, added) => {
+        isAnyAdded ||= added.length > 0;
         setItems((all) =>
           all.map((item) => {
             if (added.includes(item.id)) return { ...item, state: "added" };
@@ -306,8 +308,8 @@ export function ImportPage({ setUnsaved }: PageProps) {
             const isTaken = item.found && isByTime(item.found.source);
             return { ...item, state: "skipped", message: isTaken ? TAKEN : ALREADY };
           }),
-        ),
-      );
+        );
+      });
     } catch (error) {
       setFailure(messageOf(error));
       setBusy(false);
@@ -315,7 +317,7 @@ export function ImportPage({ setUnsaved }: PageProps) {
       reload();
       return;
     }
-    if (dives) gain(dives.length);
+    if (dives && isAnyAdded) gain(dives.length);
     await reload();
     setBusy(false);
   };

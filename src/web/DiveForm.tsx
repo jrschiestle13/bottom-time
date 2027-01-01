@@ -32,7 +32,7 @@ import { askAround } from "./Around";
 import { MONTH_OPTIONS, SelectField, TextField, type TextProps } from "./Fields";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
-import { gain } from "./motion/Tally";
+import { gain, Tally } from "./motion/Tally";
 import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
@@ -68,6 +68,7 @@ export function AddDivePage({ setUnsaved }: PageProps) {
     <>
       <title>Add a dive · Bottom Time</title>
       <h1 className="heading">Add a dive</h1>
+      <Tally key={`tally ${start.id}`} />
       <DiveForm
         key={start.id}
         initial={start.fields}
@@ -80,10 +81,8 @@ export function AddDivePage({ setUnsaved }: PageProps) {
           sent.current = [...before, fields];
           const saved = await add(id, fields, before);
           return () => {
-            if (!another) {
-              if (dives) gain(dives.length);
-              return navigate(pageAfter(saved, {}, dives));
-            }
+            if (dives) gain(dives.length);
+            if (!another) return navigate(pageAfter(saved, {}, dives));
             sent.current = [];
             setStart({
               id: crypto.randomUUID(),

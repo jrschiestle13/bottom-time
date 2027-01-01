@@ -56,7 +56,10 @@ export function App() {
           // Going back restores the place by itself, and a filter replaces the address without moving.
           if (!options?.replace) window.scrollTo(0, 0);
         };
-        if (isHere || options?.replace || !descent.current?.take(to, go)) go();
+        if (isHere || options?.replace) {
+          descent.current?.cancel();
+          go();
+        } else if (!descent.current?.take(to, go)) go();
       }}
     >
       <UnitsProvider>

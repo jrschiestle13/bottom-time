@@ -278,6 +278,7 @@ describe("adding a dive", () => {
     await user.type(await screen.findByLabelText("Dive site"), "Karpata");
     await user.click(screen.getByRole("button", { name: "Save and add the next" }));
     await screen.findByText(/^Saved Karpata/);
+    await screen.findByText("2 dives in your log");
     await user.type(screen.getByLabelText("Dive site"), "Oil Slick Leap");
     await user.click(screen.getByRole("button", { name: "Save dive" }));
     await waitFor(() => expect(log).toHaveLength(3));

@@ -12,6 +12,8 @@ import { play, STILL } from "./stage";
 export interface DescentHandle {
   /** Goes to another page through the water, if it is the way into a dive or out of it. Says whether it does. */
   take: (to: string, go: () => void) => boolean;
+  /** Stays on this page, if the other one isn't open yet. */
+  cancel: () => void;
 }
 
 const LIST = "/dives";
@@ -41,13 +43,19 @@ export function Descent({ ref }: { ref: Ref<DescentHandle> }) {
   /** What to do once the page is out of sight. */
   const pending = useRef<{ to: string; go: () => void }>(undefined);
 
+  const cancel = () => {
+    if (pending.current) expectSeries(undefined);
+    pending.current = undefined;
+    setTrip(undefined);
+  };
+
   useImperativeHandle(ref, () => ({
+    cancel,
     take(to, go) {
       // Pressed twice.
       if (pending.current?.to === to) return true;
       // Another page was chosen before the first one opened.
-      pending.current = undefined;
-      setTrip(undefined);
+      cancel();
       const between = diveBetween(window.location.pathname, to.replace(/[?#].*/, ""), dives);
       if (!between || isStill()) return false;
       const { dive, ...way } = between;
@@ -65,6 +73,7 @@ export function Descent({ ref }: { ref: Ref<DescentHandle> }) {
   useLayoutEffect(() => {
     const moved = (event: PopStateEvent) => {
       const { here, dives } = latest.current;
+      if (pending.current) expectSeries(undefined);
       pending.current = undefined;
       const between = diveBetween(here, window.location.pathname, dives);
       // A phone may have shown the change in its own way, such as under a finger that swiped.

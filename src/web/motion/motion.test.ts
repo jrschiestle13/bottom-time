@@ -5,6 +5,7 @@ import { hasAngelfishIn, schoolIn, swim, type Water, waterOf } from "./fish";
 import { Chances } from "./passing";
 import { Ripples } from "./ripples";
 import { play, type Scene } from "./stage";
+import { startOf } from "./Tally";
 
 /** The same "chance" every time. */
 const chance = () => {
@@ -185,6 +186,23 @@ describe("bubbles", () => {
     expect(bubbles.length).toBeGreaterThan(10);
     for (let time = 0; time < 2; time += FRAME) bubbles = rise(bubbles, to, FRAME);
     expect(bubbles).toEqual([]);
+  });
+});
+
+describe("where bubbles start", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const to = { x: 20, y: 440, width: 60 };
+  it.each([
+    ["the button", { x: 20, y: 700, width: 120 }, 700],
+    [
+      "the foot of the window, if the number took the place of the button",
+      { x: 20, y: 427, width: 120 },
+      800,
+    ],
+    ["the foot of the window, if the button was out of view", undefined, 800],
+  ])("is %s", (_, from, y) => {
+    vi.stubGlobal("innerHeight", 800);
+    expect(startOf(from, to).y).toBe(y);
   });
 });
 

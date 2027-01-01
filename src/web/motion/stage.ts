@@ -8,7 +8,7 @@ export interface Scene {
   step(seconds: number): void;
   /** Whether there is nothing to draw right now, which saves the work of it. */
   isEmpty?(): boolean;
-  /** Draws on an empty canvas. Takes the colours of `tokens.css` by name, as they are in this theme. */
+  /** Draws on an empty canvas. Takes colours, and any other property of the canvas in CSS, as they are in this theme. */
   draw(pen: CanvasRenderingContext2D, colour: (name: string) => string): void;
 }
 
@@ -65,7 +65,8 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
     pen.scale(density, density);
     if (width > 0) {
       scene.resize(width, height);
-      // A new size empties the canvas, which would show until the next frame.
+      // A new size empties the canvas, which would show until the next frame. The first size counts too, out of view or
+      // not: water that hides a page has to be there as soon as the page changes.
       if (!still.matches) draw();
     }
     update();

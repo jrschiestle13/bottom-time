@@ -1,4 +1,4 @@
-import { BANDS, bandOf } from "../../core/profile";
+import { BANDS } from "../../core/profile";
 import type { Scene } from "./stage";
 
 /** The seconds all of it takes. */
@@ -7,6 +7,9 @@ const LENGTH = 1.15;
 const TALL = 1.5;
 /** How far the waves on top reach up and down, in pixels. */
 const WAVES = 10;
+
+/** The first band that is dark enough for light words. */
+const DEEP = 3;
 
 export interface Dip {
   depthMeters: number;
@@ -71,13 +74,25 @@ export function dipScene({ depthMeters, isDown, isHalfway, ...dip }: Dip): Scene
         pen.fillStyle = colour(`--depth-${band}`);
         pen.fillRect(0, start, width, bottom - start);
       }
-      // The depth in the middle of the window, in the size of --text-reading.
+      // The depth in the middle of the window.
       const here = Math.max(0, Math.min(depthMeters, (height / 2 - top) / meter));
-      pen.fillStyle = colour(bandOf(here) < 3 ? "--on-shallow" : "--on-deep");
-      pen.font = `600 ${Math.max(72, Math.min(136, width * 0.106))}px ${colour("--font")}`;
+      pen.font = `600 ${colour("font-size")} ${colour("--font")}`;
       pen.letterSpacing = colour("--track-tight");
       pen.textBaseline = "middle";
-      pen.fillText(dip.write(here), Number.parseFloat(colour("--gutter")), height / 2);
+      const [left, words] = [Number.parseFloat(colour("--gutter")), dip.write(here)];
+      const deep = top + (BANDS[DEEP] ?? 0) * meter;
+      for (const [ink, from, to] of [
+        ["--on-shallow", top - WAVES, deep],
+        ["--on-deep", deep, bottom],
+      ] as const) {
+        pen.save();
+        pen.beginPath();
+        pen.rect(0, from, width, to - from);
+        pen.clip();
+        pen.fillStyle = colour(ink);
+        pen.fillText(words, left, height / 2);
+        pen.restore();
+      }
     },
   };
 }
