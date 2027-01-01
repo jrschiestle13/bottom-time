@@ -3,6 +3,8 @@
   color-scheme: light;
 
   --bg: #eef9f6;
+  /* Above the water, also where the ground below it is dark. */
+  --air: var(--bg);
   --ink: #06263c;
   --muted: #456674;
   --line: #06263c;

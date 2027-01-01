@@ -70,8 +70,8 @@ you up again.
 
 With a file from a dive computer you get the whole dive. Drag the line, or press **Play the dive**, to see the depth,
 temperature, tank pressure and no-deco time at each moment. A safety stop is marked under the water.
-The fish are only there for fun, though the large one is an angelfish if you saw one on that dive. If your device is set to reduce
-motion, the water keeps still and the fish stay away.
+The surface ripples here too. Small fish swim by now and then, and so do animals that you listed under **Seen** on that dive, such as a
+turtle, a ray or a shark. They are only there for fun. If your device is set to reduce motion, the water keeps still and they stay away.
 
 ![The depth of a dive over time, with temperature and tank pressure](guide/dive.webp)
 

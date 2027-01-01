@@ -7,7 +7,6 @@ import { format, type Measure } from "../../core/units";
 import { fetchSeries, mayHaveSeries, Unreachable, withReadings } from "../api";
 import { TryAgain } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
-import { hasAngelfishIn } from "../motion/fish";
 import { useUnits } from "../units";
 import "./Instruments.css";
 import { PhotoStrip } from "./PhotoStrip";
@@ -111,10 +110,7 @@ export function Instruments({
   }
   if (series === null) return null;
   if (!series?.depthMeters) return <Blank dive={dive} hasPhotos={shared.photos.length > 0} />;
-  const hasAngelfish = hasAngelfishIn(dive.wildlife);
-  return (
-    <Loaded series={series} depth={series.depthMeters} hasAngelfish={hasAngelfish} {...shared} />
-  );
+  return <Loaded series={series} depth={series.depthMeters} wildlife={dive.wildlife} {...shared} />;
 }
 
 const tankName = (index: number, tanks: number) =>
@@ -164,10 +160,10 @@ function Loaded({
   series,
   depth,
   photos,
-  hasAngelfish,
+  wildlife,
   onShowPhoto,
   ...shared
-}: { series: Series; depth: Readings; hasAngelfish: boolean } & WithPhotos & Moment) {
+}: { series: Series; depth: Readings; wildlife: Dive["wildlife"] } & WithPhotos & Moment) {
   const [units] = useUnits();
   const { end, moment, onMove } = shared;
   const move = (to: number) => onMove(Math.round(to));
@@ -213,7 +209,7 @@ function Loaded({
         readings={depth}
         stops={series.safetyStops}
         photos={photos}
-        hasAngelfish={hasAngelfish}
+        wildlife={wildlife}
         {...shared}
       />
       <div className="reading">

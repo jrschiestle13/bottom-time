@@ -18,7 +18,7 @@ import "./DivesPage.css";
 import { purposeOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
-import { Waterline } from "./motion/Waterline";
+import { inColumns, Waterline } from "./motion/Waterline";
 import { UnitsSwitch, useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 
@@ -237,7 +237,7 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
           </Link>
         ))}
       </div>
-      <Waterline columns={box} />
+      <Waterline box={box} surfaces={inColumns} />
     </div>
   );
 }
