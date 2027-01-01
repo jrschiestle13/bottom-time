@@ -78,3 +78,6 @@ jobs:
           BOTTOM_TIME_DATABASE_ID: ${{ secrets.BOTTOM_TIME_DATABASE_ID }}
           LOGIN_TEAM: ${{ secrets.LOGIN_TEAM }}
           LOGIN_AUDIENCE: ${{ secrets.LOGIN_AUDIENCE }}
+          # Optional: see docs/deploying.md.
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}

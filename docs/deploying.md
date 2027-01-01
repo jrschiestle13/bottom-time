@@ -112,6 +112,34 @@ Optional. Photos on dives go in R2, Cloudflare's storage for files, which is
 
 If it says "Without photos" instead, R2 is off or your token isn't allowed to use it.
 
+## Google Photos
+
+Optional, and it needs the storage for photos above. It puts **Choose from Google Photos** next to the buttons that add photos. Google
+wants to know which app asks, so you register your copy there once. It is free, and Google's
+[Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding) is made for this: only you can use it, and it needs no review.
+
+> These steps follow Google's documentation of December 2026. Nobody has done them for Bottom Time yet.
+
+1. Open Google's [page for personal use](https://console.cloud.google.com/auth/overview/personal) with the Google account that has your photos. No other
+   account will work.
+2. As the application type, choose **Web application**. As the authorized redirect URI, enter the address of your log with `/google-photos` at the end:
+   `https://bottom-time.<that name>.workers.dev/google-photos`.
+3. Agree to the terms and choose **Continue**. Copy the **Client ID** and the **Client secret**. Google shows the whole secret only this once.
+4. Open the [Google Photos Picker API](https://console.cloud.google.com/apis/library/photospicker.googleapis.com), check that the project at the top is the one you just made, and choose
+   **Enable**. The "Google Picker API" is something else.
+5. Add both to `.env.local`, and run `npm run deploy` again:
+
+```ini
+GOOGLE_CLIENT_ID=123456789012-something.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=the-client-secret
+```
+
+If your copy [deploys automatically](#deploying-automatically), add the two as secrets of the environment `production` instead, with these names, and choose
+**CI → Run workflow** on `main`.
+
+The secret goes to your Worker, where only it can read it. It gives nobody your photos without your login at Google, but keep it to yourself.
+To undo all this, delete the project at Google, take both lines out, and delete the two secrets under the Worker's **Settings** at Cloudflare.
+
 ## Updating
 
 ```bash
@@ -167,6 +195,10 @@ read, delete and add files in all storage there, which can cost money. Never put
   `.env.local` and run `npm run deploy` again, or correct the secrets and run the workflow again.
 - **"No access to the specified resource"** while deploying: the API token lacks a permission. For the first deploy it needs
   **Admin** for all Workers.
+- **Google says `redirect_uri_mismatch`.** The address in step 2 of [Google Photos](#google-photos) isn't exactly that of your log with `/google-photos`.
+- **Google says `client_user_mismatch`.** You chose another Google account than the one that made the project.
+- **"Google Photos refused."** The Google Photos Picker API isn't switched on in that project: step 4 there.
+- **"Google Photos gave no access."** The client secret may be wrong or replaced. Make a new one at Google and deploy again.
 - **The page can't be found.** The address may take a few minutes to work the first time.
 - **Something was deleted.** Restore a backup on the **Backup** page. Cloudflare can also turn the
   database back to any time in the last 7 days: `npx cf d1 time-travel --help`. Not the pictures of photos: those that were

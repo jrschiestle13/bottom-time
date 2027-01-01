@@ -1,5 +1,6 @@
 import { inPieces, type SavedDive } from "../core/backup";
 import type { Dive, DiveFields } from "../core/dive";
+import type { Answer, Key } from "../core/google-photos";
 import type { Regroup } from "../core/match";
 import { type Photo, type PhotoSize, photoHead } from "../core/photos";
 import type { PlaceGroup } from "../core/place-groups";
@@ -42,6 +43,9 @@ export class Unreachable extends ApiError {
     super("Can't reach the log. Check your connection.");
   }
 }
+
+/** Google didn't give this one photo. Others may still come. */
+export class NotGiven extends ApiError {}
 
 /** Trying again doesn't help. */
 export class DamagedReadings extends ApiError {}
@@ -239,6 +243,8 @@ export const deleteDive = ({ id, version }: Dive) =>
 export interface Photos {
   /** Whether there is storage for them. */
   isOn: boolean;
+  /** How Google knows this deployment, if it was set up to choose from Google Photos. */
+  google?: string;
   photos: Photo[];
 }
 
@@ -266,6 +272,24 @@ export const pictureAt = (id: string, size: PhotoSize) => `/api/photos/${id}/${s
 export async function fetchPicture(id: string): Promise<Blob> {
   const { parts } = await fetchAnswer(pictureAt(id, "large"), { redirect: "manual" });
   return new Blob(parts, { type: "image/jpeg" });
+}
+
+/** Turns Google's answer into a key to what is picked there. */
+export const fetchKey = (answer: Answer) => send<Key>("POST", "/google-photos/key", answer);
+
+/** A photo that was picked in Google Photos, by way of our server. */
+export async function fetchPicked(url: string, token: string): Promise<Blob> {
+  const { parts } = await fetchAnswer("/api/google-photos", {
+    method: "POST",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, token }),
+  }).catch((error) => {
+    throw error instanceof ApiError && error.status === 502
+      ? new NotGiven(error.message, error.status)
+      : error;
+  });
+  return new Blob(parts);
 }
 
 /** Every dive with everything recorded about it, for a backup. */

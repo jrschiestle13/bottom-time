@@ -83,6 +83,11 @@ sorts them by when they were taken: to the dive during which that was, or up to 
 another dive for a group or press a photo to leave it out. If the camera's clock was on the time at home, set how far it was off; the app suggests that when
 it sees it. The photos are then kept with the right time. One that was sent through a chat often has no time any more, so pick its dive by hand.
 
+**Choose from Google Photos**, beside those buttons, opens Google's own window, where you pick photos. It starts with your newest ones; to find an album,
+search for its name. The first time, Google asks whether Bottom Time may see what you pick. It sees nothing else, and can't follow an album: photos that you add
+to it later have to be picked too. What you pick is copied and sorted like any other photo. The same photo added once from Google Photos and once from a file
+is there twice. The button is only there if your copy is [set up for it](deploying.md#google-photos).
+
 On a dive with a file from a dive computer, the photos taken during the dive are white squares on the depth chart. The one nearest to the
 moment you are looking at is shown below it; press it to see it large, with how deep you were. This goes by the camera's clock, so if that is a minute off, so is
 the photo. One without a time, or from before or after the dive, is only in the list of photos.
@@ -234,6 +239,7 @@ Your dives are in your own database, at Cloudflare. Some things come from elsewh
 - **Go to a place**, when you put dives on the map: OpenStreetMap gets what is in the field when you press Search. It starts with
   the dive's own place.
 - **Looking up a species:** iNaturalist gets what you search for.
+- **Choosing from Google Photos:** Google knows that Bottom Time asked and which photos you picked, but not for which dives.
 - **Reference photos of species** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
 
