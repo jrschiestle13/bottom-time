@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { CLOSEST, type Found } from "../../core/gazetteer";
 import { type Position, roundDegrees, type Unplaced } from "../../core/places";
-import { createMap, STILL } from "./map";
+import { STILL } from "../motion/stage";
+import { createMap } from "./map";
 
 /** Closer in than this, the middle of the map is somewhere in particular. */
 const CLOSE_ENOUGH = 9;

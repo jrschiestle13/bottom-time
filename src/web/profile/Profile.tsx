@@ -11,6 +11,7 @@ import {
 } from "../../core/profile";
 import type { Readings, Series } from "../../core/source";
 import { format, formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
+import { FishInWater } from "../motion/FishInWater";
 import { useUnits } from "../units";
 import type { Moment } from "./Instruments";
 
@@ -36,10 +37,11 @@ export function Profile({
   readings,
   stops = [],
   photos,
+  hasAngelfish,
   end,
   moment,
   onMove,
-}: Props & { stops: Series["safetyStops"]; photos: Placed[] }) {
+}: Props & { stops: Series["safetyStops"]; photos: Placed[]; hasAngelfish: boolean }) {
   const [units] = useUnits();
   const clip = useId();
   const deepest = useMemo(() => Math.max(5, highest(readings.values) ?? 0), [readings]);
@@ -85,6 +87,13 @@ export function Profile({
           ))}
         </g>
       </svg>
+      <FishInWater
+        readings={readings}
+        end={end}
+        deepest={deepest}
+        words={marks}
+        hasAngelfish={hasAngelfish}
+      />
       {marks.map(
         ({ meters, spot }) =>
           spot !== undefined && (
