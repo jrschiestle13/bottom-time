@@ -23,6 +23,9 @@ extra on GitHub. It can't judge how things look, so every visible change is also
 
 Libraries are added by the issue that first uses them, not before.
 
+`overrides` in `package.json` holds `ws` at a version without known security problems. Cloudflare's tools for
+development ask for one exact, older version. Remove the override once they ask for 8.23.4 or later.
+
 ## One deployment for one person
 
 Everyone who uses Bottom Time has a copy of their own, on their own Cloudflare account: see
