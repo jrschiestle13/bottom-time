@@ -118,7 +118,7 @@ Optional, and it needs the storage for photos above. It puts **Choose from Googl
 wants to know which app asks, so you register your copy there once. It is free, and Google's
 [Personal mode](https://support.google.com/cloud/answer/15544987#personal-mode-onboarding) is made for this: only you can use it, and it needs no review.
 
-> These steps follow Google's documentation of December 2026. Nobody has done them for Bottom Time yet.
+> These steps follow Google's documentation of December 2026. They worked in January 2027, but Google may have changed its pages since.
 
 1. Open Google's [page for personal use](https://console.cloud.google.com/auth/overview/personal) with the Google account that has your photos. No other
    account will work.

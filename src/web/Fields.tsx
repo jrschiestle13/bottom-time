@@ -61,6 +61,8 @@ export interface TextProps extends FieldProps {
   rows?: number;
   /** The text area itself, if it has several rows. */
   box?: Ref<HTMLTextAreaElement>;
+  /** The field itself, if it has one line. */
+  input?: Ref<HTMLInputElement>;
   /** One line of text that wraps instead of being cut off. */
   grows?: boolean;
 }
@@ -73,6 +75,7 @@ export function TextField({
   rows,
   grows,
   box,
+  input,
   ...field
 }: TextProps) {
   return (
@@ -102,6 +105,7 @@ export function TextField({
         ) : (
           <input
             {...props}
+            ref={input}
             type={type}
             inputMode={inputMode}
             autoCapitalize={inputMode === "url" ? "none" : undefined}

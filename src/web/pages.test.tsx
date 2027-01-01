@@ -2221,6 +2221,17 @@ describe("photos of a dive", () => {
     expect(screen.queryByRole("button", { name: "Add photos" })).toBeNull();
   });
 
+  it("can be linked to from the dive itself", async () => {
+    const user = open("/dives/reef");
+    await user.click(await screen.findByRole("link", { name: "Add an album link" }));
+    const field = await screen.findByLabelText("Photo album");
+    expect(document.activeElement).toBe(field);
+    expect(field.closest("details")?.open).toBe(true);
+    await user.keyboard("photos.example/a{Enter}");
+    await screen.findByRole("link", { name: "Open the album in a new tab" });
+    expect(screen.queryByRole("link", { name: "Add an album link" })).toBeNull();
+  });
+
   it("in an album are something recorded, even if nothing else is", async () => {
     photos.isOn = false;
     log = [

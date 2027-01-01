@@ -103,9 +103,11 @@ search for its name. The first time, Google asks whether Bottom Time may see wha
 to it later have to be picked too. What you pick is copied and sorted like any other photo. The same photo added once from Google Photos and once from a file
 is there twice. The button is only there if your copy is [set up for it](deploying.md#google-photos).
 
-**Photo album**, under **More details** when you edit a dive, takes the link to an album, such as one in Google Photos: open the album there and copy the
-address from the browser. The dive then has a button **Open the album**. Nothing is copied from the album. That address only works for people who may see the
-album. A link made with **Share** may open it for anyone who has it, and your backups have the link too, so look after those.
+**Add an album link**, beside those buttons on a dive, is for photos that stay where they are. It opens the dive's form at **Photo album**, which takes the
+link to an album, such as one in Google Photos: open the album there and copy the address from the browser. The dive then has a button **Open the album**. To
+change or remove the link, or if your copy has no storage for photos, choose **Edit** and look under **More details**. Nothing is copied from the album. That
+address only works for people who may see the album. A link made with **Share** may open it for anyone who has it, and your backups have the link too, so look
+after those.
 
 On a dive with a file from a dive computer, the photos taken during the dive are white squares on the depth chart. The one nearest to the
 moment you are looking at is shown below it; press it to see it large, with how deep you were. This goes by the camera's clock, so if that is a minute off, so is

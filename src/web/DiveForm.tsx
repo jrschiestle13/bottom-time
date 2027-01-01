@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { animalsIn, finishLast, knownAnimals } from "../core/animals";
 import { changedTraits, offersOf } from "../core/around";
 import type { Dive, DiveFields } from "../core/dive";
@@ -105,6 +105,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
   // The copy being edited. Later changes elsewhere must not slip under it.
   const [dive, setDive] = useState<Dive>();
   const loaded = dives?.find((other) => other.id === id);
+  const forAlbum = new URLSearchParams(useSearch()).has("album");
   if (!dive && loaded) setDive(loaded);
   if (!dive && dives) return <NotFound />;
 
@@ -117,6 +118,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
         <DiveForm
           dive={dive}
           initial={fieldsOf(dive)}
+          forAlbum={forAlbum}
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
             const saved = await update(dive, fields);
@@ -143,6 +145,8 @@ interface FormProps extends PageProps {
   /** The one being edited. */
   dive?: Dive;
   initial: DiveFields;
+  /** Opened to add the link to an album. */
+  forAlbum?: boolean;
   /** Said at the top, such as that the last dive was saved. */
   status?: string | undefined;
   /** What can be copied from the last dive. */
@@ -170,14 +174,27 @@ const COMMON: FieldKey[] = [
   "notes",
 ];
 
-function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }: FormProps) {
+function DiveForm({
+  dive,
+  initial,
+  forAlbum = false,
+  status,
+  trip,
+  setUnsaved,
+  onSave,
+  onDelete,
+}: FormProps) {
   const [units] = useUnits();
   const [draft, setDraft] = useState(() => toDraft(initial, units));
   const [shownUnits, setShownUnits] = useState(units);
   const [filled, setFilled] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const { form, problem, problemLine, busy, refuse, attempt } = useSaving(setUnsaved);
-  const [open, setOpen] = useState(() => usesMore(draft));
+  const [open, setOpen] = useState(() => forAlbum || usesMore(draft));
+  const albumField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (forAlbum) albumField.current?.focus();
+  }, [forAlbum]);
   const { dives = [] } = useLog();
   const [naming, setNaming] = useState(false);
   const [picked, setPicked] = useState<Pick>();
@@ -444,6 +461,7 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           {number("longitude", "Longitude", "West is negative")}
           {text("albumLink", "Photo album", {
             inputMode: "url",
+            input: albumField,
             className: "field-wide",
             hint: "The link to an album, such as one in Google Photos",
           })}
