@@ -59,7 +59,7 @@ The surface ripples when you touch it.
 With a file from a dive computer you get the whole dive. Drag the line, or press **Play the dive**, to see the depth,
 temperature, tank pressure and no-deco time at each moment. A safety stop is marked under the water.
 The fish are only there for fun, though the large one is an angelfish if you saw one on that dive. If your device is set to reduce
-motion, nothing in the app moves and the fish stay away.
+motion, the water keeps still and the fish stay away.
 
 ![The depth of a dive over time, with temperature and tank pressure](guide/dive.webp)
 
