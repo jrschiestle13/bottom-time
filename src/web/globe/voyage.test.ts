@@ -1,0 +1,122 @@
+import { describe, expect, it, vi } from "vitest";
+import { distanceKm, type Position } from "../../core/places";
+import { seaRoute } from "./sea";
+import { type Chart, voyage, Way } from "./voyage";
+
+// Well known places on the coast, none of them from a log.
+const MIAMI: Position = [-80.13, 25.77];
+const LIMA: Position = [-77.15, -12.06];
+const ATHENS: Position = [23.62, 37.93];
+const MUMBAI: Position = [72.82, 18.93];
+const SUVA: Position = [178.43, -18.14];
+const APIA: Position = [-171.76, -13.82];
+const ODESA: Position = [30.75, 46.49];
+const STOCKHOLM: Position = [18.9, 59.3];
+const GENEVA: Position = [6.15, 46.2];
+
+const lengthOf = (route: Position[] | undefined) => new Way(route ?? []).km;
+
+describe("a way by sea", () => {
+  it.each([
+    ["the Panama canal", MIAMI, LIMA, 1.35],
+    ["the Suez canal", ATHENS, MUMBAI, 1.35],
+    ["the date line", SUVA, APIA, 1.1],
+  ])("takes %s", (_, from, to, atMost) => {
+    const direct = distanceKm(from, to);
+    const km = lengthOf(seaRoute(from, to));
+    expect(km).toBeGreaterThan(direct * 0.9);
+    expect(km).toBeLessThan(direct * atMost);
+  });
+
+  it("gets out of seas behind narrow waters", () => {
+    expect(seaRoute(ODESA, STOCKHOLM)).toBeDefined();
+  });
+
+  it("goes around land, and ends near the coast", () => {
+    const route = seaRoute(ATHENS, STOCKHOLM) ?? [];
+    // Around Spain and through the Channel or around Scotland, and not across the Alps.
+    expect(lengthOf(route)).toBeGreaterThan(5000);
+    expect(distanceKm(route[0] as Position, ATHENS)).toBeLessThan(75);
+    expect(distanceKm(route.at(-1) as Position, STOCKHOLM)).toBeLessThan(75);
+  });
+
+  it("isn't a short cut through the ice", () => {
+    const route = seaRoute([-149.9, 60.5], [-21.9, 64.3]) ?? [];
+    expect(Math.max(...route.map(([, latitude]) => latitude))).toBeLessThan(67);
+    // Still, Spitsbergen can be reached.
+    expect(seaRoute([15, 78.1], ATHENS)).toBeDefined();
+  });
+
+  it("isn't there for a lake", () => {
+    expect(seaRoute(GENEVA, ATHENS)).toBeUndefined();
+    expect(seaRoute(ATHENS, GENEVA)).toBeUndefined();
+  });
+});
+
+describe("a boat", () => {
+  const way = new Way([
+    [170, 0],
+    [-170, 0],
+    [-170, 10],
+  ]);
+
+  it("knows where each part of its way is, also over the date line", () => {
+    expect(way.at(0)).toEqual([170, 0]);
+    expect(way.at(1 / 3)[0]).toBeCloseTo(180);
+    expect(way.at(1)).toEqual([-170, 10]);
+  });
+
+  const sail = (isFlying: () => boolean, zoom = 1.5) => {
+    let center: Position = [170, 0];
+    const chart: Chart = {
+      project: ([lon, lat]) => ({ x: lon, y: lat }),
+      getZoom: () => zoom,
+      getCenter: () => ({ lng: center[0], lat: center[1] }),
+      isFlying,
+    };
+    const told = { show: vi.fn(), onMove: vi.fn(), onDone: vi.fn() };
+    const scene = voyage(way, chart, told);
+    scene.resize(1000, 800);
+    return {
+      ...told,
+      run: (seconds: number) => {
+        for (let time = 0; time < seconds; time += 0.02) scene.step(0.02);
+      },
+      move: (to: Position) => {
+        center = to;
+      },
+    };
+  };
+
+  it("goes as far as the map does", () => {
+    const { run, move, onMove, onDone } = sail(() => true);
+    run(1);
+    expect(onMove.mock.lastCall?.[0]).toEqual([170, 0]);
+    move([-170, 10]);
+    run(0.1);
+    expect(onMove.mock.lastCall?.[0]).toEqual([-170, 10]);
+    expect(onDone).not.toHaveBeenCalled();
+    run(1);
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it("gets there by itself when the map is stopped", () => {
+    const { run, onDone } = sail(() => false);
+    run(3);
+    expect(onDone).not.toHaveBeenCalled();
+    run(3);
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it("is seen only as long as the land is in dots, and not on the far side", () => {
+    const close = sail(() => true, 8);
+    close.run(0.1);
+    expect(close.show.mock.lastCall?.[0]).toBe(0);
+    const far = sail(() => true);
+    far.run(0.1);
+    expect(far.show.mock.lastCall?.[0]).toBe(1);
+    far.move([0, 0]);
+    far.run(0.1);
+    expect(far.show.mock.lastCall?.[0]).toBe(0);
+  });
+});

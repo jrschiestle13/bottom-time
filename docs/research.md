@@ -159,6 +159,10 @@ came from SSI. The number is read from the original that each import keeps, so i
   [Natural Earth](https://www.naturalearthdata.com) (public domain): rows 2.6 degrees apart
   from 58 south to 82 north, with a dot every 2.6 / cos(latitude) degrees, rounded so that a whole number goes
   round. They are about equally far apart everywhere, and kept where they fall on land.
+- **Sea cells for the boat:** `src/web/globe/sea-cells.json`, made from the 1:50m land of Natural Earth (public domain). Cells of half a
+  degree in rows from the north pole, each row from the date line eastwards. The numbers are how many cells in a row have their
+  middle on land, then at sea, and so on. Narrow waters and canals are added in `sea.ts`. Routes between
+  22 places all over the world touched only those and a few small islands.
 
 ## Dive sites
 
