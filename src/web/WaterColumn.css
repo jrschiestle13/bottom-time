@@ -15,10 +15,12 @@
 .water-column {
   --deeper: to bottom;
   /* At most half of a step, so that the round corner above it and the one below it fit. */
-  --step-left: calc((var(--depth) - var(--left)) * var(--meter) / 2);
-  --step-right: calc((var(--depth) - var(--right)) * var(--meter) / 2);
+  --step-left: calc((var(--depth) - var(--left, var(--depth))) * var(--meter) / 2);
+  --step-right: calc((var(--depth) - var(--right, var(--depth))) * var(--meter) / 2);
   position: relative;
-  height: calc(var(--depth) * var(--meter));
+  height: var(--height);
+  /* A pixel over the water on its left, if there is any, so that the page doesn't shine through between them. */
+  margin-left: clamp(-1px, -1px * var(--left, 0), 0px);
   /* Where it is deeper than the water beside it, its corner is round. */
   border-radius: 0 0 clamp(0px, var(--step-right), var(--round-box))
     clamp(0px, var(--step-left), var(--round-box));
@@ -34,14 +36,14 @@
   width: var(--curve);
   height: calc(100% + var(--curve));
   background: inherit;
-  /* Half a pixel higher than the curve, so that there is no seam. */
+  /* A pixel higher than the curve, so that there is no seam. */
   mask:
     radial-gradient(
       circle at var(--middle) 100%,
       transparent calc(var(--curve) - 0.5px),
       #000 calc(var(--curve) + 0.5px)
     )
-    bottom / 100% calc(var(--curve) + 0.5px) no-repeat;
+    bottom / 100% calc(var(--curve) + 1px) no-repeat;
 }
 
 .water-column::before {

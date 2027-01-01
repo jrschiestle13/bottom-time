@@ -21,11 +21,7 @@ export function waterBeside(
 }
 
 /** Water as deep as the dive went, in the depth bands of docs/style.md. */
-export function WaterColumn({
-  depth,
-  pixelsPerMeter,
-  beside: [left = depth, right = depth] = [],
-}: Props) {
+export function WaterColumn({ depth, pixelsPerMeter, beside }: Props) {
   return (
     <div
       className="water-column"
@@ -33,8 +29,10 @@ export function WaterColumn({
         {
           "--depth": depth,
           "--meter": `${pixelsPerMeter}px`,
-          "--left": left,
-          "--right": right,
+          // In whole pixels, so that its foot and the curves beside it end on the same line.
+          "--height": `${Math.round(depth * pixelsPerMeter)}px`,
+          "--left": beside?.[0],
+          "--right": beside?.[1],
         } as CSSProperties
       }
     />
