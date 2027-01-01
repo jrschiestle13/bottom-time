@@ -100,8 +100,15 @@ a.training-name {
 
 .calendar-month {
   position: relative;
+  /* As wide as the square, so that a wider number stays in the middle. */
+  grid-template-columns: minmax(0, 1fr);
   font-weight: 600;
   letter-spacing: var(--track-lead);
+}
+
+/* 100 feet and more, which hardly fits on a phone. */
+.is-three-digits {
+  letter-spacing: var(--track-tight);
 }
 
 .is-empty::before {
@@ -124,13 +131,14 @@ a.training-name {
   outline-style: dashed;
 }
 
-/* A line where this month begins. */
+/* A line under the number of this month. It stays in its square, clear of any frame and of the months beside it. */
 .calendar-now::after {
   content: "";
   position: absolute;
-  inset: -6px auto -6px -3px;
-  width: 4px;
+  inset: auto 4px 4px;
+  height: 3px;
   background: var(--signal);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .calendar-unknown {
@@ -186,12 +194,8 @@ a.training-name {
   height: 20px;
 }
 
-.calendar-key .calendar-now {
-  width: 4px;
-}
-
 .calendar-key .calendar-now::after {
-  inset: 0;
+  inset: 50% 0 auto;
 }
 
 /* The next plan */

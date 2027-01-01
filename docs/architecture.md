@@ -113,7 +113,7 @@ that's needed. If not, the same code can be wrapped for Android. Not yet tried o
   opens, comes back into view or gets its connection back, and every half hour, and offers to reload if that differs from its
   own (`src/web/version.ts`). It waits 10 seconds for an answer.
 - **Waiting for the log** (`src/web/api.ts`), in every browser: loading gives up after 30 seconds in which nothing came, and
-  a change after 20 seconds or more, depending on how much is sent.
+  a change after 20 seconds or more, depending on how much is sent. Changes to training that wait behind one without an answer fail with it, unsent.
 - **What a device keeps.** Only an installed app keeps anything: every file of the app, the log as it last was, and the
   readings of the newest 20 dives and of any others it has loaded, such as by opening one or by exporting them all
   (`src/web/offline.ts`). So a borrowed computer keeps no dives. The copy isn't encrypted by us, and stays until the app's data is cleared.

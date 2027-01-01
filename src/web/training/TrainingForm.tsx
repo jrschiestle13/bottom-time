@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useLocation, useSearchParams } from "wouter";
 import { suggestCourses } from "../../core/courses";
 import { changeEntry, type TrainingEntry, type TrainingKind } from "../../core/training";
@@ -7,9 +7,10 @@ import { ApiError, Unreachable } from "../api";
 import type { PageProps } from "../DiveForm";
 import { MONTH_OPTIONS, SelectField, TextField, type TextProps } from "../Fields";
 import { LoadProblem } from "../LoadProblem";
-import { messageOf, useClearOnceBack, useLog } from "../log";
+import { useLog } from "../log";
 import { NotFound } from "../NotFound";
 import { Suggestions } from "../Suggestions";
+import { useSaving } from "../saving";
 
 export function AddTrainingPage({ setUnsaved }: PageProps) {
   const [params] = useSearchParams();
@@ -93,45 +94,13 @@ function TrainingForm({
   const [isDry, setIsDry] = useState(entry.isDry ?? false);
   const [texts, setTexts] = useState(() => textsOf(entry));
   const [errors, setErrors] = useState<Errors>({});
-  const [problem, setProblem] = useState<string>();
-  useClearOnceBack(setProblem);
-  const [busy, setBusy] = useState(false);
+  const { form, problem, problemLine, busy, refuse, attempt } = useSaving(setUnsaved);
   const [naming, setNaming] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
   const agencyBox = useRef<HTMLDivElement>(null);
-  const running = useRef(false);
   /** Whether it was a course from the list that said how it is taught, and not the diver. */
   const isDryByCourse = useRef(false);
   /** How the log may have it: as it was opened, or as a try left it whose answer was lost. */
   const before = useRef([opened]);
-  const shown = useRef(true);
-
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-      // However the form is left, including with the browser's back button.
-      setUnsaved(undefined);
-    };
-  }, [setUnsaved]);
-
-  // Take the reader to the first mistake, once it is on the page.
-  const [refusals, setRefusals] = useState(0);
-  useEffect(() => {
-    if (!refusals) return;
-    const mistake = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    mistake?.focus();
-    mistake?.closest(".field")?.scrollIntoView({ block: "nearest" });
-  }, [refusals]);
-
-  // Enter in a field saves too, far from where a problem is said. A marked field says more itself.
-  const problemLine = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (problem && !form.current?.querySelector('[aria-invalid="true"]')) {
-      problemLine.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [problem]);
-
   const edit = (changed: Partial<Texts>) => {
     setTexts((now) => ({ ...now, ...changed }));
     setUnsaved("Leave without saving this?");
@@ -141,39 +110,26 @@ function TrainingForm({
   };
 
   /** Saves it, or without anything to save, deletes it. */
-  const save = async (now: TrainingEntry | undefined) => {
-    const what = now ? "saved" : "deleted";
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    setProblem(undefined);
-    try {
-      await changeTraining((all) => {
-        const changed = changeEntry(all, entry.id, before.current, now);
-        if (!changed) throw new ApiError(CHANGED);
-        return changed;
-      });
-      if (!shown.current) return;
-      setUnsaved(undefined);
-      navigate("/training");
-    } catch (error) {
-      if (error instanceof Unreachable) before.current.push(now);
-      setProblem(
-        error instanceof Unreachable
-          ? `Can't reach the log, so this may not be ${what} yet. Check your connection.`
-          : `Not ${what} yet. ${messageOf(error)}`,
-      );
-      setBusy(false);
-      running.current = false;
-    }
-  };
+  const save = (now: TrainingEntry | undefined) =>
+    attempt(now ? "saved" : "deleted", async () => {
+      try {
+        await changeTraining((all) => {
+          const changed = changeEntry(all, entry.id, before.current, now);
+          if (!changed) throw new ApiError(CHANGED);
+          return changed;
+        });
+      } catch (error) {
+        if (error instanceof Unreachable) before.current.push(now);
+        throw error;
+      }
+      return () => navigate("/training");
+    });
 
   const submit = () => {
     const result = toEntry(texts, { ...entry, kind, isDry: isDry || undefined });
     if ("errors" in result) {
       setErrors(result.errors);
-      setRefusals((count) => count + 1);
-      setProblem("Not saved yet. Fix the marked fields.");
+      refuse();
       return;
     }
     setErrors({});
