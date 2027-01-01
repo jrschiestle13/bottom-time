@@ -111,5 +111,5 @@ export function FishInWater({ readings, end, deepest, words, hasAngelfish }: Pro
     };
   }, [readings, end, deepest, words, hasAngelfish]);
 
-  return <canvas ref={canvas} role="none" className="fish-in-water" />;
+  return <canvas ref={canvas} className="fish-in-water" />;
 }

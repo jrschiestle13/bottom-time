@@ -20,6 +20,8 @@ const LONGEST_STEP = 0.04;
  * reduced motion is asked for: the canvas is empty then. Returns what stops it.
  */
 export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
+  // Nothing in it is worth telling to someone who can't see it.
+  canvas.ariaHidden = "true";
   const pen = canvas.getContext("2d");
   if (!pen) return () => {};
   const still = matchMedia(STILL);
@@ -64,7 +66,7 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
     if (width > 0) {
       scene.resize(width, height);
       // A new size empties the canvas, which would show until the next frame.
-      if (!still.matches) draw();
+      if (inView && !still.matches) draw();
     }
     update();
   });

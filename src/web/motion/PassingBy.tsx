@@ -72,5 +72,5 @@ export function PassingBy() {
     });
   }, []);
 
-  return <canvas ref={canvas} role="none" className="passing-by" />;
+  return <canvas ref={canvas} className="passing-by" />;
 }

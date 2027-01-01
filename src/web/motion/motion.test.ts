@@ -182,6 +182,7 @@ describe("a scene", () => {
       },
       removeEventListener: () => {},
     };
+    let resize = () => {};
     const pen = { clearRect() {}, save() {}, restore() {}, scale() {} };
     const canvas = { clientWidth: 100, clientHeight: 50, getContext: () => pen };
     vi.stubGlobal("devicePixelRatio", 1);
@@ -201,6 +202,7 @@ describe("a scene", () => {
         disconnect() {}
         constructor(resized: () => void) {
           this.observe = resized;
+          resize = resized;
         }
       },
     );
@@ -220,6 +222,7 @@ describe("a scene", () => {
       scene,
       stop,
       show: (isInView: boolean) => show(isInView),
+      resize: () => resize(),
       setStill: (matches: boolean) => {
         still.matches = matches;
         heard();
@@ -242,6 +245,13 @@ describe("a scene", () => {
     show(true);
     stop();
     expect(isPlaying()).toBe(false);
+  });
+
+  it("is drawn again at once in a new size, which empties the canvas", () => {
+    const { show, resize, scene } = open();
+    show(true);
+    resize();
+    expect(scene.draw).toHaveBeenCalledOnce();
   });
 
   it("isn't drawn while there is nothing in it", () => {
