@@ -3,7 +3,8 @@
 # Bottom Time
 
 A personal scuba dive log: a globe of everywhere you've dived, depth profiles and
-underwater routes from a dive computer, and QR codes for sharing dives with buddies.
+underwater routes from a dive computer, your photos and certifications, and QR codes for sharing dives
+with buddies.
 
 ![The globe, with a list of places dived](docs/guide/globe.webp)
 
@@ -24,7 +25,7 @@ underwater routes from a dive computer, and QR codes for sharing dives with budd
 The [user guide](docs/guide.md) shows everything it does. All the dives in the
 pictures are made up.
 
-**Status:** early. Importing works with real files from a Suunto Ocean and a real SSI logbook, and the SSI app reads the QR codes. What is still planned is in the [roadmap](docs/roadmap.md) and the
+**Status:** early. Importing works with real files from a Suunto Ocean and a real SSI logbook, and the SSI app reads the QR codes. What is still open is in the [roadmap](docs/roadmap.md) and the
 [issues](https://github.com/jrschiestle13/bottom-time/issues).
 
 ## Use it yourself
@@ -83,7 +84,7 @@ Cloudflare's tools, which the app is built with, report usage to Cloudflare unde
 - [Architecture](docs/architecture.md): stack and the reasons for it
 - [Data model](docs/data-model.md): dives, sources and how imports merge
 - [Research](docs/research.md): Suunto and SSI formats, maps, reference images
-- [Roadmap](docs/roadmap.md): milestones and what needs a human
+- [Roadmap](docs/roadmap.md): what was built in which order, and what needs a human
 - [Style](docs/style.md): how it should look and sound
 - [CLAUDE.md](CLAUDE.md): how work gets done here
 

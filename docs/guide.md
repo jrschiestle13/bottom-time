@@ -266,7 +266,7 @@ Your dives are in your own database, at Cloudflare. Some things come from elsewh
 - **Reference photos of species** come from Amazon each time they are shown, so it can tell which ones.
 - **The code for SSI:** whoever scans it has what is in it.
 
-EOX, OpenFreeMap, OpenStreetMap and iNaturalist also learn the web address of your copy, which doesn't let them in.
+EOX, OpenFreeMap, OpenStreetMap, iNaturalist and, if you use it, Google Photos also learn the web address of your copy, which doesn't let them in.
 
 The dive sites come with the app, so what you type as a dive's site goes nowhere.
 
