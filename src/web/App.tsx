@@ -15,6 +15,7 @@ import { LogProvider, useLog } from "./log";
 import { Descent, type DescentHandle } from "./motion/Descent";
 import { NotFound } from "./NotFound";
 import { PhotosPage } from "./PhotosPage";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { AddTrainingPage, EditTrainingPage } from "./training/TrainingForm";
 import { OneTraining, TrainingPage } from "./training/TrainingPage";
 import { UnitsProvider } from "./units";
@@ -150,6 +151,7 @@ function Header() {
           Dives
         </Link>
       </nav>
+      <ThemeSwitch />
       {/* These have a main button of their own, and there is only ever one. */}
       {!adding &&
         !editing &&

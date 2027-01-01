@@ -38,11 +38,14 @@ place, and the globe must turn into a flat map as you zoom in.
 | `--on-signal` | `#061a2b` | `#eef9f6` | Text on the accent |
 | `--land` | `#7fd3d2` | `#38a9bd` | Land on the globe, and bubbles |
 | `--shade` | `#0c2b43` | `#c8e2e0` | What passes by behind the globe page |
+| `--sun` | `#ffe45c` | the same | The sun and the torch in the theme switch |
 | `--map-land` | `#0c2a3f` | `#d5e9e4` | Closer in: laid over soft pictures of land |
 | `--map-coast` | `#7fd3d2` | `#eef9f6` | Closer in: the coast line |
 | `--map-text`, `--map-halo` | `#eefaf8`, `#061a2b` at 80% | the same | Closer in: names, and the edge around them |
 
-The theme follows the device. There is no switch in the app.
+The theme follows the device until the other one is chosen with the switch in the header. Choosing what the device has anyway
+makes the app follow it again, so there is no third setting. The choice stays on the device. `theme.ts` decides, and sets
+`data-theme` on the page: use that, never `prefers-color-scheme`. Paper is always light.
 
 Yellow needs dark around it to read, so a yellow marker over water always has a ring in the deep
 colour. The **deep** surface (`.deep`, `#040f1a`) is the seabed under a depth profile and behind the
@@ -50,7 +53,7 @@ dial. It stays dark in both themes, so it always uses the dark column.
 
 ### Depth bands
 
-Bands of blue mean depth and nothing else, except in the logo, in bubbles and on the globe: its land, and its sea and
+Bands of blue mean depth and nothing else, except in the logo, in bubbles, in the theme switch and on the globe: its land, and its sea and
 coast closer in. The bands are fixed, so the same colour is the same depth on every screen and every dive.
 A depth exactly on a boundary belongs to the shallower band.
 
@@ -112,7 +115,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - Side margin `--gutter`: 28 px, or 16 px on a phone. Water, seabed and columns run edge to edge.
 - Touch targets at least `--touch`, 44 px. One layout change, at 700 px, except
   that the rows of the dive list only become one line at 1000 px, where the names have room, as do the rows of the training page, and that the
-  header is more tightly spaced up to 380 px, so that it stays on one line at the normal text size.
+  header is more tightly spaced up to 410 px, and its theme switch smaller up to 340 px, so that it stays on one line at the normal text size.
 
 | Token | Size | Use |
 | --- | --- | --- |
@@ -153,6 +156,9 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 - **Calendar of training:** a row for each year and a square for each month, in the colour of its deepest dive with the depth in
   it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line under the number, inside the square, says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
+- **Theme switch:** a small window on the water, in the header of every page. Light is a day dive, dark a night dive.
+  When pressed, the sun sets, the moon comes up, and the diver turns around, swims across and turns on a torch. It takes about a second, and the
+  page itself changes at once.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned
   down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still
