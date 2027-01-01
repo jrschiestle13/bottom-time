@@ -46,6 +46,8 @@ const WORD = [26, 13] as const;
 const SHY = 110;
 /** How many seconds ahead they see what is in the way. */
 const AHEAD = 4;
+/** How many seconds it takes to get from one side of a word to the other. */
+const TO_PASS = 1.5;
 /** A window narrower than this has less room. */
 const NARROW = 700;
 
@@ -114,8 +116,12 @@ export function groupOf(kind: Kind, water: Water, random = Math.random): Fish[] 
   }));
   // Behind the slope, but no further than it takes to hide them all, or it would be long before they show.
   const top = Math.min(...school.map((fish) => fish.lane)) - 0.55 * high;
-  let edge = heading < 0 ? water.width : 0;
-  while (isHidden(water, edge + heading * 8, -heading, top)) edge += heading * 8;
+  const side = heading < 0 ? water.width : 0;
+  let edge = side;
+  while (edge >= 0 && edge <= water.width && isHidden(water, edge + heading * 8, -heading, top))
+    edge += heading * 8;
+  // Nothing of it would show anywhere, so it may as well come from the side.
+  if (edge < 0 || edge > water.width) edge = side;
   for (const fish of school) fish.x += edge;
   return school;
 }
@@ -139,18 +145,29 @@ function wayFor({ kind, size, x, heading, pace, lane, y }: Fish, water: Water): 
   }
   const highest = half + MARGIN;
   const inWater = (way: number) => Math.max(highest, Math.min(lowest - half - MARGIN, way));
-  const near = water.words.filter((word) => {
-    const before = (word.x - x) * heading;
-    return before > -reach - WORD[0] && before < reach + WORD[0] + ahead;
-  });
   const clear = half + WORD[1];
-  const isFree = (way: number) => near.every((word) => Math.abs(word.y - way) >= clear - 0.01);
+  const near: (Spot & { isBeside: boolean })[] = [];
+  for (const word of water.words) {
+    const before = (word.x - x) * heading - reach - WORD[0];
+    if (before < ahead && before > -2 * (reach + WORD[0]))
+      near.push({ ...word, isBeside: before < pace * TO_PASS });
+  }
   const wish = inWater(lane);
-  const ways = [wish, ...near.flatMap((word) => [word.y - clear, word.y + clear])]
-    .filter((way) => inWater(way) === way && isFree(way))
+  const isFree = (way: number) => near.every((word) => Math.abs(word.y - way) >= clear - 0.01);
+  // It is too late to get to the other side of a word that it is already beside.
+  const isInTime = (way: number) =>
+    near.every((word) => !word.isBeside || way > word.y === y > word.y);
+  const ways = [wish, lane, ...near.flatMap((word) => [word.y - clear, word.y + clear])]
+    .filter((way) => way >= highest && isFree(way))
     // The least of a detour from where it wants to be and where it is.
     .sort((a, b) => Math.abs(a - wish) + Math.abs(a - y) - Math.abs(b - wish) - Math.abs(b - y));
-  return ways[0] ?? wish;
+  // Rather behind a hill than over a word.
+  return (
+    ways.find((way) => inWater(way) === way && isInTime(way)) ??
+    ways.find(isInTime) ??
+    ways[0] ??
+    wish
+  );
 }
 
 /** Moves them on, around words and hills, and away from each other and the pointer. */
@@ -164,7 +181,7 @@ export function swim(school: Fish[], water: Water, seconds: number, pointer?: Sp
       const near = ((kind.high * size + other.kind.high * other.size) / 2) * 1.1;
       const [dx, dy] = [fish.x - other.x, fish.y - other.y];
       const distance = Math.hypot(dx, dy) || 1;
-      if (distance < near) pullY += (dy / distance) * (near - distance) * 2;
+      if (distance < near) pullY += (dy / distance) * (near - distance) * 0.5;
     }
     if (pointer) {
       const [dx, dy] = [fish.x - pointer.x, fish.y - pointer.y];
@@ -174,8 +191,9 @@ export function swim(school: Fish[], water: Water, seconds: number, pointer?: Sp
         const fear = (SHY - distance) * (kind.long * size > 60 ? 4 : 9);
         pullX += (dx / distance) * fear;
         pullY += (dy / distance) * fear;
-        // No way past it, so back to where it came from.
-        if (fish.speedX * fish.heading < 0) fish.heading *= -1;
+        // Held up by it, so back to where it came from.
+        const isAhead = dx * fish.heading < 0;
+        if (isAhead && fish.speedX * fish.heading < fish.pace * 0.2) fish.heading *= -1;
       }
     }
     fish.speedX += pullX * seconds;
@@ -228,7 +246,7 @@ export class Passage {
   private choose(): Kind {
     const { seen, before, random } = this;
     const others = seen.filter((kind) => kind !== before);
-    // Something that was seen comes first. After that, never the same one twice in a row.
+    // Something that was seen comes first. After that, never the same of them twice in a row.
     const isSeen = !before || random() < SEEN_CHANCE;
     const kind = (isSeen && others[Math.floor(random() * others.length)]) || SMALL;
     this.before = kind;

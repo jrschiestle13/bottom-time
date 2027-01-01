@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { Dive } from "../../core/dive";
-import { runsOf, valueAt } from "../../core/profile";
+import { runsOf } from "../../core/profile";
 import type { Readings } from "../../core/source";
 import { Passage, type Spot, waterOf } from "./fish";
+import { floorOf } from "./floor";
 import { drawKind, kindsIn } from "./kinds";
 import { play } from "./stage";
 import "./FishInWater.css";
@@ -40,7 +41,7 @@ export function FishInWater({ readings, end, deepest, words, wildlife }: Props) 
       resize(width, height) {
         const water = waterOf(
           width,
-          (x) => ((valueAt(readings, (x / width) * end) ?? 0) / deepest) * height,
+          floorOf({ readings, end, deepest }, width, height),
           words.flatMap(({ spot, meters }) =>
             spot === undefined
               ? []
@@ -71,10 +72,11 @@ export function FishInWater({ readings, end, deepest, words, wildlife }: Props) 
           pen.save();
           pen.translate(x, y);
           // A long one tilts less, or its tail would swing over the words.
-          const most = Math.min(0.35, 16 / kind.long);
+          const most = kind.isRound ? 0 : Math.min(0.35, 16 / kind.long);
           pen.rotate(Math.max(-most, Math.min(most, speedY / 110)) * side);
           // Never so thin that it is gone in the middle of a turn.
-          pen.scale(side * Math.max(0.25, Math.abs(facing)) * size, size);
+          const turned = kind.isRound ? 1 : Math.max(0.25, Math.abs(facing));
+          pen.scale(side * turned * size, size);
           drawKind(pen, kind, stroke);
           pen.restore();
         }

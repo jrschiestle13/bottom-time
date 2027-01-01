@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { breathe, rise } from "./bubbles";
 import { dipScene } from "./dip";
 import { type Fish, groupOf, Passage, type Spot, swim, type Water, waterOf } from "./fish";
+import { surfacesOf } from "./floor";
 import { type Kind, kindsIn, SMALL } from "./kinds";
 import { Chances } from "./passing";
 import { Ripples } from "./ripples";
@@ -165,6 +166,54 @@ describe("fish", () => {
     expect(covered).toBe(0);
   });
 
+  /** Down, up to a part of the depth, and down again. */
+  const twice = (width: number, height: number, up: number) => (x: number) =>
+    x < 0 || x > width
+      ? 0
+      : height *
+        Math.min(1, (6 * Math.min(x, width - x)) / width) *
+        (1 - up * Math.exp(-(((x - width / 2) / (width / 10)) ** 2)));
+
+  it.each([
+    [390, 0.7],
+    [1280, 0.7],
+    [1280, 1],
+  ])("keep clear of the words on a dive with a hill, %i wide and %f high", (width, up) => {
+    const words = [
+      { x: width * 0.27, y: 90 },
+      { x: width * 0.73, y: 190 },
+    ];
+    const water = waterOf(width, twice(width, 300, up), words) as Water;
+    const random = chance();
+    let covered = 0;
+    for (let time = 0; time < 24; time++)
+      cross(groupOf([turtle, shark, jack][time % 3] as Kind, water, random), water, (fish) => {
+        const [long, high] = [fish.kind.long * fish.size, fish.kind.high * fish.size];
+        for (const word of words)
+          if (Math.abs(fish.x - word.x) < long / 2 + 12 && Math.abs(fish.y - word.y) < high / 2 + 2)
+            covered++;
+      });
+    expect(covered).toBe(0);
+  });
+
+  it("aren't held up by a pointer that rests somewhere", () => {
+    const random = chance();
+    const water = waterOf(1000, valley) as Water;
+    for (let time = 0; time < 150; time++) {
+      const school = groupOf([turtle, SMALL, shark][time % 3] as Kind, water, random);
+      const pointer = { x: 100 + random() * 800, y: random() * 200 };
+      for (let frame = 0; frame < 7200; frame++) swim(school, water, FRAME, pointer);
+      expect(school.every((fish) => hidden(fish))).toBe(true);
+    }
+  });
+
+  it("come from the side if there is nowhere to hide", () => {
+    // Shallow wherever it is looked at, and deep in between.
+    const comb = (x: number) => (x % 8 === 4 ? 300 : 70);
+    const school = groupOf(shark, waterOf(1000, comb) as Water, () => 0.99);
+    expect(school.every((fish) => hidden(fish))).toBe(true);
+  });
+
   it("aren't there without room for them", () => {
     expect(waterOf(1000, () => 40)).toBeUndefined();
     expect(waterOf(1000, (x) => (x > 400 && x < 480 ? 300 : 0))).toBeUndefined();
@@ -239,10 +288,39 @@ describe("the kinds seen on a dive", () => {
       [{ name: "Spotted eagle ray" }, { name: "Moray" }],
       ["ray", "eel"],
     ],
+    [
+      [{ name: "Manta" }, { name: "Two parrotfishes" }, { name: "Catshark" }],
+      ["manta", "parrotfish", "shark"],
+    ],
     [[{ name: "Hermit crab" }, { name: "Crayfish" }, { name: "Jackknife fish" }], []],
+    [[{ name: "Turtle grass" }, { name: "Shark nose goby" }, { name: "Jack-knifefish" }], []],
+    [[{ name: "Molly Miller", species: { taxonId: 2, latin: "Scartella cristata" } }], []],
     [undefined, []],
   ])("are told by name or species: %j", (wildlife, expected) => {
     expect(kindsIn(wildlife).map(({ name }) => name)).toEqual(expected);
+  });
+});
+
+describe("the surface of a profile", () => {
+  const shape = { end: 1000, deepest: 20 };
+
+  it("is as long as the readings, with a break at a gap, and knows its depth", () => {
+    const readings = { seconds: [0, 100, 200, 600, 700, 800], values: [0, 10, 0, 0, 20, 0] };
+    const surfaces = surfacesOf({ ...shape, readings })(500, 200);
+    expect(surfaces.map(({ from, to }) => [from, to])).toEqual([
+      [0, 100],
+      [300, 400],
+    ]);
+    expect([0, 25, 50, 200, 350].map((x) => surfaces[0]?.depthAt(x))).toEqual([0, 50, 100, 0, 200]);
+  });
+
+  it("leaves out what is too short to see", () => {
+    const seconds = Array.from(
+      { length: 2000 },
+      (_, index) => Math.floor(index / 2) * 200 + (index % 2),
+    );
+    const readings = { seconds, values: seconds.map(() => 10) };
+    expect(surfacesOf({ readings, end: 200_000, deepest: 20 })(500, 200)).toEqual([]);
   });
 });
 

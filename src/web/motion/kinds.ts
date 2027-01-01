@@ -19,6 +19,8 @@ export interface Kind {
   body: string;
   /** What beats, such as a flipper, and the height where it is joined on. */
   wing?: { path: string; joint: number };
+  /** Whether it looks the same from all sides, so that it has no need to turn. */
+  isRound?: boolean;
   /** Beats a second of its tail or wings. A fast one is never large. */
   beat: number;
   /** What doesn't keep one shape. Instead of the body. */
@@ -37,15 +39,6 @@ export const SMALL: Kind = {
   group: [1, 6],
   level: [0.2, 0.6],
   body: "M10 0C6 -5 -2 -4.6 -7 -.8L-12 -5L-10.5 0L-12 5L-7 .8C-2 4.6 6 5 10 0Z",
-};
-const OVAL: Kind = {
-  ...fish,
-  name: "parrotfish",
-  long: 50,
-  high: 21,
-  speed: 40,
-  group: [1, 3],
-  body: "M24 1C20 -7 11 -10 2 -10C-6 -11 -12 -8 -17 -3L-26 -9L-23 0L-26 9L-17 4C-11 8 -4 10 4 9C12 9 20 6 24 1Z",
 };
 
 /** An eel is a ribbon that bends. */
@@ -84,7 +77,7 @@ const jellyfish = (pen: Pen, stroke: number) => {
  */
 const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
   {
-    words: /\bsharks?\b|hammerhead|wobbegong/i,
+    words: /sharks?\b|hammerhead|wobbegong/i,
     latin:
       /^(Carchar|Triaenodon|Ginglymostoma|Nebrius|Sphyrna|Rhincodon|Galeocerdo|Stegostoma|Negaprion|Prionace|Scyliorhinus|Triakis|Heterodontus|Squatina|Orectolobus|Eucrossorhinus|Notorynchus|Alopias|Isurus|Cetorhinus)/i,
     kind: {
@@ -115,9 +108,25 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     },
   },
   {
-    words: /\b(mantas?|stingrays?|rays?|mobulas?|skates?)\b/i,
+    words: /\b(mantas?|mobulas?|devil ?rays?)\b/i,
+    latin: /^(Mobula|Manta)\b/i,
+    kind: {
+      name: "manta",
+      long: 86,
+      high: 64,
+      middle: [-3, 0],
+      speed: 34,
+      group: [1, 2],
+      level: [0.3, 0.65],
+      beat: 0.3,
+      body: "M34 1C26 -7 8 -8 -8 -4L-20 -1.5L-46 2L-20 3C-6 9 16 10 28 5L40 8L39 4Z",
+      wing: { path: "M24 0C18 -14 4 -27 -14 -32C-9 -20 -9 -9 -14 0Z", joint: 0 },
+    },
+  },
+  {
+    words: /\b(stingrays?|rays?|skates?)\b/i,
     latin:
-      /^(Mobula|Manta|Aetobatus|Dasyatis|Hypanus|Neotrygon|Taeniur|Urobatis|Urolophus|Rhinoptera|Myliobatis|Torpedo|Bathytoshia|Pateobatis|Himantura|Raja)/i,
+      /^(Aetobatus|Dasyatis|Hypanus|Neotrygon|Taeniur|Urobatis|Urolophus|Rhinoptera|Myliobatis|Torpedo|Bathytoshia|Pateobatis|Himantura|Raja)/i,
     kind: {
       name: "ray",
       long: 112,
@@ -223,6 +232,7 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     latin: /^(Aurelia|Cassiopea|Pelagia|Cyanea|Chrysaora|Mastigias|Rhizostoma|Cotylorhiza)\b/i,
     kind: {
       name: "jellyfish",
+      isRound: true,
       long: 32,
       high: 42,
       middle: [0, 4],
@@ -249,7 +259,7 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     },
   },
   {
-    words: /\b(barracudas?|needle ?fish|trumpet ?fish|cornet ?fish|wahoo)\b/i,
+    words: /\b(barracudas?|needle ?fish|trumpet ?fish|cornet ?fish|wahoo)(es)?\b/i,
     latin: /^(Sphyraena|Aulostomus|Fistularia|Tylosurus|Acanthocybium)\b/i,
     kind: {
       ...fish,
@@ -264,7 +274,7 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     },
   },
   {
-    words: /\blion ?fish\b/i,
+    words: /\blion ?fish(es)?\b/i,
     latin: /^(Pterois|Dendrochirus)\b/i,
     kind: {
       ...fish,
@@ -332,7 +342,7 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     },
   },
   {
-    words: /\b(groupers?|sea ?bass|cod|sweetlips|humphead|napoleon)\b/i,
+    words: /\b(groupers?|sea ?bass|(rock ?)?cod|sweetlips|humphead|napoleon)\b/i,
     latin:
       /^(Epinephelus|Mycteroperca|Cephalopholis|Cheilinus|Plectropomus|Plectorhinchus|Gadus)\b/i,
     kind: {
@@ -348,20 +358,33 @@ const SEEN: { words: RegExp; latin: RegExp; kind: Kind }[] = [
     },
   },
   {
-    words: /\b(parrot ?fish|trigger ?fish|surgeon ?fish|tangs?|sergeant|hogfish)\b/i,
-    latin: /^(Scar|Sparisoma|Chlorurus|Bolbometopon|Balist|Acanthurus|Zebrasoma|Naso|Odonus)/i,
-    kind: OVAL,
+    words: /\b(parrot ?fish|trigger ?fish|surgeon ?fish|tangs?|sergeant|hogfish)(es)?\b/i,
+    latin: /^(Scarus\b|Sparisoma|Chlorurus|Bolbometopon|Balist|Acanthurus|Zebrasoma|Naso|Odonus)/i,
+    kind: {
+      ...fish,
+      name: "parrotfish",
+      long: 50,
+      high: 21,
+      speed: 40,
+      group: [1, 3],
+      body: "M24 1C20 -7 11 -10 2 -10C-6 -11 -12 -8 -17 -3L-26 -9L-23 0L-26 9L-17 4C-11 8 -4 10 4 9C12 9 20 6 24 1Z",
+    },
   },
 ];
+
+/** What makes "turtle grass" or "shark nose goby" something else. */
+const OTHER =
+  /\b(crabs?|shrimps?|gob(y|ies)|blenn(y|ies)|grass(es)?|weeds?|eggs?|egg ?cases?|sponges?|corals?|anemones?|slugs?|nudibranchs?|suckers?|jack ?-?knife)/i;
 
 /** What was seen on a dive that can swim through its water, each kind once. */
 export function kindsIn(wildlife: Dive["wildlife"] = []): Kind[] {
   const kinds = wildlife.flatMap(({ name, species }) => {
-    // What the species is called counts for more than a diver's own word for it.
+    // What the species is called counts for more than a diver's own word for it. Few species are listed above, so for the
+    // others that word still tells.
     const latin = species?.latin;
     const found =
       (latin && SEEN.find((one) => one.latin.test(latin))) ||
-      SEEN.find(({ words }) => words.test(name));
+      (OTHER.test(name) ? undefined : SEEN.find(({ words }) => words.test(name)));
     return found ? found.kind : [];
   });
   return [...new Set(kinds)];

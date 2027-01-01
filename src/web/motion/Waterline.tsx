@@ -1,18 +1,11 @@
 import { type RefObject, useEffect, useRef } from "react";
+import type { Surface } from "./floor";
 import { Ripples } from "./ripples";
 import { play } from "./stage";
 import "./Waterline.css";
 
 /** How near the surface a pointer stirs it, in pixels. */
 const REACH = 90;
-
-/** A piece of surface. Pixels from the left of its box. */
-export interface Surface {
-  from: number;
-  to: number;
-  /** How deep the water under it is, where that isn't the same all along. */
-  depthAt?: (x: number) => number;
-}
 
 /** The tops of the columns in a box. */
 export function inColumns(box: HTMLElement, width: number): Surface[] {
@@ -25,7 +18,12 @@ export function inColumns(box: HTMLElement, width: number): Surface[] {
     if (isPouring && water.getAnimations()[0]?.effect?.getComputedTiming().progress === 0)
       return [];
     const spot = column.getBoundingClientRect();
-    return { from: Math.max(0, spot.left - left), to: Math.min(width, spot.right - left) };
+    const { height } = water.getBoundingClientRect();
+    return {
+      from: Math.max(0, spot.left - left),
+      to: Math.min(width, spot.right - left),
+      depthAt: () => height,
+    };
   });
 }
 
@@ -40,11 +38,11 @@ interface Props {
  * Makes the top of the water in a box swell, and ripple when touched. It lies over the water: a wave is water
  * above the line, and a trough is the page showing below it.
  */
-export function Waterline({ box: water, surfaces }: Props) {
+export function Waterline({ box: place, surfaces }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const [drawn, box] = [canvas.current, water.current];
+    const [drawn, box] = [canvas.current, place.current];
     if (!drawn || !box) return;
     const ripples = new Ripples();
     let [width, height] = [0, 0];
@@ -58,27 +56,27 @@ export function Waterline({ box: water, surfaces }: Props) {
         const line = height / 2;
         for (const { from, to, depthAt } of surfaces(box, width)) {
           if (to <= from) continue;
+          const floor = (x: number) => line + Math.min(line, depthAt(x));
+          // No higher or lower than the water is deep, so that it ends gently on a slope.
           const surface = (x: number) => {
-            // No higher or lower than the water is deep, so that it ends gently on a slope.
-            const most = Math.min(line - 1, depthAt?.(x) ?? line);
+            const most = Math.min(line - 1, depthAt(x));
             return line + Math.max(-most, Math.min(most, ripples.at(x)));
           };
-          const fill = (
-            name: string,
-            edge: number,
-            limit: (edge: number, height: number) => number,
-          ) => {
+          const points: number[] = [];
+          for (let x = from; x < to; x += 4) points.push(x);
+          points.push(to);
+          const fill = (name: string, top: (x: number) => number, foot: (x: number) => number) => {
             pen.beginPath();
-            pen.moveTo(from, edge);
-            for (let x = from; x < to; x += 4) pen.lineTo(x, limit(edge, surface(x)));
-            pen.lineTo(to, limit(edge, surface(to)));
-            pen.lineTo(to, edge);
+            for (const x of points) pen.lineTo(x, top(x));
+            for (const x of points.toReversed()) pen.lineTo(x, foot(x));
             pen.fillStyle = colour(name);
             pen.fill();
           };
-          // Together they cover the one pixel of the line itself.
-          fill("--air", line, (_, height) => Math.max(line + 1, height));
-          fill("--depth-0", line + 1, Math.min);
+          // First the page where the surface is lower than the line, and a pixel more, so that no seam shows between them.
+          // Then the water below the surface.
+          const justUnder = (x: number) => Math.max(line, Math.min(floor(x), surface(x) + 1));
+          fill("--air", () => line, justUnder);
+          fill("--depth-0", surface, floor);
         }
       },
     });
@@ -102,7 +100,7 @@ export function Waterline({ box: water, surfaces }: Props) {
       box.removeEventListener("pointerdown", stir);
       box.removeEventListener("pointerleave", leave);
     };
-  }, [water, surfaces]);
+  }, [place, surfaces]);
 
   return <canvas ref={canvas} className="waterline" />;
 }

@@ -13,7 +13,8 @@ import {
 import type { Readings, Series } from "../../core/source";
 import { format, formatNumber, formatValue, type Measure, unitFor } from "../../core/units";
 import { FishInWater } from "../motion/FishInWater";
-import { type Surface, Waterline } from "../motion/Waterline";
+import { surfacesOf } from "../motion/floor";
+import { Waterline } from "../motion/Waterline";
 import { useUnits } from "../units";
 import type { Moment } from "./Instruments";
 
@@ -63,15 +64,8 @@ export function Profile({
     [readings],
   );
   const surfaces = useMemo(() => {
-    const ends = runsOf(readings).map((run) => [run[0]?.[0] ?? 0, run.at(-1)?.[0] ?? 0] as const);
-    return ({ clientHeight }: HTMLElement, width: number): Surface[] => {
-      const across = width / (end || 1);
-      return ends.map(([first, last]) => ({
-        from: first * across,
-        to: last * across,
-        depthAt: (x) => ((valueAt(readings, x / across) ?? 0) / deepest) * clientHeight,
-      }));
-    };
+    const find = surfacesOf({ readings, end, deepest });
+    return ({ clientHeight }: HTMLElement, width: number) => find(width, clientHeight);
   }, [readings, end, deepest]);
   const depth = valueAt(readings, moment);
   const { symbol } = unitFor("depth", units);

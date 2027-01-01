@@ -31,6 +31,7 @@ place, and the globe must turn into a flat map as you zoom in.
 | Token | Dark | Light | Use |
 | --- | --- | --- | --- |
 | `--bg` | `#061a2b` | `#eef9f6` | Page |
+| `--air` | `--bg` of the page | the same | Above the water, also on the dark ground of a dive |
 | `--ink` | `#eefaf8` | `#06263c` | Text |
 | `--muted` | `#9fbecb` | `#456674` | Secondary text |
 | `--line` | `--ink` at 36% | `#06263c` | Rules |
