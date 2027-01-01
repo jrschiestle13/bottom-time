@@ -165,8 +165,8 @@ export class Crossing {
   private time = 0;
   private direction: 1 | -1;
   private height: number;
-  /** Kept from the start: the window of a phone grows and shrinks while it scrolls. */
-  private windowHeight = 0;
+  /** Kept until the width changes: the window of a phone grows and shrinks while it scrolls. */
+  private window = { width: 0, height: 0 };
   constructor(
     private visitor: Visitor,
     random: () => number = Math.random,
@@ -184,8 +184,8 @@ export class Crossing {
   }
 
   draw(pen: Pen, width: number, windowHeight: number) {
-    this.windowHeight ||= windowHeight;
-    const height = this.windowHeight;
+    if (this.window.width !== width) this.window = { width, height: windowHeight };
+    const { height } = this.window;
     const [part, tail] = SIZES[this.visitor];
     const size = part * Math.min(height, width * 1.1);
     const done = this.time / CROSSING;
