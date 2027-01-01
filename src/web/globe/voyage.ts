@@ -71,6 +71,8 @@ export function voyage(
     onMove: (position: Position) => void;
     onDone: () => void;
   },
+  /** More than 0 if it was on its way to somewhere else. */
+  alreadySeen = 0,
 ): Scene {
   const middle = (): Position => {
     const { lng, lat } = chart.getCenter();
@@ -80,7 +82,7 @@ export function voyage(
   const atFirst = distanceKm(middle(), goal);
   let [part, time, left, turned, width] = [0, 0, FADE, 1, 0];
   let facing = 0;
-  let seen = 0;
+  let seen = alreadySeen;
   let wake: { position: Position; age: number }[] = [];
   let isDone = false;
   /** From 0 to 1, by how far it is from the edge of the globe. */

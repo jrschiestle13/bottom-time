@@ -44,6 +44,7 @@ export function Boat({ map, route, onMove, onDone }: Props) {
           onMove: (position) => told.current.onMove(position),
           onDone: () => told.current.onDone(),
         },
+        Number(box.style.opacity),
       ),
     );
     return () => {

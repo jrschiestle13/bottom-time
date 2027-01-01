@@ -113,7 +113,7 @@ describe("a boat", () => {
     expect(way.at(1)).toEqual([-170, 10]);
   });
 
-  const sail = (isFlying: () => boolean, zoom = 1.5) => {
+  const sail = (isFlying: () => boolean, zoom = 1.5, alreadySeen = 0) => {
     let center: Position = [170, 0];
     const chart: Chart = {
       project: ([lon, lat]) => ({ x: lon, y: lat }),
@@ -122,7 +122,7 @@ describe("a boat", () => {
       isFlying,
     };
     const told = { show: vi.fn(), onMove: vi.fn(), onDone: vi.fn() };
-    const scene = voyage(way, chart, told);
+    const scene = voyage(way, chart, told, alreadySeen);
     scene.resize(1000, 800);
     return {
       ...told,
@@ -172,5 +172,14 @@ describe("a boat", () => {
     move([-170, 10]);
     run(1);
     for (const [[lon, lat]] of onMove.mock.calls) expect(Number.isFinite(lon + lat)).toBe(true);
+  });
+
+  it("comes into sight slowly, but stays there when it is sent elsewhere", () => {
+    const first = sail(() => true);
+    first.run(0.02);
+    expect(first.show.mock.lastCall?.[0]).toBeLessThan(0.2);
+    const redirected = sail(() => true, 1.5, 1);
+    redirected.run(0.02);
+    expect(redirected.show.mock.lastCall?.[0]).toBe(1);
   });
 });
