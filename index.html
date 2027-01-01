@@ -9,11 +9,19 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- With the login, which it is behind like everything else. -->
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
-    <!-- Before anything is drawn, so that the other theme never flashes by. src/web/theme.ts takes it from there. -->
+    <!-- Before anything is drawn, so that the other theme never flashes by. src/web/theme.ts does the same from then on. -->
     <script>
-      document.documentElement.dataset.theme =
-        localStorage.getItem("theme") ??
-        (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      {
+        const chosen = localStorage.getItem("theme");
+        const isDark = chosen
+          ? chosen === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        const theme = isDark ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        for (const bar of document.querySelectorAll("meta[name=theme-color]")) {
+          bar.media = bar.dataset.for === theme ? "all" : "not all";
+        }
+      }
     </script>
     <title>Bottom Time</title>
   </head>

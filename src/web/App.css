@@ -53,7 +53,7 @@
   }
 }
 
-/* So that everything fits on one line on the narrowest phones. */
+/* So that everything fits on one line on a phone. */
 @media (max-width: 410px) {
   .header,
   .header nav {

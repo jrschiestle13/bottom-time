@@ -157,6 +157,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   it. A solid frame in `--signal` is a certification, a dashed one a plan (with both, the solid one), and a line under the number, inside the square, says that it is this month. A month without dives is a small dot, and one
   with dives but no depth a dash.
 - **Theme switch:** a small window on the water, in the header of every page. Light is a day dive, dark a night dive.
+  When pressed, the sun sets, the moon comes up, and the diver turns around, swims across and turns on a torch. It takes about a second, and the
+  page itself changes at once.
 - **Progress to a goal:** a thin bar with an outline, filled in `--ink`, never in blue. The numbers are above it.
 - **Globe:** land in dots, places as solid pins. Zooming in, it becomes a map: satellite pictures, toned
   down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still
@@ -192,9 +194,6 @@ readers don't hear of what moves. They stop when out of sight.
   like the land, in `--ink` with a flag in `--signal`. It keeps to the sea, and fades as the dots do when the map comes close. There is no
   boat to a lake, unless it is close to the coast and not recorded as fresh water, and none to a place less than 400 km away. The map takes 6 s with it. It can be moved meanwhile,
   and then the boat goes on by itself.
-
-- **Day to night:** in the theme switch the sun sets, the moon comes up, and a diver swims across and turns on a torch. It takes
-  0.9 s. The page itself changes at once.
 
 ![The waterline on the dives page](design/motion-waterline.webp)
 ![Life in the water of a profile](design/motion-fish.webp)

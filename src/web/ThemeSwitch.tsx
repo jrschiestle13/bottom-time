@@ -23,10 +23,12 @@ export function ThemeSwitch() {
         />
         <path className="theme-rays" d="M41 17h4l-7 15h-6zM49 17h3l-1 15h-5z" />
         <g className="theme-diver">
-          <path className="theme-beam" d="M22 25L40 18.5v13z" />
-          <circle cx="17" cy="22.3" r="2.1" />
-          <path d="M15 21.2q-3-1-5.5.3L5.5 23 1.5 21.5l1.3 2.3L1.5 27 6 24.6l4-.1q3 .8 5-.3l1.5 1.3H21.5v-1.2H17.5z" />
-          <rect x="8.5" y="18.8" width="6" height="2.2" rx="1" />
+          <g className="theme-turn">
+            <path className="theme-beam" d="M22 25L42 17.8v14.4z" />
+            <circle cx="17" cy="22.3" r="2.1" />
+            <path d="M15 21.2q-3-1-5.5.3L5.5 23 1.5 21.5l1.3 2.3L1.5 27 6 24.6l4-.1q3 .8 5-.3l1.5 1.3H21.5v-1.2H17.5z" />
+            <rect x="8.5" y="18.8" width="6" height="2.2" rx="1" />
+          </g>
         </g>
       </svg>
     </button>

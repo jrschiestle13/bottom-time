@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 
 /** What was chosen in the app, on this device only. Nothing while it follows the device. `index.html` reads it too. */
 const KEY = "theme";
@@ -22,7 +22,9 @@ export function onThemeChange(listener: () => void): () => void {
 
 function show() {
   const chosen = localStorage.getItem(KEY);
-  const theme = chosen === "light" || chosen === "dark" ? chosen : ofDevice();
+  const theme = chosen ? (chosen === "dark" ? "dark" : "light") : ofDevice();
+  // The device may change while something else is chosen, and other things are stored too.
+  if (theme === document.documentElement.dataset.theme) return;
   document.documentElement.dataset.theme = theme;
   // The browser's own bar. There is one for each theme, and only one may count.
   for (const bar of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) {
