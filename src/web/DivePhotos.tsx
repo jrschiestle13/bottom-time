@@ -14,7 +14,7 @@ import { GooglePhotos } from "./GooglePhotos";
 import { messageOf, useLog } from "./log";
 import { PhotoAnimals } from "./PhotoAnimals";
 import { type Choice, PICTURES, prepare } from "./pictures";
-import { andSay, useTurns } from "./turns";
+import { andSay, stoppedAt, useTurns } from "./turns";
 import { useUnits } from "./units";
 
 interface Shown {
@@ -25,7 +25,7 @@ interface Shown {
   placed?: Placed[];
 }
 
-/** The photos of a dive, and adding more. Not there if there are none and nowhere to keep any. */
+/** The photos of a dive, adding more, and its album elsewhere. Not there if there are none and nowhere to keep any. */
 export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & { dive: Dive }) {
   const { photos: all, canKeepPhotos, addPhoto } = useLog();
   const photos = photosOf(dive, all);
@@ -42,17 +42,19 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
     };
   }, [setUnsaved]);
 
-  const add = async (files: Choice[], hasWaited: boolean) => {
-    if (!hasWaited) setMessage(undefined);
+  const add = async (files: Choice[], adds: boolean) => {
+    if (!adds) setMessage(undefined);
     setUnsaved("Leave while photos are being added? Those not reached yet won't be.");
     const [already, unread]: [string[], string[]] = [[], []];
     const missing: string[] = [];
     const known = new Set(all.map(({ id }) => id));
     let added = 0;
+    let at: Choice | undefined;
     let stopped: string | undefined;
     try {
       for (const [index, file] of files.entries()) {
         if (!isHere.current) return;
+        at = file;
         setProgress(`Adding ${index + 1} of ${files.length}…`);
         const ready =
           file.id && known.has(file.id)
@@ -71,7 +73,7 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
         }
       }
     } catch (error) {
-      stopped = `${messageOf(error)} Choose them again to add the rest.`;
+      stopped = at && stoppedAt(at, error);
     }
     if (!isHere.current) return;
     setMessage(
@@ -89,18 +91,34 @@ export function DivePhotos({ dive, setUnsaved, ...shown }: PageProps & Shown & {
   };
 
   const choose = useTurns(busy, add);
-  if (!canKeepPhotos && photos.length === 0) return null;
+  const { albumLink } = dive;
+  if (!canKeepPhotos && photos.length === 0 && !albumLink) return null;
 
   return (
     <section className="photos">
       <h2>Photos</h2>
       <Grid photos={photos} {...shown} />
-      {canKeepPhotos && (
+      {(canKeepPhotos || albumLink) && (
         <div className="photos-add">
-          <PhotoChooser busy={busy} onChoose={choose}>
-            Add photos
-          </PhotoChooser>
-          <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
+          {canKeepPhotos && (
+            <>
+              <PhotoChooser busy={busy} onChoose={choose}>
+                Add photos
+              </PhotoChooser>
+              <GooglePhotos busy={busy} say={setMessage} onChoose={choose} />
+            </>
+          )}
+          {albumLink && (
+            <a
+              href={albumLink}
+              target="_blank"
+              rel="noreferrer"
+              className="button button-out"
+              aria-label="Open the album in a new tab"
+            >
+              Open the album <span aria-hidden="true">↗</span>
+            </a>
+          )}
           <p role="status">{progress ?? message}</p>
         </div>
       )}

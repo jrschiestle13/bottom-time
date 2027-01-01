@@ -14,7 +14,7 @@ import { LoadProblem } from "./LoadProblem";
 import { messageOf, useLog } from "./log";
 import "./PhotosPage.css";
 import type { Choice, Ready } from "./pictures";
-import { andSay, useTurns } from "./turns";
+import { andSay, stoppedAt, useTurns } from "./turns";
 
 /** Every photo in the log, under its dive, and adding many at once. */
 export function PhotosPage({ setUnsaved }: PageProps) {
@@ -139,8 +139,8 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
     setChosen((all) => all.map(withoutPick));
   };
 
-  const choose = async (files: Choice[], hasWaited: boolean) => {
-    if (!hasWaited) setMessage(undefined);
+  const choose = async (files: Choice[], adds: boolean) => {
+    if (!adds) setMessage(undefined);
     const known = new Set(
       [...photos, ...chosen.map(({ ready }) => ready.photo)].map(({ id }) => id),
     );
@@ -164,7 +164,7 @@ function AddPhotos({ dives, setUnsaved }: PageProps & { dives: Dive[] }) {
           continue;
         }
         // Such as no connection, so the next one can't be fetched either.
-        if (error instanceof ApiError) stopped = `${error.message} Choose it and the rest again.`;
+        if (error instanceof ApiError) stopped = stoppedAt(file, error);
       }
       if (!isHere.current) return;
       if (stopped) break;

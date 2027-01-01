@@ -18,12 +18,12 @@ export type SavedDive = z.infer<typeof savedDiveSchema>;
 
 const FORMAT = "bottom-time-backup";
 /** 2 since `removedFromTanks`, 3 since safety stops, 4 since training, 5 since places with names of
- * the diver's own, 6 since certifications, plans and goals. Everything in the earlier ones still reads as it is. */
-const VERSION = 6;
+ * the diver's own, 6 since certifications, plans and goals, 7 since a link to an album. Everything in the earlier ones still reads as it is. */
+const VERSION = 7;
 
 const backupSchema = z.strictObject({
   format: z.literal(FORMAT),
-  version: z.literal([1, 2, 3, 4, 5, VERSION]),
+  version: z.literal([1, 2, 3, 4, 5, 6, VERSION]),
   exportedAt: z.string(),
   dives: z.array(savedDiveSchema),
   placeGroups: placeGroupsSchema.optional(),

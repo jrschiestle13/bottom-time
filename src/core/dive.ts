@@ -5,6 +5,8 @@ import type { StoredDive } from "./source";
 export const waterTemperature = z.number().min(-5).max(60);
 
 const text = z.string().trim().min(1);
+/** Only a web page, since a link could also run something. */
+export const webPage = z.url({ protocol: /^https?$/ }).max(2000);
 export const pressure = z.number().min(0).max(400);
 
 export const tankSchema = z.strictObject({
@@ -95,6 +97,10 @@ export const diveFieldsSchema = z.strictObject({
   diveCenter: text.optional(),
   /** The name is the diver's own words, and stays that way when a species is chosen. */
   wildlife: z.array(z.strictObject({ name: text, species: speciesSchema.optional() })).optional(),
+
+  /** Where its photos are, such as an album in Google Photos. Only ever opened. */
+  // Some browsers take a name with a space for an address.
+  albumLink: webPage.regex(/^\S+$/).optional(),
 
   rating: z.number().int().min(1).max(5).optional(),
   notes: text.optional(),

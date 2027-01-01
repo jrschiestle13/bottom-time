@@ -496,6 +496,10 @@ function DiveForm({ dive, initial, status, trip, setUnsaved, onSave, onDelete }:
           {number("avgDepthMeters", "Average depth")}
           {number("latitude", "Latitude", "South is negative")}
           {number("longitude", "Longitude", "West is negative")}
+          {text("albumLink", "Photo album", {
+            className: "field-wide",
+            hint: "The link to an album, such as one in Google Photos",
+          })}
         </Group>
       </details>
 

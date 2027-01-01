@@ -1,4 +1,4 @@
-import { NO_SUCH_DAY, readDate } from "./draft";
+import { NO_SUCH_DAY, readDate, WHOLE_ADDRESS, withHttps } from "./draft";
 import { type TrainingEntry, trainingSchema } from "./training";
 
 const PLAIN = [
@@ -61,7 +61,7 @@ function stepsOf(typed: string, before: Steps = []): Steps {
 const TOO_MANY = "Use at most 100 lines, of at most 200 characters.";
 
 const EXPLAINED: Errors = {
-  link: "Use a whole address, such as https://www.example.com.",
+  link: WHOLE_ADDRESS,
   day: NO_SUCH_DAY,
   todo: TOO_MANY,
   classwork: TOO_MANY,
@@ -79,9 +79,7 @@ export function toEntry(
   for (const key of PLAIN) if (texts[key].trim()) entry[key] = texts[key].trim();
   for (const key of NUMBERS) if (texts[key].trim()) entry[key] = Number(texts[key].trim());
   if (date) entry.date = date;
-  if (typeof entry.link === "string" && !entry.link.includes(":")) {
-    entry.link = `https://${entry.link}`;
-  }
+  if (texts.link.trim()) entry.link = withHttps(texts.link.trim());
   if (isDry) entry.isDry = true;
   const toDo = stepsOf(texts.todo, todo);
   if (toDo) entry.todo = toDo;

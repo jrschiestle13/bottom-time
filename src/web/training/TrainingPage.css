@@ -223,10 +223,6 @@ a.training-name {
   gap: var(--space-2);
 }
 
-.training-out {
-  gap: 0.3em;
-}
-
 .training-steps {
   display: grid;
   gap: var(--space-4);

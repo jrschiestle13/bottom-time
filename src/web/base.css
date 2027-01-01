@@ -46,6 +46,11 @@ a {
   cursor: pointer;
 }
 
+/* Leads out of the app, with an arrow after the words. */
+.button-out {
+  gap: 0.3em;
+}
+
 .button-main {
   border-color: var(--signal);
   background: var(--signal);

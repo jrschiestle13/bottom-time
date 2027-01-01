@@ -16,7 +16,7 @@ export function GooglePhotos({
   /** Changes the page's message. */
   say: Dispatch<SetStateAction<string | undefined>>;
   /** Ends once these photos aren't needed from Google any more. */
-  onChoose: (photos: Choice[]) => Promise<void>;
+  onChoose: (photos: Choice[], adds: boolean) => Promise<void>;
 }) {
   const { googleClient } = useLog();
   const waiting = useRef<AbortController>(undefined);
@@ -38,7 +38,7 @@ export function GooglePhotos({
       }
       setIsWaiting(false);
       dropHint();
-      if (photos.length > 0) await onChoose(photos);
+      if (photos.length > 0) await onChoose(photos, true);
       forget();
     } catch (error) {
       if (mine.signal.aborted) return;

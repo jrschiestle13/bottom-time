@@ -108,6 +108,7 @@ export function allFacts(dive: DiveFields, units: UnitSystem, numberTanks: boole
       ["Coldest", show(dive.minWaterTempCelsius, "temperature")],
       ["Seen", dive.wildlife?.map(({ name }) => name).join(", ")],
       ["Notes", dive.notes],
+      ["Photo album", dive.albumLink],
     ]),
     ...sectionsOf(dive, units, numberTanks).flatMap(([, rows]) => rows),
   ];
