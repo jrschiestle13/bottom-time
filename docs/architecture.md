@@ -1,6 +1,7 @@
 # Architecture
 
-Status: **agreed** December 2026. Hosting is Cloudflare, without paid storage for now.
+Status: **agreed** December 2026, and how it is built today. Hosting is Cloudflare, within what it gives for free. Only storage for
+photos could cost money, so the app has [a limit of its own](#photos) for that, below the free amount.
 
 ## Stack
 
@@ -42,7 +43,7 @@ The files of the app itself are public anyway, being in this repository.
 
 One Worker serves the app and a small API, D1 (SQLite) stores dives, and Cloudflare Access puts a login
 in front of everything. Original import files are compressed and kept in D1 too, split across rows if
-one passes the 2 MB row limit. Photos go in R2, where the account has it: see [Photos](#photos).
+one passes the 2 MB row limit. Photos go in R2, Cloudflare's storage for files, where the account has it: see [Photos](#photos).
 
 A server is worth having because the log must be reachable from both a computer and a phone, and
 must survive a cleared browser.
@@ -55,13 +56,13 @@ must survive a cleared browser.
 
 ### Free limits that matter
 
-From Cloudflare's documentation, December 2026:
+From Cloudflare's documentation, January 2027:
 
 | Part | Free | For this app |
 | --- | --- | --- |
 | Workers | 100,000 requests a day, 10 ms of processing each | Plenty. Parse files in the browser, not the Worker |
 | D1 | 500 MB per database, 2 MB per row, 7 days of restore points | Compress time series. Keep our own backups |
-| R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month | The only part that can cost money |
+| R2 | 10 GB, no charge for downloads, then $0.0185 per GB a month (for R2 from before 2027, $0.015 until 15 March 2027) | The only part that can cost money |
 | Access | Up to 50 people | One needed. Asks for payment details even for the free plan, without charging them |
 
 ### Photos
@@ -103,7 +104,7 @@ updates on merge.
 
 An installable web app (PWA). On Android an installed PWA appears in the system share sheet and accepts
 files, so the flow is: Suunto app → share the dive's JSON → Bottom Time. That may be all the phone app
-that's needed. If not, the same code can be wrapped for Android. Not yet tried on a phone.
+that's needed. If not, the same code can be wrapped for Android. Sharing from the real Suunto app hasn't been tried yet.
 
 - **The service worker** (`src/web/worker.ts`) is our own and small, and only an installed app has one. `tools/service-worker.ts` builds it with the
   list of the app's files. Pages come from the network first, so that the login can ask, and from the
@@ -224,7 +225,7 @@ an import can be previewed before anything is saved.
 - **Looking up a species** sends what is in the search field to `api.inaturalist.org`, and the app's address
   with it (as `Origin`). That happens only when the button is pressed.
 - **Reference photos come from iNaturalist's store at Amazon** (`inaturalist-open-data.s3.amazonaws.com`)
-  each time they are shown, until there is somewhere to keep copies. So Amazon can tell which species
+  each time they are shown. The app keeps no copies, since not every copy of it has storage for photos. So Amazon can tell which species
   someone looks at, but nothing about the dives.
 
 ## This repository uses SHA-256
