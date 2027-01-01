@@ -20,7 +20,7 @@
   position: relative;
   height: var(--height);
   /* A pixel over the water on its left, if there is any, so that the page doesn't shine through between them. */
-  margin-left: clamp(-1px, -1px * var(--left, 0), 0px);
+  margin-left: clamp(-1px, -1000px * var(--left, 0), 0px);
   /* Where it is deeper than the water beside it, its corner is round. */
   border-radius: 0 0 clamp(0px, var(--step-right), var(--round-box))
     clamp(0px, var(--step-left), var(--round-box));
@@ -33,7 +33,8 @@
   content: "";
   position: absolute;
   top: 0;
-  width: var(--curve);
+  /* The curve and the pixel that it shares with the deeper water. Nothing without a curve. */
+  width: min(1000 * var(--curve), var(--curve) + 1px);
   height: calc(100% + var(--curve));
   background: inherit;
   /* A pixel higher than the curve, so that there is no seam. */
