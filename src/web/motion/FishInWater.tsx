@@ -1,7 +1,16 @@
 import { useEffect, useRef } from "react";
 import { runsOf, valueAt } from "../../core/profile";
 import type { Readings } from "../../core/source";
-import { ANGELFISH, type Fish, SMALL_FISH, schoolIn, swim, type Water, waterOf } from "./fish";
+import {
+  ANGELFISH,
+  type Fish,
+  SMALL_FISH,
+  type Spot,
+  schoolIn,
+  swim,
+  type Water,
+  waterOf,
+} from "./fish";
 import { play } from "./stage";
 import "./FishInWater.css";
 
@@ -11,12 +20,17 @@ interface Props {
   end: number;
   /** The depth at the bottom of the box. */
   deepest: number;
+  /** What is written on the water, by the moment and the depth just under its middle. */
+  words: { spot: number | undefined; meters: number }[];
   /** Whether the large one is an angelfish. */
   hasAngelfish: boolean;
 }
 
+/** Half the height of a line of small text. */
+const HALF_LINE = 10;
+
 /** A few fish that live in the water of a depth profile. Fills the box it is in, and shies from a pointer there. */
-export function FishInWater({ readings, end, deepest, hasAngelfish }: Props) {
+export function FishInWater({ readings, end, deepest, words, hasAngelfish }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -27,12 +41,17 @@ export function FishInWater({ readings, end, deepest, hasAngelfish }: Props) {
     let edge: Path2D;
     let [small, large]: Path2D[] = [];
     let time = 0;
-    let pointer: { x: number; y: number } | undefined;
+    let pointer: Spot | undefined;
     const stop = play(canvas.current, {
       resize(width, height) {
         water = waterOf(
           width,
           (x) => ((valueAt(readings, (x / width) * end) ?? 0) / deepest) * height,
+          words.flatMap(({ spot, meters }) =>
+            spot === undefined
+              ? []
+              : { x: (spot / end) * width, y: (meters / deepest) * height - HALF_LINE },
+          ),
         );
         school = water ? schoolIn(water) : [];
         small = new Path2D(SMALL_FISH);
@@ -90,7 +109,7 @@ export function FishInWater({ readings, end, deepest, hasAngelfish }: Props) {
       stop();
       for (const [name, heard] of events) box.removeEventListener(name, heard);
     };
-  }, [readings, end, deepest, hasAngelfish]);
+  }, [readings, end, deepest, words, hasAngelfish]);
 
   return <canvas ref={canvas} className="fish-in-water" />;
 }

@@ -305,6 +305,17 @@ vi.mock("./globe/map", () => ({
 }));
 
 describe("training dives", () => {
+  it("pour down when the page opens, and not again after a search that finds nothing", async () => {
+    const user = open("/dives");
+    const search = await screen.findByLabelText("Search your dives");
+    expect(document.querySelector(".columns-pouring")).not.toBeNull();
+    await user.type(search, "zzz");
+    await screen.findByText("No dives match.");
+    await user.clear(search);
+    expect(document.querySelector(".columns")).not.toBeNull();
+    expect(document.querySelector(".columns-pouring")).toBeNull();
+  });
+
   it("marks one in the form, and shows only those in the list", async () => {
     const user = open("/dives/reef/edit");
     expect(screen.queryByRole("button", { name: "Training" })).toBeNull();

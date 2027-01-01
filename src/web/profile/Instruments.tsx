@@ -7,6 +7,7 @@ import { format, type Measure } from "../../core/units";
 import { fetchSeries, mayHaveSeries, Unreachable, withReadings } from "../api";
 import { TryAgain } from "../LoadProblem";
 import { messageOf, useLog } from "../log";
+import { hasAngelfishIn } from "../motion/fish";
 import { useUnits } from "../units";
 import "./Instruments.css";
 import { PhotoStrip } from "./PhotoStrip";
@@ -110,7 +111,7 @@ export function Instruments({
   }
   if (series === null) return null;
   if (!series?.depthMeters) return <Blank dive={dive} hasPhotos={shared.photos.length > 0} />;
-  const hasAngelfish = (dive.wildlife ?? []).some(({ name }) => /angelfish/i.test(name));
+  const hasAngelfish = hasAngelfishIn(dive.wildlife);
   return (
     <Loaded series={series} depth={series.depthMeters} hasAngelfish={hasAngelfish} {...shared} />
   );

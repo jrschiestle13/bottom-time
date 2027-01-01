@@ -104,6 +104,11 @@
   from {
     clip-path: inset(0 0 100%);
   }
+
+  /* Written out, because there is no way from a part to no clipping at all. */
+  to {
+    clip-path: inset(0);
+  }
 }
 
 @keyframes sink {

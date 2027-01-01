@@ -157,7 +157,7 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
   down, with `--depth-4` (light: `--depth-2`) over the sea so that it is the app's water and reefs still
   show. Where the pictures go soft, the coast, piers and roads are drawn over them.
 
-These are the nautical part, with the few living things under [Motion](#motion), and they are enough. No anchors,
+These are the nautical part, with what moves under [Motion](#motion), and they are enough. No anchors,
 ropes, ship's wheels, waves that aren't the surface of a dive, cartoon fish or "Ahoy".
 
 ## Motion
@@ -165,13 +165,15 @@ ropes, ship's wheels, waves that aren't the surface of a dive, cartoon fish or "
 Slow and slight, like something under water: `--drift` (400 ms, easing out). Anything following a finger
 moves at once. All of it is off when reduced motion is requested.
 
-The owner chose these in January 2027, from options seen in motion. Nothing waits for them, they never take a press, and screen
+The owner chose these in January 2027, from options seen in motion. No page waits for them, they never take a press, and screen
 readers don't hear of them. They stop when out of sight.
 
 - **Waterline:** on the dives page the columns pour down from the surface once, when the page opens. Then the surface
-  swells by a few pixels, and ripples where it is touched.
+  swells by a few pixels, and ripples where it is touched. Pouring takes 1.1 s for each column, one shortly after the other. The
+  list below has the same depths at once.
 - **Life in the water:** six to eight fish in the water of a profile, one of them larger. Plain silhouettes in
-  `--on-shallow`, seen through. They shy from a pointer. The larger one is an angelfish if the dive has one under Seen.
+  `--on-shallow`, seen through. They shy from a pointer, and swim around the
+  depths written on the water. The larger one is an angelfish if the dive has one under Seen.
 
 ![The waterline on the dives page](design/motion-waterline.webp)
 ![Life in the water of a profile](design/motion-fish.webp)

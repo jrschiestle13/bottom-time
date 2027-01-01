@@ -28,12 +28,21 @@ export function Waterline({ columns }: { columns: RefObject<HTMLElement | null> 
         const line = height / 2;
         const surface = (x: number) => line + Math.max(1 - line, Math.min(line - 1, ripples.at(x)));
         const { left } = box.getBoundingClientRect();
+        const isPouring = box.classList.contains("columns-pouring");
         for (const column of box.children) {
-          if (!column.querySelector(".water-column")) continue;
+          const water = column.querySelector(".water-column");
+          if (!water?.clientHeight) continue;
+          // It hasn't started to come down yet, so there is no surface either.
+          if (isPouring && water.getAnimations()[0]?.effect?.getComputedTiming().progress === 0)
+            continue;
           const spot = column.getBoundingClientRect();
           const [from, to] = [Math.max(0, spot.left - left), Math.min(width, spot.right - left)];
           if (to <= from) continue;
-          const fill = (name: string, edge: number, limit: (...heights: number[]) => number) => {
+          const fill = (
+            name: string,
+            edge: number,
+            limit: (edge: number, height: number) => number,
+          ) => {
             pen.beginPath();
             pen.moveTo(from, edge);
             for (let x = from; x < to; x += 4) pen.lineTo(x, limit(edge, surface(x)));
@@ -42,9 +51,9 @@ export function Waterline({ columns }: { columns: RefObject<HTMLElement | null> 
             pen.fillStyle = colour(name);
             pen.fill();
           };
-          // One pixel over the line, which would show between the wave and the water under it.
+          // Together they cover the one pixel of the line itself.
+          fill("--bg", line, (_, height) => Math.max(line + 1, height));
           fill("--depth-0", line + 1, Math.min);
-          fill("--bg", line, Math.max);
         }
       },
     });

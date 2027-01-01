@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { schoolIn, swim, type Water, waterOf } from "./fish";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasAngelfishIn, schoolIn, swim, type Water, waterOf } from "./fish";
 import { Ripples } from "./ripples";
+import { play, type Scene } from "./stage";
 
 /** The same "chance" every time. */
 const chance = () => {
@@ -94,6 +95,21 @@ describe("fish", () => {
     for (const { x, y } of school) expect(Math.hypot(x - 500, y - 110)).toBeGreaterThan(35);
   });
 
+  it("swim around what is written on the water", () => {
+    const words = [
+      { x: 500, y: 110 },
+      { x: 420, y: 210 },
+    ];
+    const water = waterOf(1000, () => 300, words) as Water;
+    const school = schoolIn(water, chance());
+    for (let frame = 0; frame < 7200; frame++) {
+      swim(school, water, frame * FRAME, FRAME);
+      for (const { x, y } of school)
+        for (const word of words)
+          expect(Math.abs(x - word.x) < 26 && Math.abs(y - word.y) < 13).toBe(false);
+    }
+  });
+
   it("aren't there without room for them", () => {
     expect(waterOf(1000, () => 40)).toBeUndefined();
     expect(waterOf(1000, (x) => (x > 400 && x < 480 ? 300 : 0))).toBeUndefined();
@@ -103,5 +119,105 @@ describe("fish", () => {
     const [narrow, wide] = [390, 1280].map((width) => schoolIn(waterOf(width, () => 300) as Water));
     expect([narrow?.length, wide?.length]).toEqual([6, 8]);
     expect(wide?.filter(({ isLarge }) => isLarge)).toHaveLength(1);
+  });
+});
+
+describe("the large fish", () => {
+  it.each([
+    [[{ name: "French angelfish" }], true],
+    [[{ name: "Turtle" }, { name: "two Angel Fish" }], true],
+    [[{ name: "Queen", species: { taxonId: 1, latin: "Holacanthus ciliaris" } }], true],
+    [[{ name: "Angel shark" }], false],
+    [undefined, false],
+  ])("is an angelfish only if one was seen: %j", (wildlife, expected) => {
+    expect(hasAngelfishIn(wildlife)).toBe(expected);
+  });
+});
+
+describe("a scene", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** A stand-in for a browser that only draws when told to. */
+  const open = (isStill = false) => {
+    let frame: ((now: number) => void) | undefined;
+    let show = (_: boolean) => {};
+    let heard = () => {};
+    const still = {
+      matches: isStill,
+      addEventListener: (_: string, listener: () => void) => {
+        heard = listener;
+      },
+      removeEventListener: () => {},
+    };
+    const pen = { clearRect() {}, save() {}, restore() {}, scale() {} };
+    const canvas = { clientWidth: 100, clientHeight: 50, getContext: () => pen };
+    vi.stubGlobal("devicePixelRatio", 1);
+    vi.stubGlobal("matchMedia", () => still);
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "" }));
+    vi.stubGlobal("requestAnimationFrame", (next: typeof frame) => {
+      frame = next;
+      return 1;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {
+      frame = undefined;
+    });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe: () => void;
+        disconnect() {}
+        constructor(resized: () => void) {
+          this.observe = resized;
+        }
+      },
+    );
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(listener: (entries: { isIntersecting: boolean }[]) => void) {
+          show = (isIntersecting) => listener([{ isIntersecting }]);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const scene = { resize: vi.fn(), step: vi.fn(), draw: vi.fn() } satisfies Scene;
+    const stop = play(canvas as unknown as HTMLCanvasElement, scene);
+    return {
+      scene,
+      stop,
+      show: (isInView: boolean) => show(isInView),
+      setStill: (matches: boolean) => {
+        still.matches = matches;
+        heard();
+      },
+      isPlaying: () => frame !== undefined,
+      next: (now: number) => frame?.(now),
+    };
+  };
+
+  it("plays only while it is in view", () => {
+    const { show, isPlaying, next, scene, stop } = open();
+    expect(isPlaying()).toBe(false);
+    show(true);
+    next(performance.now() + 5000);
+    expect(scene.draw).toHaveBeenCalledOnce();
+    // No jump, however long the wait was.
+    expect(scene.step.mock.calls[0]?.[0]).toBeLessThan(0.05);
+    show(false);
+    expect(isPlaying()).toBe(false);
+    show(true);
+    stop();
+    expect(isPlaying()).toBe(false);
+  });
+
+  it("keeps still where reduced motion is asked for, also later", () => {
+    const { show, isPlaying, setStill } = open(true);
+    show(true);
+    expect(isPlaying()).toBe(false);
+    setStill(false);
+    expect(isPlaying()).toBe(true);
+    setStill(true);
+    expect(isPlaying()).toBe(false);
   });
 });

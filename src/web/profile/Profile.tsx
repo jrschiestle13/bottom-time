@@ -87,7 +87,13 @@ export function Profile({
           ))}
         </g>
       </svg>
-      <FishInWater readings={readings} end={end} deepest={deepest} hasAngelfish={hasAngelfish} />
+      <FishInWater
+        readings={readings}
+        end={end}
+        deepest={deepest}
+        words={marks}
+        hasAngelfish={hasAngelfish}
+      />
       {marks.map(
         ({ meters, spot }) =>
           spot !== undefined && (

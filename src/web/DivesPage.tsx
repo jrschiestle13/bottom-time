@@ -1,4 +1,12 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
@@ -27,6 +35,7 @@ export function DivesPage() {
   const place = params.get("place") ?? undefined;
   const purpose = params.get("for") ?? undefined;
 
+  const hasPoured = useRef(false);
   const nameOf = useMemo(() => placeNamer(dives ?? [], groups), [dives, groups]);
   const all = oldestFirst(dives ?? []);
   const shown = search(all, query, nameOf).filter(
@@ -136,7 +145,7 @@ export function DivesPage() {
       )}
       {shown.length > 0 && (
         <>
-          <Columns dives={shown} />
+          <Columns dives={shown} hasPoured={hasPoured} />
           <TotalsLine dives={shown} />
           <ul className="rows">
             {shown.toReversed().map((dive) => (
@@ -164,13 +173,13 @@ const SCALE_METERS = 30;
 const POURED_MS = 4000;
 
 /** Every dive hanging from the surface. The list below says the same, so this is hidden from readers. */
-function Columns({ dives }: { dives: Dive[] }) {
+function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boolean> }) {
   const [units] = useUnits();
   const box = useRef<HTMLDivElement>(null);
   const deepest = Math.max(SCALE_METERS, ...dives.map((dive) => dive.maxDepthMeters ?? 0));
 
   /** The first column in view while they pour down, one after the other. Nothing once they have. */
-  const [pouringFrom, setPouringFrom] = useState<number | undefined>(0);
+  const [pouringFrom, setPouringFrom] = useState(hasPoured.current ? undefined : 0);
 
   // Start at the newest, like the list.
   useLayoutEffect(() => {
@@ -185,9 +194,10 @@ function Columns({ dives }: { dives: Dive[] }) {
   }, [dives.length]);
   // Only when the page opens, not while searching.
   useEffect(() => {
+    hasPoured.current = true;
     const done = setTimeout(() => setPouringFrom(undefined), POURED_MS);
     return () => clearTimeout(done);
-  }, []);
+  }, [hasPoured]);
 
   return (
     <div className="surface" aria-hidden="true">
