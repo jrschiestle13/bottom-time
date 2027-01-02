@@ -252,6 +252,30 @@ describe("the theme", () => {
     expect(shown()).toBe("light");
   });
 
+  it("does nothing when another button, or a drag from elsewhere, is let go over it", () => {
+    open("/dives");
+    const night = screen.getByRole("switch", { name: "Dark mode" });
+    night.setPointerCapture = () => {};
+    // A press that wasn't quite steady.
+    fireEvent.pointerDown(night, { clientX: 10 });
+    fireEvent.pointerMove(night, { clientX: 18 });
+    fireEvent.pointerUp(night, { clientX: 18 });
+    fireEvent.click(night, { detail: 1 });
+    expect(shown()).toBe("dark");
+    fireEvent.pointerDown(night, { clientX: 18, button: 2 });
+    fireEvent.pointerUp(night, { clientX: 18, button: 2 });
+    expect(shown()).toBe("dark");
+    fireEvent.pointerUp(night, { clientX: 18 });
+    expect(shown()).toBe("dark");
+  });
+
+  it("slides while the text around it is selected", () => {
+    open("/dives");
+    const night = screen.getByRole("switch", { name: "Dark mode" });
+    // False once the browser may not drag the selection.
+    expect(fireEvent.dragStart(night)).toBe(false);
+  });
+
   it("follows the device again once both are the same", async () => {
     const user = open("/dives");
     const night = screen.getByRole("switch", { name: "Dark mode" });
