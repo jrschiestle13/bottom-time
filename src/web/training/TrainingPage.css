@@ -389,6 +389,12 @@ a.training-name {
   padding: var(--space-2) var(--space-2) 0 var(--gutter);
 }
 
+/* Unlike `anywhere`, this makes the column as wide as the longest word, so that only a word longer than the limit breaks. */
+.training-dive > .training-name {
+  max-width: 320px;
+  overflow-wrap: break-word;
+}
+
 .training-dive > :last-child {
   color: var(--muted);
 }
