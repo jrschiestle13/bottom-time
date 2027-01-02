@@ -56,8 +56,13 @@ export function GlobePage({ setUnsaved }: PageProps) {
   const [params, setParams] = useSearchParams();
   const [, navigate] = useLocation();
   const leave = useReturn();
-  /** In the address, so that a phone's back button makes it smaller instead of leaving. */
-  const large = params.get("map") === "large";
+  const [hasMap, setHasMap] = useState(true);
+  /**
+   * In the address, so that a phone's back button makes it smaller instead of leaving. Without a map or dives to show in
+   * it, the page stays as it is, because a large map hides everything else.
+   */
+  const large =
+    params.get("map") === "large" && hasMap && (dives !== undefined || !(problem || isLoggedOut));
   const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
   /** Whether the place is being named. In the address, so that leaving it is asked about like leaving a page. */
   const isEditing = params.has("edit");
@@ -268,7 +273,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
       </div>
       {(dives || !problem) && (
         <div className="globe-box" ref={box}>
-          <NoMap>
+          <NoMap onFail={() => setHasMap(false)}>
             <Suspense>
               {dives && (
                 <Globe

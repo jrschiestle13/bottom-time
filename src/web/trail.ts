@@ -97,9 +97,10 @@ interface TrailProps {
 export function Trail({ mayLeave }: TrailProps) {
   const [path] = useLocation();
   const search = useSearch();
-  const { dives, training } = useLog();
+  const { dives, training, copyFrom } = useLog();
   isGone = (page) => {
-    if (!dives) return false;
+    // A copy may only be too old to have it.
+    if (!dives || copyFrom) return false;
     const [, kind, id = ""] = pathOf(page).split("/");
     if (kind === "training") {
       return id !== "" && id !== "new" && !training.some((one) => one.id === id);
