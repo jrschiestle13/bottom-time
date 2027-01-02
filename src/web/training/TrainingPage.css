@@ -389,6 +389,12 @@ a.training-name {
   padding: var(--space-2) var(--space-2) 0 var(--gutter);
 }
 
+/* Unlike `anywhere`, this makes the column at least as wide as the longest word. Only one wider than the window breaks. */
+.training-dive > .training-name {
+  max-width: calc(100vw - var(--gutter) - var(--space-2));
+  overflow-wrap: break-word;
+}
+
 .training-dive > :last-child {
   color: var(--muted);
 }

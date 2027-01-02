@@ -21,8 +21,9 @@ export function inColumns(box: HTMLElement, width: number): Surface[] {
     const spot = column.getBoundingClientRect();
     const { height } = water.getBoundingClientRect();
     return {
-      from: Math.max(0, spot.left - left),
-      to: Math.min(width, spot.right - left),
+      // In whole pixels, or a seam shows where two of them meet.
+      from: Math.max(0, Math.round(spot.left - left)),
+      to: Math.min(width, Math.round(spot.right - left)),
       depthAt: () => height,
     };
   });
