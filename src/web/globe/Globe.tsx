@@ -1,11 +1,10 @@
 import { type GeoJSONSource, type Map as MapLibre, Marker } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { distanceKm, type Place, type Position, type Site } from "../../core/places";
 import { BackArrow } from "../BackLink";
 import { STILL } from "../motion/stage";
 import { remembered } from "../trail";
 import { Boat } from "./Boat";
-import type { WayBack } from "./GlobePage";
 import { createMap, wholeGlobe } from "./map";
 import { seaRoute } from "./sea";
 import { SITES_FROM } from "./style";
@@ -19,8 +18,6 @@ interface Props {
   large: boolean;
   /** Routes swum at the chosen site. */
   tracks: Position[][];
-  /** The way out of what was chosen. */
-  back: WayBack | undefined;
   onChoose: (place: Place, site?: Site) => void;
 }
 
@@ -76,15 +73,7 @@ function goTo(map: MapLibre, positions: Position[], maxZoom = 12, withBoat = fal
 }
 
 /** The globe, which becomes a flat map as you zoom in. Loaded apart from the rest, because it is large. */
-export default function Globe({
-  places,
-  chosen,
-  chosenSite,
-  large,
-  tracks,
-  back,
-  onChoose,
-}: Props) {
+export default function Globe({ places, chosen, chosenSite, large, tracks, onChoose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre>();
   const [near, setNear] = useState(false);
@@ -186,7 +175,8 @@ export default function Globe({
   });
   /** Until something else is chosen, the map stays as it was left. */
   const isAsLeft = useRef(last !== undefined);
-  useEffect(() => {
+  // Before the page is seen, or the button for the whole globe would show for a moment on the way there.
+  useLayoutEffect(() => {
     if (!map) return;
     const same = before.current.seen === seen;
     // In another size, what was chosen can be out of view.
@@ -230,12 +220,11 @@ export default function Globe({
   return (
     <>
       <div ref={box} className="globe-map" data-routes={tracks.length > 0} />
-      {map && (back || (isZoomedIn && !isZoomingOut && !chosen)) && (
+      {map && isZoomedIn && !isZoomingOut && !chosen && (
         <button
           type="button"
           className="button back-button globe-back"
           onClick={() => {
-            if (back) return back.go();
             // This button goes away.
             map.getCanvas().focus({ preventScroll: true });
             showWhole(map);
@@ -243,7 +232,7 @@ export default function Globe({
           }}
         >
           <BackArrow />
-          {back?.name ?? "Whole globe"}
+          Whole globe
         </button>
       )}
       {map && route && (

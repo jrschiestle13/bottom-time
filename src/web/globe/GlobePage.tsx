@@ -45,14 +45,14 @@ const levelOf = (params: URLSearchParams) =>
 
 const addressOf = (params: URLSearchParams) => (params.size > 0 ? `/?${params}` : "/");
 
-/** What the map goes back to. */
-export interface WayBack {
+/** The way out of what was chosen. */
+interface WayBack {
   name: string;
   go: () => void;
 }
 
 export function GlobePage({ setUnsaved }: PageProps) {
-  const { dives, groups, problem, isLoggedOut } = useLog();
+  const { dives, groups, problem, isLoggedOut, copyFrom } = useLog();
   const [params, setParams] = useSearchParams();
   const [, navigate] = useLocation();
   const leave = useReturn();
@@ -161,8 +161,10 @@ export function GlobePage({ setUnsaved }: PageProps) {
             !isPressedAgain() &&
             (toWanted ? window.history.go(-toWanted) : navigate(`/dives/${wanted}`)),
         };
-  // Such as after the only dive there was deleted. Then it is a step that shows nothing of its own.
-  const isLost = dives !== undefined && !place && levelOf(params) > 0;
+  const onMap = toDive ?? out;
+  // Such as after the only dive there was deleted. Then it is a step that shows nothing of its own. A copy may only be
+  // too old to have it.
+  const isLost = dives !== undefined && !copyFrom && !place && levelOf(params) > 0;
   const showAll = useRef(() => {});
   showAll.current = () => show({});
   useEffect(() => {
@@ -274,13 +276,19 @@ export function GlobePage({ setUnsaved }: PageProps) {
                   chosen={place?.key}
                   chosenSite={site?.key}
                   large={large}
-                  // While it is being named, the form has its own way out.
-                  back={isEditing ? undefined : (toDive ?? out)}
                   tracks={tracks}
                   onChoose={(one, spot) => choose(one.key, spot?.key)}
                 />
               )}
             </Suspense>
+            {/* Not part of the map, so that what is below it doesn't move once that has loaded. While a place is being
+                named, the form has its own way out. */}
+            {onMap && !isEditing && (
+              <button type="button" className="button back-button globe-back" onClick={onMap.go}>
+                <BackArrow />
+                {onMap.name}
+              </button>
+            )}
             <button
               type="button"
               className="globe-size"
