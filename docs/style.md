@@ -140,6 +140,8 @@ the source: `public/logo.svg`, and `public/logo-small.svg` with fewer ticks belo
 
 - **Main button:** solid `--signal`. One per screen. **Other buttons:** filled with `--soft`, no outline. Over a map
   it is `--soft-solid`.
+- **Back button:** an ordinary button with an arrow before the words, above the title of every page that is opened from another one. It says where it
+  leads: "All dives", "Back to the map". On the map it is at the top, between the other two, and there it is the only one on a phone.
 - **Current page or filter:** `--ink` and weight 600, among others in `--muted`. A filter also gets `--soft` under it.
 - **A few choices, such as Metric and Imperial:** together on one ground of `--soft`, where the chosen one has `--bg` under it. So none of
   them looks like a button beside it.

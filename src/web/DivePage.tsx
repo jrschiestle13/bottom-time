@@ -10,6 +10,7 @@ import { positionOf } from "../core/places";
 import { format } from "../core/units";
 import { Around, askAround, traitsIn } from "./Around";
 import { withReadings } from "./api";
+import { BackLink } from "./BackLink";
 import type { PageProps } from "./DiveForm";
 import "./DivePage.css";
 import { DivePhotos } from "./DivePhotos";
@@ -28,6 +29,8 @@ import { useUnits } from "./units";
 import { WaterColumn } from "./WaterColumn";
 import { animalLink } from "./wildlife/WildlifePage";
 
+const ALL_DIVES = ["/dives", "All dives"] as const;
+
 export function DivePage({ id, setUnsaved }: PageProps & { id: string }) {
   const { dives, problem } = useLog();
   const dive = dives?.find((other) => other.id === id);
@@ -35,6 +38,7 @@ export function DivePage({ id, setUnsaved }: PageProps & { id: string }) {
   if (dives) return <NotFound />;
   return (
     <>
+      <BackLink about={id} otherwise={ALL_DIVES} />
       <h1 className="title">Dive</h1>
       {!problem && <div className="dive-line" />}
       <LoadProblem />
@@ -113,6 +117,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
+      <BackLink about={dive.id} otherwise={ALL_DIVES} />
       <h1 className={`title ${titleClass(name)}`} ref={heading} tabIndex={-1}>
         {name}
       </h1>

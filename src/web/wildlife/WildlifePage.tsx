@@ -15,6 +15,7 @@ import { countDives, type Species } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { type Photo as OwnPhoto, photosOf } from "../../core/photos";
 import { pictureAt } from "../api";
+import { BackLink } from "../BackLink";
 import { PhotoGrid } from "../DivePhotos";
 import { LoadProblem } from "../LoadProblem";
 import { askFor, Lookup } from "../Lookup";
@@ -23,6 +24,8 @@ import "../Reference.css";
 import "./WildlifePage.css";
 
 export const animalLink = (name: string) => `/wildlife?${new URLSearchParams({ animal: name })}`;
+
+const ALL_WILDLIFE = ["/wildlife", "All wildlife"] as const;
 
 /** Everything seen on any dive, or one animal with where and when. */
 export function WildlifePage() {
@@ -40,10 +43,8 @@ export function WildlifePage() {
     return (
       <>
         <title>{`${wanted} · Bottom Time`}</title>
+        <BackLink about={wanted} otherwise={ALL_WILDLIFE} />
         <div className="animal-top">
-          <Link href="/wildlife" className="button">
-            All wildlife
-          </Link>
           <h1>{wanted}</h1>
         </div>
         <LoadProblem />
@@ -130,10 +131,8 @@ function OneAnimal({ animal, own }: { animal: Animal; own: OwnPhoto[] }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
+      <BackLink about={name} otherwise={ALL_WILDLIFE} />
       <div className="animal-top">
-        <Link href="/wildlife" className="button">
-          All wildlife
-        </Link>
         <h1 ref={heading} tabIndex={-1}>
           {name}
         </h1>

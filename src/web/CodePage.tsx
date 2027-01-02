@@ -6,6 +6,7 @@ import type { Dive } from "../core/dive";
 import { ssiCode, ssiVisit } from "../core/ssi-code";
 import { format } from "../core/units";
 import { fetchSsiSite } from "./api";
+import { BackLink } from "./BackLink";
 import "./CodePage.css";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
@@ -20,6 +21,7 @@ export function CodePage({ id }: { id: string }) {
   return (
     <>
       <title>Send to SSI · Bottom Time</title>
+      <BackLink otherwise={[`/dives/${id}`, "Back to the dive"]} />
       <h1 className="heading">Send to SSI</h1>
       <LoadProblem />
       {dive && <Code dive={dive} />}
@@ -75,11 +77,6 @@ function Code({ dive }: { dive: Dive }) {
     ...(warm ? ["water temperature"] : []),
     ...(site ? ["SSI's number for the dive site"] : []),
   ];
-  const back = (
-    <Link href={`/dives/${dive.id}`} className="button">
-      Back to the dive
-    </Link>
-  );
   if ("missing" in code) {
     const list = new Intl.ListFormat("en").format(code.missing);
     return (
@@ -89,7 +86,6 @@ function Code({ dive }: { dive: Dive }) {
           <Link href={`/dives/${dive.id}/edit`} className="button">
             Edit the dive
           </Link>
-          {back}
         </p>
       </div>
     );
@@ -113,7 +109,6 @@ function Code({ dive }: { dive: Dive }) {
           Scan this with the QR scanner in the SSI app, on another phone. It adds the dive to the
           log of whoever scans it.
         </p>
-        {back}
         {/* Last, so that nothing moves when the site is found. */}
         <p className="code-small" role="status">
           {isLooking

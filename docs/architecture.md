@@ -191,6 +191,17 @@ an import can be previewed before anything is saved.
   but not when, nor anything else about the dive. The browser also tells them the app's address (as
   `Origin`). Their credits are on the map.
 
+### Going back
+
+- **Every page in the browser's history carries its trail** (`src/web/trail.ts`): which pages came before it. The browser doesn't say. So
+  the back button of a page goes back for real, to where it was opened from and as that was left, instead of opening another copy.
+- **Nobody comes back to a form that is done.** Saving goes back to the page that the form was opened from, or puts the dive in the form's
+  place. Deleting also skips the pages of what was deleted. Use `useReturn` for this, not `navigate`.
+- **The browser's back button asks too** when something typed would be lost. The address has changed by then, so `Trail` changes it back first.
+- **On the globe each step further in is a page**: a place, a site, its name being changed, the larger map. Another place on the same level takes
+  the page of the last one, so that going back zooms out instead of going through every place looked at.
+- How far the columns of dives were scrolled and what the map showed are kept in memory for each page in the history, until the app is closed.
+
 ### Dive sites
 
 - **The database of dive sites ships with the app**, as a table of 240 KB and a small one of wrecks, that load the first

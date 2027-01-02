@@ -19,6 +19,7 @@ import {
   type Year,
 } from "../../core/training";
 import { format, unitFor } from "../../core/units";
+import { BackLink } from "../BackLink";
 import { Table, titleClass } from "../DivePage";
 import { known } from "../facts";
 import { LoadProblem } from "../LoadProblem";
@@ -465,11 +466,7 @@ export function OneTraining({ id }: { id: string }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
-      <div className="training-back">
-        <Link href="/training" className="button">
-          All training
-        </Link>
-      </div>
+      <BackLink about={entry.id} otherwise={["/training", "All training"]} />
       <h1 className={`title ${titleClass(name)}`}>{name}</h1>
       <div className="dive-line">
         <span>{KINDS[entry.kind]}</span>

@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { useLocation, useSearchParams } from "wouter";
+import { useSearchParams } from "wouter";
 import { suggestCourses } from "../../core/courses";
 import { changeEntry, type TrainingEntry, type TrainingKind } from "../../core/training";
 import { type Errors, type TextKey, type Texts, textsOf, toEntry } from "../../core/training-draft";
 import { ApiError, Unreachable } from "../api";
+import { BackLink } from "../BackLink";
 import type { PageProps } from "../DiveForm";
 import { MONTH_OPTIONS, SelectField, TextField, type TextProps } from "../Fields";
 import { LoadProblem } from "../LoadProblem";
@@ -11,6 +12,7 @@ import { useLog } from "../log";
 import { NotFound } from "../NotFound";
 import { Suggestions } from "../Suggestions";
 import { useSaving } from "../saving";
+import { isAbout, pathOf, stepsTo, useReturn } from "../trail";
 
 export function AddTrainingPage({ setUnsaved }: PageProps) {
   const [params] = useSearchParams();
@@ -22,6 +24,7 @@ export function AddTrainingPage({ setUnsaved }: PageProps) {
   return (
     <>
       <title>Add training · Bottom Time</title>
+      <BackLink otherwise={["/training", "All training"]} />
       <h1 className="heading">Add training</h1>
       <TrainingForm entry={entry} setUnsaved={setUnsaved} />
     </>
@@ -40,6 +43,7 @@ export function EditTrainingPage({ id, setUnsaved }: PageProps & { id: string })
   return (
     <>
       <title>Edit training · Bottom Time</title>
+      <BackLink otherwise={["/training", "All training"]} />
       <h1 className="heading">Edit training</h1>
       <LoadProblem />
       {entry ? (
@@ -89,7 +93,7 @@ function TrainingForm({
   status?: string | undefined;
 }) {
   const { changeTraining } = useLog();
-  const [, navigate] = useLocation();
+  const leave = useReturn();
   const [kind, setKind] = useState(entry.kind);
   const [isDry, setIsDry] = useState(entry.isDry ?? false);
   const [texts, setTexts] = useState(() => textsOf(entry));
@@ -122,7 +126,13 @@ function TrainingForm({
         if (error instanceof Unreachable) before.current.push(now);
         throw error;
       }
-      return () => navigate("/training");
+      const isGone = now ? () => false : isAbout(entry.id);
+      return () =>
+        leave(
+          stepsTo((page) => pathOf(page).startsWith("/training") && !isGone(page), isGone),
+          "/training",
+          true,
+        );
     });
 
   const submit = () => {
