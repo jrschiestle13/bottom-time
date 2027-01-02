@@ -64,8 +64,8 @@ the same days, the app asks whether to list it there. It asks once: with **Keep 
 
 Each column is a dive, as deep as you went. The list below has them all, newest first. Search looks through sites, places,
 dates, notes, people and wildlife, and the names above the columns show one place only. **Metric** and **Imperial** switch the units.
-The surface ripples when you touch it. Choose a dive and you go down through its water, as deep as it was. Going back brings
-you up again.
+The surface ripples when you touch it. Choose a dive, here or on another page that lists dives, and you go down through its water, as deep as it
+was. Going back brings you up again.
 
 ![All dives as columns of depth, and as a list](guide/dives.webp)
 
@@ -73,7 +73,7 @@ you up again.
 
 With a file from a dive computer you get the whole dive. Drag the line, or press **Play the dive**, to see the depth,
 temperature, tank pressure and no-deco time at each moment. A safety stop is marked under the water.
-The surface ripples here too. Small fish swim by now and then, and so do animals that you listed under **Seen** on that dive, such as a
+The surface ripples here too. Small fish swim by now and then, also on a dive without a file, and so do animals that you listed under **Seen** on that dive, such as a
 turtle, a ray or a shark. They are only there for fun. If your device is set to reduce motion, the water keeps still and they stay away.
 
 ![The depth of a dive over time, with temperature and tank pressure](guide/dive.webp)

@@ -380,6 +380,8 @@ a.training-name {
 }
 
 .training-dive {
+  /* Its name is nowhere else on the page, so it can be read while it comes down. */
+  --faded: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

@@ -397,6 +397,15 @@ vi.mock("./globe/map", () => ({
   },
 }));
 
+describe("the water of a dive without a profile", () => {
+  it("has a surface and room for what swims in it", async () => {
+    open("/dives/reef");
+    await waitFor(() => expect(document.querySelector(".dive-water")).not.toBeNull());
+    expect(document.querySelector(".dive-water .waterline")).not.toBeNull();
+    expect(document.querySelector(".dive-water .fish-in-water")).not.toBeNull();
+  });
+});
+
 describe("the columns of dives", () => {
   it("pour down when the page opens, and not again after a search that finds nothing", async () => {
     const user = open("/dives");
@@ -1377,6 +1386,32 @@ describe("choosing a file whose dive is in the log", () => {
       await press(/^Add 13/);
       expect(await screen.findAllByText("Already in your log.")).toHaveLength(13);
       expect(screen.queryByText(/^Not added/)).toBeNull();
+    });
+
+    it("counts up after a backup has added dives", async () => {
+      open("/backup");
+      await choose(writeBackup([{ ...dive("lost", {}), sources: [] }], [], [], new Date()));
+      expect(await screen.findByText("Added 1 dive.")).toBeTruthy();
+      expect(await screen.findByText("2 dives in your log")).toBeTruthy();
+    });
+
+    it("counts up nowhere else if the backup page is left meanwhile", async () => {
+      let answerNow = () => {};
+      const waiting = new Promise<void>((resolve) => {
+        answerNow = resolve;
+      });
+      answer.mockImplementation(async (address, init) => {
+        if (init?.method === "POST") await waiting;
+        return usual(address, init);
+      });
+      const user = open("/backup");
+      await choose(writeBackup([{ ...dive("lost", {}), sources: [] }], [], [], new Date()));
+      await user.click(screen.getByRole("link", { name: "Dives" }));
+      answerNow();
+      await screen.findByRole("heading", { name: "2 dives" });
+      await user.click(screen.getByRole("link", { name: /Salt Pier/ }));
+      await screen.findByRole("heading", { name: "Salt Pier" });
+      expect(screen.queryByText(/in your log/)).toBeNull();
     });
 
     it("says so when a backup's dive isn't restored because another one has its place", async () => {
@@ -3227,6 +3262,8 @@ describe("training", () => {
     await user.click(await screen.findByRole("link", { name: "Rescue" }));
     expect(await screen.findByRole("heading", { name: "1 training dive" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "The quarry" })).toBeTruthy();
+    expect(document.querySelector(".training-dives.columns-pouring")).not.toBeNull();
+    expect(document.querySelector(".waterline")).not.toBeNull();
   });
 
   it("ticks off what to do first", async () => {

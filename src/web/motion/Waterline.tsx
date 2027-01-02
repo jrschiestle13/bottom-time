@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import type { Surface } from "./floor";
+import { POURING } from "./pouring";
 import { Ripples } from "./ripples";
 import { play } from "./stage";
 import "./Waterline.css";
@@ -10,7 +11,7 @@ const REACH = 90;
 /** The tops of the columns in a box. */
 export function inColumns(box: HTMLElement, width: number): Surface[] {
   const { left } = box.getBoundingClientRect();
-  const isPouring = box.classList.contains("columns-pouring");
+  const isPouring = box.classList.contains(POURING);
   return [...box.children].flatMap((column) => {
     const water = column.querySelector(".water-column");
     if (!water?.clientHeight) return [];

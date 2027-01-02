@@ -130,6 +130,11 @@
   font-weight: 600;
 }
 
+/* As tall as its water, not as what is beside it, or fish would swim below it. */
+.dive-water {
+  align-self: start;
+}
+
 /* Water without a profile ends in the middle of the page here, so its corner there is round. */
 @media (min-width: 701px) {
   .dive-water .water-column {

@@ -195,21 +195,27 @@ moves at once. All of it is off when reduced motion is requested.
 The owner chose these in January 2027, from options seen in motion. Only the way into a dive makes a page wait, for about half a second. They never take a press, and screen
 readers don't hear of what moves. They stop when out of sight.
 
-- **Waterline:** on the dives page the columns pour down from the surface once, when the page opens. Then the surface
-  swells by a few pixels, and ripples where it is touched. Pouring takes 1.1 s for each column, one shortly after the other. The
-  list below has the same depths at once.
-- **Surface of a profile:** swells and ripples in the same way. A wave is never higher than the water under it is deep, so that it ends
+The same thing moves the same way on every page. Water that hangs from a surface has a waterline, water of one dive has life in it,
+a page that lists dives leads to them through the water, and whatever adds dives has bubbles. Something new that fits one of these
+gets its motion too. What has no surface stays still: the months of the training calendar and the bars on the globe page.
+
+- **Waterline:** wherever dives are columns (the dives page, and the page of a training), they pour down from the surface once, when the
+  page opens. Then the surface swells by a few pixels, and ripples where it is touched. Pouring takes 1.1 s for each column, one shortly
+  after the other. What is under them comes along: the depths on the dives page fade in, as the list below has them at once, and the names on the
+  page of a training can be read all the time.
+- **Surface of a profile, or of the water of a dive without one:** swells and ripples in the same way. A wave is never higher than the water under it is deep, so that it ends
   gently on a slope. In a trough the page above shows (`--air`), not the dark ground.
-- **Life in the water:** fish and other animals cross the water of a profile, from out of sight on one side to out of sight on the other.
+- **Life in the water:** fish and other animals cross the water of a dive, with a profile or without, from out of sight on one side to out of sight on the other. Water less than
+  60 px deep has no room for them.
   They come in groups of changing size, a few seconds to half a minute apart or only after the last have left, with at most three groups at once (two on a phone) and
   moments without any. Apart from plain small fish, only what the dive has under Seen comes by, told by its name or its species:
   turtles, sharks, rays, eels, jellyfish, angelfish and more, one of which is always the first. What was seen but has no drawing, such as
   a crab, stays away. Plain silhouettes in `--on-shallow`, seen through. They shy from a pointer, and swim around the depths written on
   the water.
-- **The way into a dive:** from the dives page to a dive, the window goes down through water as deep as the dive, with the depth
+- **The way into a dive:** from any page that lists dives (dives, globe, wildlife, photos, training) to a dive, the window goes down through water as deep as the dive, with the depth
   in figures, and comes up on the way back. It takes 1.15 s, and the page changes as soon as the water covers it. The dive's readings
   load meanwhile. A dive without a depth opens at once.
-- **Bubbles:** after saving or importing, bubbles in `--land` rise from where the button was to the number of dives in the log,
+- **Bubbles:** after saving, importing or putting back a backup, bubbles in `--land` rise from where the button was to the number of dives in the log,
   which goes up as they arrive. They rise from the foot of the window if the button was out of view or
   close to the number.
 - **Passing visitor:** a turtle, ray or shark, seen from above in `--shade`, glides by behind the globe page and all its text. It
@@ -221,6 +227,7 @@ readers don't hear of what moves. They stop when out of sight.
   and then the boat goes on by itself.
 
 ![The waterline on the dives page](design/motion-waterline.webp)
+![The same on the page of a training](design/motion-training.webp)
 ![The surface and the life in the water of a profile](design/motion-fish.webp)
 ![Down into a dive](design/motion-descent.webp)
 ![Bubbles after saving a dive](design/motion-bubbles.webp)

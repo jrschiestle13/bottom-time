@@ -15,8 +15,8 @@ interface Gain {
 let gained: Gain | undefined;
 
 /** Lets bubbles go on the next page with a tally. To be called once dives are saved, before their button is gone. */
-export function gain(before: number) {
-  const button = document.querySelector("main .button-main")?.getBoundingClientRect();
+export function gain(before: number, pressed = document.querySelector("main .button-main")) {
+  const button = pressed?.getBoundingClientRect();
   const isSeen = button && button.width > 0 && button.top > 0 && button.top < innerHeight;
   gained = {
     before,

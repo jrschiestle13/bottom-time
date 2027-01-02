@@ -22,6 +22,7 @@ import {
 } from "./api";
 import "./BackupPage.css";
 import { messageOf, useLog } from "./log";
+import { gain, Tally } from "./motion/Tally";
 import { type Restored, restorePhotos, savePhotos } from "./photo-backup";
 
 /** The photos and dives as they are now, in case another device has added something since this page was opened. */
@@ -59,14 +60,17 @@ async function restoreEntries(entries: TrainingEntry[]): Promise<string | undefi
 }
 
 export function BackupPage() {
-  const { reload, photos, canKeepPhotos, addPhoto } = useLog();
+  const { dives, reload, photos, canKeepPhotos, addPhoto } = useLog();
   const [saved, setSaved] = useState<string>();
   const [exported, setExported] = useState<string>();
   const [restored, setRestored] = useState<string>();
+  /** Counts the times that dives were added, each with its bubbles. */
+  const [gains, setGains] = useState(0);
   const [photosSaved, setPhotosSaved] = useState<string>();
   const [photosRestored, setPhotosRestored] = useState<string>();
   const [busy, setBusy] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
+  const choose = useRef<HTMLButtonElement>(null);
   const photoChooser = useRef<HTMLInputElement>(null);
 
   const run = async (
@@ -197,6 +201,11 @@ export function BackupPage() {
       return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
     } finally {
       await reload();
+      // Not once this page is left, or the next one with a count would tell.
+      if (dives && added > 0 && choose.current) {
+        gain(dives.length, choose.current);
+        setGains((count) => count + 1);
+      }
     }
     const rest = backup.dives.length - added;
     if (rest === 0) return [`Added ${countDives(added)}.`, names].filter(Boolean).join(" ");
@@ -248,6 +257,7 @@ export function BackupPage() {
           <h2>Put a copy back</h2>
           <p>Adds the dives that are missing here. Dives that are already here aren't changed.</p>
           <button
+            ref={choose}
             type="button"
             className="button"
             aria-disabled={busy}
@@ -268,6 +278,7 @@ export function BackupPage() {
             }}
           />
           <p role="status">{restored}</p>
+          {gains > 0 && <Tally key={gains} />}
         </section>
         {(canKeepPhotos || photos.length > 0) && (
           <>

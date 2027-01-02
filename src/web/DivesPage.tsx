@@ -1,12 +1,4 @@
-import {
-  type CSSProperties,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type RefObject, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
@@ -18,8 +10,8 @@ import "./DivesPage.css";
 import { purposeOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
+import { POURING, useColumns } from "./motion/pouring";
 import { inColumns, Waterline } from "./motion/Waterline";
-import { remembered } from "./trail";
 import { UnitsSwitch, useUnits } from "./units";
 import { WaterColumn, waterBeside } from "./WaterColumn";
 
@@ -170,48 +162,25 @@ function showChosen(box: HTMLFieldSetElement | null) {
 const TALLEST = 230;
 /** The least the scale runs to, so that a few shallow dives still look shallow. */
 const SCALE_METERS = 30;
-/** Long enough for the last column in a wide window to have come down. */
-const POURED_MS = 4000;
 
 /** Every dive hanging from the surface. The list below says the same, so this is hidden from readers. */
 function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boolean> }) {
   const [units] = useUnits();
-  const box = useRef<HTMLDivElement>(null);
+  // Start at the newest, like the list.
+  const { box, isPouring, onScroll, styleOf } = useColumns<HTMLDivElement>({
+    count: dives.length,
+    isLastFirst: true,
+    hasPoured,
+  });
   const deepest = Math.max(SCALE_METERS, ...dives.map((dive) => dive.maxDepthMeters ?? 0));
-
-  /** The first column in view while they pour down, one after the other. Nothing once they have. */
-  const [pouringFrom, setPouringFrom] = useState(hasPoured.current ? undefined : 0);
-
-  const [place] = useState(() => remembered<number>("columns"));
-  /** Where they were when a dive was opened from here. */
-  const [last] = useState(() => ({ left: place.get(), count: dives.length }));
-
-  // Start at the newest, like the list, or where they were.
-  useLayoutEffect(() => {
-    const columns = box.current;
-    if (!columns) return;
-    const left = dives.length === last.count ? last.left : undefined;
-    columns.scrollLeft = left ?? columns.scrollWidth;
-    setPouringFrom((old) =>
-      old === undefined
-        ? old
-        : Math.floor((columns.scrollLeft / (columns.scrollWidth || 1)) * dives.length),
-    );
-  }, [dives.length, last]);
-  // Only when the page opens, not while searching.
-  useEffect(() => {
-    hasPoured.current = true;
-    const done = setTimeout(() => setPouringFrom(undefined), POURED_MS);
-    return () => clearTimeout(done);
-  }, [hasPoured]);
 
   return (
     <div className="surface" aria-hidden="true">
       <div
-        className={`columns ${pouringFrom === undefined ? "" : "columns-pouring"}`}
+        className={`columns ${isPouring ? POURING : ""}`}
         ref={box}
         tabIndex={-1}
-        onScroll={(event) => place.set(event.currentTarget.scrollLeft)}
+        onScroll={onScroll}
       >
         {dives.map((dive, index) => (
           <Link
@@ -219,14 +188,7 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
             href={`/dives/${dive.id}`}
             className="column"
             tabIndex={-1}
-            style={
-              pouringFrom === undefined
-                ? undefined
-                : ({
-                    "--turn": Math.max(0, index - pouringFrom),
-                    "--drop": `${((dive.maxDepthMeters ?? 0) * TALLEST) / deepest}px`,
-                  } as CSSProperties)
-            }
+            style={styleOf(index, ((dive.maxDepthMeters ?? 0) * TALLEST) / deepest)}
           >
             {dive.maxDepthMeters === undefined ? (
               <>
@@ -240,7 +202,7 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
                   pixelsPerMeter={TALLEST / deepest}
                   beside={waterBeside(dives, index)}
                 />
-                <span className="column-depth">
+                <span className="column-depth sinks-along">
                   {formatValue(dive.maxDepthMeters, "depth", units)}
                 </span>
               </>
