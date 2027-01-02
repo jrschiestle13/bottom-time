@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import type { Surface } from "./floor";
 import { POURING } from "./pouring";
 import { Ripples } from "./ripples";
-import { play } from "./stage";
+import { density, play } from "./stage";
 import "./Waterline.css";
 
 /** How near the surface a pointer stirs it, in pixels. */
@@ -11,6 +11,9 @@ const REACH = 90;
 /** The tops of the columns in a box. */
 export function inColumns(box: HTMLElement, width: number): Surface[] {
   const { left } = box.getBoundingClientRect();
+  const scale = density();
+  // To whole pixels of the canvas, or a seam shows where two of them meet.
+  const snap = (x: number) => Math.round(x * scale) / scale;
   const isPouring = box.classList.contains(POURING);
   return [...box.children].flatMap((column) => {
     const water = column.querySelector(".water-column");
@@ -21,9 +24,8 @@ export function inColumns(box: HTMLElement, width: number): Surface[] {
     const spot = column.getBoundingClientRect();
     const { height } = water.getBoundingClientRect();
     return {
-      // In whole pixels, or a seam shows where two of them meet.
-      from: Math.max(0, Math.round(spot.left - left)),
-      to: Math.min(width, Math.round(spot.right - left)),
+      from: Math.max(0, snap(spot.left - left)),
+      to: Math.min(width, snap(spot.right - left)),
       depthAt: () => height,
     };
   });

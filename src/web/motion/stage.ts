@@ -15,6 +15,9 @@ export interface Scene {
 /** A longer wait between two frames counts as this much, so that nothing jumps after a pause. */
 const LONGEST_STEP = 0.04;
 
+/** How many pixels of a canvas are as wide as one in CSS. Sharper than this can't be seen in something that moves. */
+export const density = () => Math.min(2, devicePixelRatio);
+
 /**
  * Plays a scene on a canvas, in the size that CSS gives it. Only while it is in view, and never where
  * reduced motion is asked for: the canvas is empty then. Returns what stops it.
@@ -58,11 +61,10 @@ export function play(canvas: HTMLCanvasElement, scene: Scene): () => void {
 
   const size = new ResizeObserver(() => {
     [width, height] = [canvas.clientWidth, canvas.clientHeight];
-    // Sharper than this can't be seen in something that moves.
-    const density = Math.min(2, devicePixelRatio);
-    canvas.width = width * density;
-    canvas.height = height * density;
-    pen.scale(density, density);
+    const scale = density();
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    pen.scale(scale, scale);
     if (width > 0) {
       scene.resize(width, height);
       // A new size empties the canvas, which would show until the next frame. The first size counts too, out of view or
