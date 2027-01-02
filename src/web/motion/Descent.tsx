@@ -6,7 +6,7 @@ import { expectSeries } from "../api";
 import { useLog } from "../log";
 import { useUnits } from "../units";
 import "./Descent.css";
-import { type Dip, dipScene } from "./dip";
+import { type Dip, dipScene, leadsToDives } from "./dip";
 import { play, STILL } from "./stage";
 
 export interface DescentHandle {
@@ -16,13 +16,11 @@ export interface DescentHandle {
   cancel: () => void;
 }
 
-const LIST = "/dives";
-
 /** The dive that is gone into or out of between two pages. */
 function diveBetween(from: string, to: string, dives: Dive[] = []) {
-  const isDown = from === LIST;
-  if (!isDown && to !== LIST) return undefined;
-  const dive = dives.find(({ id }) => (isDown ? to : from) === `${LIST}/${id}`);
+  const isDown = leadsToDives(from);
+  if (!isDown && !leadsToDives(to)) return undefined;
+  const dive = dives.find(({ id }) => (isDown ? to : from) === `/dives/${id}`);
   const depthMeters = dive?.maxDepthMeters;
   // Nothing is made up for a dive without a depth.
   return dive && depthMeters ? { dive, depthMeters, isDown } : undefined;
@@ -30,7 +28,7 @@ function diveBetween(from: string, to: string, dives: Dive[] = []) {
 
 const isStill = () => matchMedia(STILL).matches;
 
-/** Water between the list of dives and a dive, as deep as it went. */
+/** Water between a page that leads to a dive and that dive, as deep as it went. */
 export function Descent({ ref }: { ref: Ref<DescentHandle> }) {
   const { dives } = useLog();
   const [units] = useUnits();

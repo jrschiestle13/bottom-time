@@ -96,3 +96,10 @@ export function dipScene({ depthMeters, isDown, isHalfway, ...dip }: Dip): Scene
     },
   };
 }
+
+/**
+ * Whether the way from this page to a dive goes through water. Others, such as the form of a dive, belong to the dive or
+ * have bubbles instead.
+ */
+export const leadsToDives = (path: string) =>
+  /^\/(dives|wildlife|photos|training(\/[^/]+)?)?$/.test(path);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { findCourse } from "../../core/courses";
 import { dayOfClock, formatDate, formatDays, MONTHS } from "../../core/dates";
@@ -24,6 +24,8 @@ import { Table, titleClass } from "../DivePage";
 import { known } from "../facts";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "../log";
+import { POURING, pouring, useIsPouring } from "../motion/pouring";
+import { inColumns, Waterline } from "../motion/Waterline";
 import { NotFound } from "../NotFound";
 import { useUnits } from "../units";
 import { WaterColumn, waterBeside } from "../WaterColumn";
@@ -517,38 +519,49 @@ export function OneTraining({ id }: { id: string }) {
 /** The dives hanging from the surface, as in the list of dives. */
 function MadeFor({ dives }: { dives: Dive[] }) {
   const [units] = useUnits();
+  const box = useRef<HTMLUListElement>(null);
+  const isPouring = useIsPouring();
   const deepest = Math.max(30, ...dives.map(({ maxDepthMeters = 0 }) => maxDepthMeters));
+  const pixelsPerMeter = 230 / deepest;
   return (
     <section>
       <h2 className="training-dives-title">
         {dives.length} training {dives.length === 1 ? "dive" : "dives"}
       </h2>
-      <ul className="training-dives">
-        {dives.map((dive, index) => (
-          <li key={dive.id}>
-            {dive.maxDepthMeters === undefined ? (
-              <div className="column-unknown" />
-            ) : (
-              <WaterColumn
-                depth={dive.maxDepthMeters}
-                pixelsPerMeter={230 / deepest}
-                beside={waterBeside(dives, index)}
-              />
-            )}
-            <div className="training-dive">
-              <span className="training-depth">
-                {dive.maxDepthMeters === undefined
-                  ? "No depth"
-                  : format(dive.maxDepthMeters, "depth", units)}
-              </span>
-              <Link href={`/dives/${dive.id}`} className="training-name">
-                {dive.siteName ?? "Site not recorded"}
-              </Link>
-              <span>{dive.date ? formatDate(dive.date) : "No date"}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div className="surface">
+        <ul className={`training-dives ${isPouring ? POURING : ""}`} ref={box}>
+          {dives.map((dive, index) => (
+            <li
+              key={dive.id}
+              style={
+                isPouring ? pouring(index, (dive.maxDepthMeters ?? 0) * pixelsPerMeter) : undefined
+              }
+            >
+              {dive.maxDepthMeters === undefined ? (
+                <div className="column-unknown" />
+              ) : (
+                <WaterColumn
+                  depth={dive.maxDepthMeters}
+                  pixelsPerMeter={pixelsPerMeter}
+                  beside={waterBeside(dives, index)}
+                />
+              )}
+              <div className="training-dive sinks-along">
+                <span className="training-depth">
+                  {dive.maxDepthMeters === undefined
+                    ? "No depth"
+                    : format(dive.maxDepthMeters, "depth", units)}
+                </span>
+                <Link href={`/dives/${dive.id}`} className="training-name">
+                  {dive.siteName ?? "Site not recorded"}
+                </Link>
+                <span>{dive.date ? formatDate(dive.date) : "No date"}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Waterline box={box} surfaces={inColumns} />
+      </div>
     </section>
   );
 }

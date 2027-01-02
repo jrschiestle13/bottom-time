@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useSearch } from "wouter";
 import { ALL_TRAITS, offersOf } from "../core/around";
@@ -17,7 +17,9 @@ import { DivePhotos } from "./DivePhotos";
 import { known, purposeOf, type Rows, sectionsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
+import { FishInWater } from "./motion/FishInWater";
 import { Tally } from "./motion/Tally";
+import { inColumns, Waterline } from "./motion/Waterline";
 import { NotFound } from "./NotFound";
 import { Origins } from "./Origins";
 import { PlaceSuggestion } from "./PlaceSuggestion";
@@ -171,12 +173,7 @@ function Details({ dive, setUnsaved }: PageProps & { dive: Dive }) {
       <Instruments dive={dive} photos={placed} onShowPhoto={showPhoto} {...loading} />
       <div className="dive-main">
         {loading.series === null && maxDepthMeters !== undefined && (
-          <div className="dive-water" aria-hidden="true">
-            <WaterColumn
-              depth={maxDepthMeters}
-              pixelsPerMeter={Math.min(METER, TALLEST / maxDepthMeters)}
-            />
-          </div>
+          <OpenWater depth={maxDepthMeters} wildlife={dive.wildlife} />
         )}
         {loading.series !== null && !loading.problem && (
           <Dial
@@ -252,5 +249,32 @@ export function Table({ rows, className }: { rows: Rows; className: string }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Nothing is written on the water here. */
+const NO_WORDS: [] = [];
+
+/** The water of a dive of which only the greatest depth is known. */
+function OpenWater({ depth, wildlife }: { depth: number; wildlife: Dive["wildlife"] }) {
+  const box = useRef<HTMLDivElement>(null);
+  // As deep all along, for what swims in it.
+  const readings = useMemo(() => ({ seconds: [0, 1], values: [depth, depth] }), [depth]);
+  return (
+    <div className="dive-water surface" aria-hidden="true">
+      <div ref={box}>
+        <div>
+          <WaterColumn depth={depth} pixelsPerMeter={Math.min(METER, TALLEST / depth)} />
+        </div>
+      </div>
+      <Waterline box={box} surfaces={inColumns} />
+      <FishInWater
+        readings={readings}
+        end={1}
+        deepest={depth}
+        words={NO_WORDS}
+        wildlife={wildlife}
+      />
+    </div>
   );
 }

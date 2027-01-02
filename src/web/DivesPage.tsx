@@ -1,12 +1,4 @@
-import {
-  type CSSProperties,
-  type RefObject,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../core/dates";
 import { countDives, type Dive } from "../core/dive";
@@ -18,6 +10,7 @@ import "./DivesPage.css";
 import { purposeOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
+import { POURED_MS, POURING, pouring } from "./motion/pouring";
 import { inColumns, Waterline } from "./motion/Waterline";
 import { remembered } from "./trail";
 import { UnitsSwitch, useUnits } from "./units";
@@ -170,8 +163,6 @@ function showChosen(box: HTMLFieldSetElement | null) {
 const TALLEST = 230;
 /** The least the scale runs to, so that a few shallow dives still look shallow. */
 const SCALE_METERS = 30;
-/** Long enough for the last column in a wide window to have come down. */
-const POURED_MS = 4000;
 
 /** Every dive hanging from the surface. The list below says the same, so this is hidden from readers. */
 function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boolean> }) {
@@ -208,7 +199,7 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
   return (
     <div className="surface" aria-hidden="true">
       <div
-        className={`columns ${pouringFrom === undefined ? "" : "columns-pouring"}`}
+        className={`columns ${pouringFrom === undefined ? "" : POURING}`}
         ref={box}
         tabIndex={-1}
         onScroll={(event) => place.set(event.currentTarget.scrollLeft)}
@@ -222,10 +213,10 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
             style={
               pouringFrom === undefined
                 ? undefined
-                : ({
-                    "--turn": Math.max(0, index - pouringFrom),
-                    "--drop": `${((dive.maxDepthMeters ?? 0) * TALLEST) / deepest}px`,
-                  } as CSSProperties)
+                : pouring(
+                    Math.max(0, index - pouringFrom),
+                    ((dive.maxDepthMeters ?? 0) * TALLEST) / deepest,
+                  )
             }
           >
             {dive.maxDepthMeters === undefined ? (
@@ -240,7 +231,7 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
                   pixelsPerMeter={TALLEST / deepest}
                   beside={waterBeside(dives, index)}
                 />
-                <span className="column-depth">
+                <span className="column-depth sinks-along">
                   {formatValue(dive.maxDepthMeters, "depth", units)}
                 </span>
               </>

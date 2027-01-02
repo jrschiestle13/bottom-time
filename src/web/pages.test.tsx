@@ -1379,6 +1379,13 @@ describe("choosing a file whose dive is in the log", () => {
       expect(screen.queryByText(/^Not added/)).toBeNull();
     });
 
+    it("counts up after a backup has added dives", async () => {
+      open("/backup");
+      await choose(writeBackup([{ ...dive("lost", {}), sources: [] }], [], [], new Date()));
+      expect(await screen.findByText("Added 1 dive.")).toBeTruthy();
+      expect(await screen.findByText("2 dives in your log")).toBeTruthy();
+    });
+
     it("says so when a backup's dive isn't restored because another one has its place", async () => {
       const key = "2020-05-01 10:00";
       const at = (id: string, maxDepthMeters: number): StoredDive => ({
@@ -3227,6 +3234,8 @@ describe("training", () => {
     await user.click(await screen.findByRole("link", { name: "Rescue" }));
     expect(await screen.findByRole("heading", { name: "1 training dive" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "The quarry" })).toBeTruthy();
+    expect(document.querySelector(".training-dives.columns-pouring")).not.toBeNull();
+    expect(document.querySelector(".waterline")).not.toBeNull();
   });
 
   it("ticks off what to do first", async () => {

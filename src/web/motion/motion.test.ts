@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { breathe, rise } from "./bubbles";
-import { dipScene } from "./dip";
+import { dipScene, leadsToDives } from "./dip";
 import { type Fish, groupOf, Passage, type Spot, swim, type Water, waterOf } from "./fish";
 import { surfacesOf } from "./floor";
 import { type Kind, kindsIn, SMALL } from "./kinds";
@@ -355,6 +355,13 @@ describe("the way into a dive", () => {
     }
     return { time, covered };
   };
+
+  it("goes through water from every page that lists dives, and from none that belongs to one", () => {
+    const listing = ["/", "/dives", "/wildlife", "/photos", "/training", "/training/abc"];
+    const others = ["/dives/abc", "/dives/abc/edit", "/dives/new", "/import", "/training/abc/edit"];
+    expect(listing.filter(leadsToDives)).toEqual(listing);
+    expect(others.filter(leadsToDives)).toEqual([]);
+  });
 
   it.each([true, false])(
     "changes the page once, halfway, while water covers it: down %s",
