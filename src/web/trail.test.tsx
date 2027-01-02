@@ -58,6 +58,11 @@ beforeEach(() => {
       return Response.json(training);
     }
     if (method === "GET") return Response.json(log);
+    if (address === "/api/dives/regroup") {
+      const ids = sent.from.map(({ id }: StoredDive) => id);
+      log = [...log.filter(({ id }) => !ids.includes(id)), ...sent.to];
+      return Response.json({});
+    }
     if (method === "POST") {
       log.push(...sent.dives);
       return Response.json({ added: sent.dives.map(({ id }: StoredDive) => id) });
@@ -172,6 +177,72 @@ describe("going back", () => {
     await screen.findByRole("heading", { name: "2 dives" });
     expect(confirm).toHaveBeenCalledTimes(2);
   });
+
+  it("never leads to a dive that was deleted, also if nothing came before it", async () => {
+    vi.stubGlobal("confirm", () => true);
+    const user = open("/dives/reef");
+    await click(user, "link", "Edit");
+    await click(user, "button", "Delete dive");
+    await arriveAt("/dives");
+    expect(window.history.state.depth).toBe(0);
+  });
+
+  it("skips a deleted dive further back", async () => {
+    vi.stubGlobal("confirm", () => true);
+    const user = open("/wildlife");
+    await click(user, "link", "Dives");
+    await click(user, "link", /reef.*Bonaire/);
+    await click(user, "link", "Dives");
+    await click(user, "link", /reef.*Bonaire/);
+    await click(user, "link", "Edit");
+    await click(user, "button", "Delete dive");
+    await arriveAt("/dives");
+    expect(window.history.state.depth).toBe(3);
+    window.history.back();
+    await waitFor(() => expect(window.history.state.depth).toBe(1));
+    expect(at()).toBe("/dives");
+  });
+
+  it("goes back once when it is pressed twice", async () => {
+    const user = open("/wildlife");
+    await click(user, "link", "Dives");
+    await click(user, "link", /reef.*Bonaire/);
+    const button = await screen.findByRole("link", { name: "All dives" });
+    button.click();
+    button.click();
+    await arriveAt("/dives");
+    await new Promise((done) => setTimeout(done, 50));
+    expect(at()).toBe("/dives");
+  });
+
+  it("never links to another website", async () => {
+    window.history.pushState(null, "", "/");
+    window.history.pushState(null, "", `${window.location.origin}//evil.example/x`);
+    render(<App />);
+    await click(userEvent.setup(), "link", "Add dive");
+    const link = await screen.findByRole("link", { name: "Back" });
+    expect(link.getAttribute("href")).toBe("/evil.example/x");
+  });
+
+  it("skips a dive that became part of another", async () => {
+    log = [
+      { id: "one", version: 1, fields: { siteName: "One", date: "2020-01-01" }, sources: [] },
+      {
+        id: "two",
+        version: 1,
+        fields: { siteName: "Two", date: "2020-01-01", place: "Here", notes: "More" },
+        sources: [],
+      },
+    ];
+    const user = open("/dives");
+    await click(user, "link", /^One/);
+    await click(user, "link", "Compare with that day");
+    await click(user, "button", "Same dive");
+    await screen.findByText(/^Now one dive/);
+    expect(screen.getByRole("link", { name: "All dives" })).toBeTruthy();
+    window.history.back();
+    await arriveAt("/dives");
+  });
 });
 
 describe("going back on the globe", () => {
@@ -223,5 +294,26 @@ describe("going back on the globe", () => {
     await arriveAt("/dives/reef");
     await click(user, "link", "All dives");
     await arriveAt("/dives");
+  });
+
+  it("doesn't make the map larger again, and shows only the map in the larger one", async () => {
+    const user = open("/");
+    await screen.findByRole("button", { name: /^Bonaire/ });
+    await click(user, "button", "Larger map");
+    await arriveAt("/?map=large");
+    expect(document.querySelector(".globe-large.globe-overview")).toBeTruthy();
+    await click(user, "button", /^Bonaire/);
+    await click(user, "button", "Smaller map");
+    await arriveAt("/?place=Bonaire");
+    await back("/");
+  });
+
+  it("leads back to the dive from the larger map too", async () => {
+    const user = open("/dives/reef");
+    await click(user, "link", "See it on the map");
+    await click(user, "button", "Larger map");
+    await click(user, "button", "Back to the dive");
+    await arriveAt("/dives/reef");
+    expect(window.history.state.depth).toBe(0);
   });
 });

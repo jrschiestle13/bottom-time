@@ -61,7 +61,7 @@
 }
 
 .animal-top {
-  padding: var(--space-3) var(--gutter);
+  padding: 0 var(--gutter) var(--space-3);
 }
 
 .animal-top h1 {

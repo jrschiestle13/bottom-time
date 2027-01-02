@@ -61,9 +61,9 @@ export function App() {
         } else if (!descent.current?.take(to, go)) go();
       }}
     >
-      <Trail mayLeave={mayLeave} />
       <UnitsProvider>
         <LogProvider>
+          <Trail mayLeave={mayLeave} />
           <Header />
           <main>
             <Switch>

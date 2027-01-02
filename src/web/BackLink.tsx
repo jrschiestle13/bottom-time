@@ -1,12 +1,12 @@
 import { Link, useLocation, useSearch } from "wouter";
 import "./BackLink.css";
-import { origin, paramsOf, pathOf } from "./trail";
+import { goBack, origin, paramsOf, pathOf } from "./trail";
 
 interface Props {
   /** The id or name of what this page is about. Other pages about that are skipped. */
   about?: string;
-  /** Where it leads when the page was opened by itself, and what that is called. */
-  otherwise: readonly [page: string, name: string];
+  /** Where it leads when the page was opened by itself. */
+  otherwise: string;
 }
 
 /** Back to where this page was opened from, as that was left. */
@@ -15,7 +15,7 @@ export function BackLink({ about, otherwise }: Props) {
   useLocation();
   useSearch();
   const from = origin(about);
-  const [page, name] = from ? [from.page, nameOf(from.page)] : otherwise;
+  const page = from?.page ?? otherwise;
   return (
     <div className="back">
       <Link
@@ -24,11 +24,11 @@ export function BackLink({ about, otherwise }: Props) {
         onClick={(event) => {
           if (!from) return;
           event.preventDefault();
-          window.history.go(-from.steps);
+          goBack(from.steps);
         }}
       >
         <BackArrow />
-        {name}
+        {nameOf(page)}
       </Link>
     </div>
   );

@@ -38,7 +38,7 @@ import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
 import { useSaving } from "./saving";
-import { isAbout, stepsTo, useReturn } from "./trail";
+import { stepsPast, stepsTo, useReturn } from "./trail";
 import { UnitsSwitch, useUnits } from "./units";
 
 /** The page to show after saving: of the dive, with a question if what was entered may go for others too. */
@@ -78,7 +78,7 @@ export function AddDivePage({ setUnsaved }: PageProps) {
   return (
     <>
       <title>Add a dive · Bottom Time</title>
-      <BackLink otherwise={["/dives", "All dives"]} />
+      <BackLink otherwise="/dives" />
       <h1 className="heading">Add a dive</h1>
       <Tally key={`tally ${start.id}`} />
       <DiveForm
@@ -124,7 +124,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
   return (
     <>
       <title>Edit dive · Bottom Time</title>
-      <BackLink otherwise={[`/dives/${id}`, "Back to the dive"]} />
+      <BackLink otherwise={`/dives/${id}`} />
       <h1 className="heading">Edit dive</h1>
       <LoadProblem />
       {dive ? (
@@ -139,12 +139,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
           }}
           onDelete={async () => {
             await remove(dive);
-            return () =>
-              leave(
-                stepsTo((page) => !isAbout(id)(page)),
-                "/dives",
-                true,
-              );
+            return () => leave(stepsPast(id), "/dives", true);
           }}
         />
       ) : (

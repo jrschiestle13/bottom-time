@@ -21,7 +21,7 @@ export function CodePage({ id }: { id: string }) {
   return (
     <>
       <title>Send to SSI · Bottom Time</title>
-      <BackLink otherwise={[`/dives/${id}`, "Back to the dive"]} />
+      <BackLink otherwise={`/dives/${id}`} />
       <h1 className="heading">Send to SSI</h1>
       <LoadProblem />
       {dive && <Code dive={dive} />}

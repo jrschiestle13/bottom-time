@@ -12,7 +12,7 @@ import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
 import { PassingBy } from "../motion/PassingBy";
 import { PlaceSuggestion } from "../PlaceSuggestion";
-import { KEEP_SCROLL, pageBefore, paramsOf, pathOf, stepsTo, useReturn } from "../trail";
+import { goBack, isOnGlobe, KEEP_SCROLL, paramsOf, pathOf, stepsTo, useReturn } from "../trail";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
 import { NoMap } from "./NoMap";
@@ -78,14 +78,12 @@ export function GlobePage({ setUnsaved }: PageProps) {
     if (isLarge) next.set("map", "large");
     else next.delete("map");
     if (isLarge) return setParams(next, { state: KEEP_SCROLL });
+    // Everything looked at in the larger map becomes one step, so that going back never makes it larger again.
+    const isLargeToo = (page: string) => isOnGlobe(page) && paramsOf(page).has("map");
     const page = addressOf(next);
-    leave(
-      stepsTo(
-        (one) => one === page,
-        () => false,
-      ),
-      page,
-    );
+    const isBefore = stepsTo((one) => one === page, isLargeToo);
+    const first = (stepsTo((one) => !isLargeToo(one)) ?? 1) - 1;
+    leave(isBefore ?? first, page);
   };
   const shrink = useRef(() => {});
   shrink.current = () => resize(false);
@@ -123,7 +121,6 @@ export function GlobePage({ setUnsaved }: PageProps) {
     const next = new URLSearchParams({ ...view, ...(large && { map: "large" }) });
     const level = levelOf(next);
     if (level > levelOf(params)) return setParams(next, { state: KEEP_SCROLL });
-    const isOnGlobe = (page: string) => pathOf(page) === "/";
     const steps =
       level < levelOf(params)
         ? stepsTo(
@@ -145,19 +142,19 @@ export function GlobePage({ setUnsaved }: PageProps) {
     name: site ? `Back to ${titleOf(place)}` : "All places",
     go: () => chooseInList(site && place.key),
   };
-  const isFromDive = wanted !== null && pathOf(pageBefore(1) ?? "") === `/dives/${wanted}`;
+  const toWanted = stepsTo((page) => pathOf(page) === `/dives/${wanted}`, isOnGlobe);
   const toDive: WayBack | undefined =
     wanted === null || !site
       ? undefined
       : {
           name: "Back to the dive",
-          go: () => (isFromDive ? window.history.back() : navigate(`/dives/${wanted}`)),
+          go: () => (toWanted ? goBack(toWanted) : navigate(`/dives/${wanted}`)),
         };
   const known = places.filter(({ name }) => name !== undefined).length;
 
   return (
     <div
-      className={`globe-page ${large ? "globe-large" : ""} ${params.size > 0 ? "" : "globe-overview"}`}
+      className={`globe-page ${large ? "globe-large" : ""} ${levelOf(params) > 0 ? "" : "globe-overview"}`}
       style={{ "--digits": String(dives?.length ?? 0).length } as CSSProperties}
     >
       <title>Bottom Time</title>

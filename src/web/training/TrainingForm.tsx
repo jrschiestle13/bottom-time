@@ -12,7 +12,7 @@ import { useLog } from "../log";
 import { NotFound } from "../NotFound";
 import { Suggestions } from "../Suggestions";
 import { useSaving } from "../saving";
-import { isAbout, pathOf, stepsTo, useReturn } from "../trail";
+import { pathOf, stepsPast, stepsTo, useReturn } from "../trail";
 
 export function AddTrainingPage({ setUnsaved }: PageProps) {
   const [params] = useSearchParams();
@@ -24,7 +24,7 @@ export function AddTrainingPage({ setUnsaved }: PageProps) {
   return (
     <>
       <title>Add training · Bottom Time</title>
-      <BackLink otherwise={["/training", "All training"]} />
+      <BackLink otherwise="/training" />
       <h1 className="heading">Add training</h1>
       <TrainingForm entry={entry} setUnsaved={setUnsaved} />
     </>
@@ -43,7 +43,7 @@ export function EditTrainingPage({ id, setUnsaved }: PageProps & { id: string })
   return (
     <>
       <title>Edit training · Bottom Time</title>
-      <BackLink otherwise={["/training", "All training"]} />
+      <BackLink otherwise="/training" />
       <h1 className="heading">Edit training</h1>
       <LoadProblem />
       {entry ? (
@@ -126,13 +126,9 @@ function TrainingForm({
         if (error instanceof Unreachable) before.current.push(now);
         throw error;
       }
-      const isGone = now ? () => false : isAbout(entry.id);
+      const isOfTraining = (page: string) => pathOf(page).startsWith("/training");
       return () =>
-        leave(
-          stepsTo((page) => pathOf(page).startsWith("/training") && !isGone(page), isGone),
-          "/training",
-          true,
-        );
+        leave(now ? stepsTo(isOfTraining, () => false) : stepsPast(entry.id), "/training", true);
     });
 
   const submit = () => {

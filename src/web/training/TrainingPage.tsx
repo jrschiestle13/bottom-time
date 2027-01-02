@@ -466,7 +466,7 @@ export function OneTraining({ id }: { id: string }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
-      <BackLink about={entry.id} otherwise={["/training", "All training"]} />
+      <BackLink about={entry.id} otherwise="/training" />
       <h1 className={`title ${titleClass(name)}`}>{name}</h1>
       <div className="dive-line">
         <span>{KINDS[entry.kind]}</span>

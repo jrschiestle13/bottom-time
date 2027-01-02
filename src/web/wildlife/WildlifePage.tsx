@@ -25,8 +25,6 @@ import "./WildlifePage.css";
 
 export const animalLink = (name: string) => `/wildlife?${new URLSearchParams({ animal: name })}`;
 
-const ALL_WILDLIFE = ["/wildlife", "All wildlife"] as const;
-
 /** Everything seen on any dive, or one animal with where and when. */
 export function WildlifePage() {
   const { dives, photos } = useLog();
@@ -43,7 +41,7 @@ export function WildlifePage() {
     return (
       <>
         <title>{`${wanted} · Bottom Time`}</title>
-        <BackLink about={wanted} otherwise={ALL_WILDLIFE} />
+        <BackLink about={wanted} otherwise="/wildlife" />
         <div className="animal-top">
           <h1>{wanted}</h1>
         </div>
@@ -131,7 +129,7 @@ function OneAnimal({ animal, own }: { animal: Animal; own: OwnPhoto[] }) {
   return (
     <>
       <title>{`${name} · Bottom Time`}</title>
-      <BackLink about={name} otherwise={ALL_WILDLIFE} />
+      <BackLink about={name} otherwise="/wildlife" />
       <div className="animal-top">
         <h1 ref={heading} tabIndex={-1}>
           {name}

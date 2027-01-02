@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { type NavigateOptions, useLocation, useSearch } from "wouter";
+import { useLog } from "./log";
 
 /**
  * Kept with every page in the browser's history. The browser says neither where someone came from nor how far back
@@ -19,7 +20,8 @@ const MOST_BEFORE = 30;
 /** Given as `state` with a link or a change of the address, when the page stays where it was scrolled to. */
 export const KEEP_SCROLL = "keep scroll";
 
-const here = () => window.location.pathname + window.location.search;
+/** With one slash in front, because a link to two of them would lead to another website. */
+const here = () => window.location.pathname.replace(/^\/+/, "/") + window.location.search;
 export const pathOf = (page: string) => page.replace(/[?#].*/, "");
 export const paramsOf = (page: string) => new URLSearchParams(/\?([^#]*)/.exec(page)?.[1]);
 
@@ -64,6 +66,26 @@ export function isSameView(one: string, other: string) {
 /** What to do on the page that going back leads to, before it is shown. */
 let onArrival: (() => void) | undefined;
 
+/** Whether going back is on its way, so that pressing twice doesn't go twice as far. */
+let isGoing = false;
+/** Longer than it ever takes. */
+const GOING_MS = 1000;
+
+export function goBack(steps: number) {
+  if (isGoing) return;
+  isGoing = true;
+  setTimeout(() => {
+    isGoing = false;
+  }, GOING_MS);
+  window.history.go(-steps);
+}
+
+/** Whether a page is of a dive or training that is no longer in the log. */
+let isGone = (_page: string) => false;
+const PAGES_OF_ALL = ["new", "place", "compare"];
+
+export const isOnGlobe = (page: string) => pathOf(page) === "/";
+
 interface TrailProps {
   /** Asks about what isn't saved. */
   mayLeave: () => boolean;
@@ -76,6 +98,17 @@ interface TrailProps {
 export function Trail({ mayLeave }: TrailProps) {
   const [path] = useLocation();
   const search = useSearch();
+  const { dives, training } = useLog();
+  isGone = (page) => {
+    if (!dives) return false;
+    const [, kind, id = ""] = pathOf(page).split("/");
+    if (kind === "training") {
+      return id !== "" && id !== "new" && !training.some((one) => one.id === id);
+    }
+    const dive =
+      kind === "dives" && id && !PAGES_OF_ALL.includes(id) ? id : paramsOf(page).get("dive");
+    return dive !== null && !dives.some((one) => one.id === dive);
+  };
   const shown = useRef({ page: here(), depth: 0 });
   const ask = useRef(mayLeave);
   ask.current = mayLeave;
@@ -89,14 +122,17 @@ export function Trail({ mayLeave }: TrailProps) {
   useLayoutEffect(() => {
     let isReturning = false;
     const moved = (event: PopStateEvent) => {
+      isGoing = false;
+      const away = shown.current.depth - (stepNow()?.depth ?? shown.current.depth);
       if (isReturning) {
-        isReturning = false;
         event.stopImmediatePropagation();
+        // The button may have been pressed again meanwhile.
+        if (away === 0) isReturning = false;
+        else window.history.go(away);
         return;
       }
       const arrive = onArrival;
       onArrival = undefined;
-      const away = shown.current.depth - (stepNow()?.depth ?? shown.current.depth);
       if (away !== 0 && !isSameView(shown.current.page, here()) && !ask.current()) {
         // The address has changed already, so it is changed back before the page hears of it.
         isReturning = true;
@@ -104,7 +140,26 @@ export function Trail({ mayLeave }: TrailProps) {
         window.history.go(away);
         return;
       }
+      if (isGone(here())) {
+        const steps = away > 0 ? stepsTo(() => true) : -away;
+        if (steps) {
+          event.stopImmediatePropagation();
+          isReturning = away < 0;
+          window.history.go(-steps);
+          return;
+        }
+        // Nothing before it is left either.
+        const all = here().startsWith("/training") ? "/training" : "/dives";
+        window.history.replaceState(window.history.state, "", all);
+        return;
+      }
       arrive?.();
+      const { page } = shown.current;
+      if (isOnGlobe(page) && isOnGlobe(here()) && !paramsOf(page).has("map")) {
+        // The map zooms out, and has to stay in view for that. The browser scrolls just after this.
+        const top = window.scrollY;
+        requestAnimationFrame(() => window.scrollTo(0, top));
+      }
     };
     window.addEventListener("popstate", moved, true);
     return () => window.removeEventListener("popstate", moved, true);
@@ -113,11 +168,12 @@ export function Trail({ mayLeave }: TrailProps) {
   return null;
 }
 
-/** How many pages back the nearest one is that fits, if all those in between may be skipped. */
+/** How many pages back the nearest one is that fits, if all those in between may be skipped. Those of what is gone always are. */
 export function stepsTo(fits: (page: string) => boolean, maySkip = (_page: string) => true) {
   const before = stepNow()?.before ?? [];
   for (let steps = 1; steps <= before.length; steps++) {
     const page = before.at(-steps) ?? "";
+    if (isGone(page)) continue;
     if (fits(page)) return steps;
     if (!maySkip(page)) return undefined;
   }
@@ -138,7 +194,7 @@ export function useReturn() {
       const isOther = here() !== to && pathOf(to) === window.location.pathname;
       if (isOther && !asItWas) navigate(to, { replace: true });
     };
-    window.history.go(-steps);
+    goBack(steps);
   };
 }
 
@@ -146,6 +202,10 @@ export function useReturn() {
 export const isAbout = (id: string) => (page: string) =>
   pathOf(page).split("/").includes(id) ||
   ["dive", "animal"].some((name) => paramsOf(page).get(name) === id);
+
+/** How far back it is from something that was deleted. Without anything else before it, to the very first page. */
+export const stepsPast = (id: string) =>
+  stepsTo((page) => !isAbout(id)(page)) ?? stepNow()?.before.length;
 
 const isForm = (page: string) => /\/(new|edit)$/.test(pathOf(page));
 

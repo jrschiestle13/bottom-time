@@ -50,7 +50,7 @@ export function ComparePage() {
   return (
     <>
       <title>Same dive? · Bottom Time</title>
-      <BackLink otherwise={["/dives", "All dives"]} />
+      <BackLink otherwise="/dives" />
       <h1 className="heading" ref={heading} tabIndex={-1}>
         Same dive?
       </h1>

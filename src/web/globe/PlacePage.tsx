@@ -12,7 +12,7 @@ import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
 import { Suggestions } from "../Suggestions";
 import { SiteCredits, useSites } from "../sites";
-import { pathOf, stepsTo, useReturn } from "../trail";
+import { pageBefore, pathOf, useReturn } from "../trail";
 import { NoMap } from "./NoMap";
 import type { Spot, Target } from "./Picker";
 import "./PlacePage.css";
@@ -98,14 +98,7 @@ export function PlacePage() {
       }
       if (!shown.current) return;
       const dive = `/dives/${only}`;
-      if (only)
-        leave(
-          stepsTo(
-            (page) => pathOf(page) === dive,
-            () => false,
-          ),
-          dive,
-        );
+      if (only) leave(pathOf(pageBefore(1) ?? "") === dive ? 1 : undefined, dive);
       else next(`${name ?? "The dive"} is on the map.`);
     } catch (error) {
       setFailure(
@@ -118,9 +111,7 @@ export function PlacePage() {
   return (
     <>
       <title>Put on the map · Bottom Time</title>
-      <BackLink
-        otherwise={only ? [`/dives/${only}`, "Back to the dive"] : ["/", "Back to the map"]}
-      />
+      <BackLink otherwise={only ? `/dives/${only}` : "/"} />
       <h1 className="heading">Where?</h1>
       <LoadProblem />
       {dives && !group && (
