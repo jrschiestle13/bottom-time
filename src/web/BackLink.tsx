@@ -1,6 +1,6 @@
 import { Link, useLocation, useSearch } from "wouter";
 import "./BackLink.css";
-import { goBack, origin, paramsOf, pathOf } from "./trail";
+import { isPressedAgain, origin, paramsOf, pathOf } from "./trail";
 
 interface Props {
   /** The id or name of what this page is about. Other pages about that are skipped. */
@@ -22,9 +22,10 @@ export function BackLink({ about, otherwise }: Props) {
         href={page}
         className="button back-button"
         onClick={(event) => {
+          if (isPressedAgain()) return event.preventDefault();
           if (!from) return;
           event.preventDefault();
-          goBack(from.steps);
+          window.history.go(-from.steps);
         }}
       >
         <BackArrow />
@@ -50,7 +51,6 @@ const NAMES: Record<string, string> = {
   "/wildlife": "All wildlife",
   "/training": "All training",
   "/photos": "All photos",
-  "/import": "Back to the import",
   "/backup": "Back to the backup",
 };
 

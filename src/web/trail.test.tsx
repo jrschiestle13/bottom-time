@@ -28,7 +28,9 @@ const click = async (
   name: string | RegExp,
 ) => user.click((await screen.findAllByRole(role, { name }))[0] as HTMLElement);
 
-beforeEach(() => {
+beforeEach(async () => {
+  // So that no test is a double tap after the one before.
+  await new Promise((done) => setTimeout(done, 400));
   const dive = (id: string, place: string, longitude: number, siteName = id): StoredDive => ({
     id,
     version: 1,
@@ -203,16 +205,20 @@ describe("going back", () => {
     expect(at()).toBe("/dives");
   });
 
-  it("goes back once when it is pressed twice", async () => {
+  it("goes back once for a double tap, also when the next page has a button there too", async () => {
     const user = open("/wildlife");
-    await click(user, "link", "Dives");
-    await click(user, "link", /reef.*Bonaire/);
-    const button = await screen.findByRole("link", { name: "All dives" });
-    button.click();
-    button.click();
-    await arriveAt("/dives");
+    await click(user, "link", /^Seahorse/);
+    await click(user, "link", /^reef/);
+    await arriveAt("/dives/reef");
+    (await screen.findByRole("link", { name: "Back to Seahorse" })).click();
+    await arriveAt("/wildlife?animal=Seahorse");
+    const next = await screen.findByRole("link", { name: "All wildlife" });
+    next.click();
     await new Promise((done) => setTimeout(done, 50));
-    expect(at()).toBe("/dives");
+    expect(at()).toBe("/wildlife?animal=Seahorse");
+    await new Promise((done) => setTimeout(done, 400));
+    next.click();
+    await arriveAt("/wildlife");
   });
 
   it("never links to another website", async () => {
@@ -292,6 +298,7 @@ describe("going back on the globe", () => {
     await arriveAt("/?dive=reef");
     await click(user, "button", "Back to the dive");
     await arriveAt("/dives/reef");
+    await new Promise((done) => setTimeout(done, 400));
     await click(user, "link", "All dives");
     await arriveAt("/dives");
   });
@@ -314,6 +321,33 @@ describe("going back on the globe", () => {
     await click(user, "button", "Larger map");
     await click(user, "button", "Back to the dive");
     await arriveAt("/dives/reef");
+    expect(window.history.state.depth).toBe(0);
+  });
+
+  it("keeps the name being typed, and asks about it, when the map is made smaller", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const user = open("/?map=large");
+    await click(user, "button", /^Bonaire/);
+    await click(user, "button", "Rename or combine");
+    await user.type(screen.getByLabelText("Name"), "!");
+    await click(user, "button", "Smaller map");
+    await arriveAt("/?place=Bonaire&edit=1");
+    expect(window.history.state.depth).toBe(0);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Name").value).toBe("Bonaire!");
+    await user.click(screen.getByRole("link", { name: "Dives" }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a place whose only dive was deleted", async () => {
+    vi.stubGlobal("confirm", () => true);
+    const user = open("/");
+    await click(user, "button", /^Bonaire/);
+    await click(user, "link", /^reef/);
+    await click(user, "link", "Edit");
+    await click(user, "button", "Delete dive");
+    await arriveAt("/");
     expect(window.history.state.depth).toBe(0);
   });
 });

@@ -12,7 +12,16 @@ import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
 import { PassingBy } from "../motion/PassingBy";
 import { PlaceSuggestion } from "../PlaceSuggestion";
-import { goBack, isOnGlobe, KEEP_SCROLL, paramsOf, pathOf, stepsTo, useReturn } from "../trail";
+import {
+  isOnGlobe,
+  isPressedAgain,
+  KEEP_SCROLL,
+  paramsOf,
+  pathOf,
+  stepsTo,
+  stepsToFirst,
+  useReturn,
+} from "../trail";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
 import { NoMap } from "./NoMap";
@@ -82,7 +91,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
     const isLargeToo = (page: string) => isOnGlobe(page) && paramsOf(page).has("map");
     const page = addressOf(next);
     const isBefore = stepsTo((one) => one === page, isLargeToo);
-    const first = (stepsTo((one) => !isLargeToo(one)) ?? 1) - 1;
+    const first = (stepsTo((one) => !isLargeToo(one)) ?? stepsToFirst() + 1) - 1;
     leave(isBefore ?? first, page);
   };
   const shrink = useRef(() => {});
@@ -140,7 +149,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
   };
   const out: WayBack | undefined = place && {
     name: site ? `Back to ${titleOf(place)}` : "All places",
-    go: () => chooseInList(site && place.key),
+    go: () => !isPressedAgain() && chooseInList(site && place.key),
   };
   const toWanted = stepsTo((page) => pathOf(page) === `/dives/${wanted}`, isOnGlobe);
   const toDive: WayBack | undefined =
@@ -148,8 +157,36 @@ export function GlobePage({ setUnsaved }: PageProps) {
       ? undefined
       : {
           name: "Back to the dive",
-          go: () => (toWanted ? goBack(toWanted) : navigate(`/dives/${wanted}`)),
+          go: () =>
+            !isPressedAgain() &&
+            (toWanted ? window.history.go(-toWanted) : navigate(`/dives/${wanted}`)),
         };
+  // Such as after the only dive there was deleted. Then it is a step that shows nothing of its own.
+  const isLost = dives !== undefined && !place && levelOf(params) > 0;
+  const showAll = useRef(() => {});
+  showAll.current = () => show({});
+  useEffect(() => {
+    if (!isLost) return;
+    const timer = setTimeout(() => showAll.current());
+    return () => clearTimeout(timer);
+  }, [isLost]);
+
+  // The map zooms out on the way back, and has to be in view for that. The browser scrolls just after this.
+  useEffect(() => {
+    if (large) return;
+    const moved = () => {
+      if (window.location.pathname !== "/") return;
+      const top = window.scrollY;
+      requestAnimationFrame(() => {
+        window.scrollTo(0, top);
+        box.current?.scrollIntoView({ block: "nearest" });
+      });
+    };
+    // Before the page changes, and after Trail, which may keep it from changing.
+    window.addEventListener("popstate", moved, true);
+    return () => window.removeEventListener("popstate", moved, true);
+  }, [large]);
+
   const known = places.filter(({ name }) => name !== undefined).length;
 
   return (

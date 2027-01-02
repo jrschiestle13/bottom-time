@@ -12,7 +12,7 @@ import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
 import { Suggestions } from "../Suggestions";
 import { SiteCredits, useSites } from "../sites";
-import { pageBefore, pathOf, useReturn } from "../trail";
+import { pathOf, stepsTo, useReturn } from "../trail";
 import { NoMap } from "./NoMap";
 import type { Spot, Target } from "./Picker";
 import "./PlacePage.css";
@@ -97,9 +97,16 @@ export function PlacePage() {
         done++;
       }
       if (!shown.current) return;
-      const dive = `/dives/${only}`;
-      if (only) leave(pathOf(pageBefore(1) ?? "") === dive ? 1 : undefined, dive);
-      else next(`${name ?? "The dive"} is on the map.`);
+      if (only) {
+        const dive = `/dives/${only}`;
+        leave(
+          stepsTo(
+            (page) => pathOf(page) === dive,
+            () => false,
+          ),
+          dive,
+        );
+      } else next(`${name ?? "The dive"} is on the map.`);
     } catch (error) {
       setFailure(
         `${done > 0 ? `Placed ${countDives(done)}, then it stopped. ` : ""}${messageOf(error)}`,

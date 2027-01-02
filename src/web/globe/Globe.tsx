@@ -89,6 +89,8 @@ export default function Globe({
   const [map, setMap] = useState<MapLibre>();
   const [near, setNear] = useState(false);
   const [isZoomedIn, setIsZoomedIn] = useState(false);
+  /** On its way to the whole globe, which needs no button any more. */
+  const [isZoomingOut, setIsZoomingOut] = useState(false);
   const choose = useRef(onChoose);
   choose.current = onChoose;
   const target = places.find(({ key }) => key === chosen);
@@ -107,6 +109,7 @@ export default function Globe({
     zoomed();
     created.on("zoom", zoomed);
     created.on("moveend", () => {
+      setIsZoomingOut(false);
       const { lng, lat } = created.getCenter();
       view().set({ center: [lng, lat], zoom: created.getZoom() });
     });
@@ -206,6 +209,7 @@ export default function Globe({
       return;
     }
     showWhole(map);
+    setIsZoomingOut(map.isMoving());
   }, [map, seen, large, tracks, isLake]);
 
   useEffect(() => {
@@ -226,7 +230,7 @@ export default function Globe({
   return (
     <>
       <div ref={box} className="globe-map" data-routes={tracks.length > 0} />
-      {map && (back || isZoomedIn) && (
+      {map && (back || (isZoomedIn && !isZoomingOut && !chosen)) && (
         <button
           type="button"
           className="button back-button globe-back"
@@ -235,6 +239,7 @@ export default function Globe({
             // This button goes away.
             map.getCanvas().focus({ preventScroll: true });
             showWhole(map);
+            setIsZoomingOut(map.isMoving());
           }}
         >
           <BackArrow />

@@ -196,7 +196,7 @@ an import can be previewed before anything is saved.
 - **Every page in the browser's history carries its trail** (`src/web/trail.ts`): which pages came before it. The browser doesn't say. So
   the back button of a page goes back for real, to where it was opened from and as that was left, instead of opening another copy.
 - **Nobody comes back to a form that is done.** Saving goes back to the page that the form was opened from, or puts the dive in the form's
-  place. Use `useReturn` for this, not `navigate`. Pages of a dive or training that is no longer in the log, such as after joining two dives, are skipped.
+  place. Use `useReturn` for this, not `navigate`. Pages of a dive or training that is no longer in the log, such as after joining two dives, are skipped. So is a place without dives.
 - **The browser's back button asks too** when something typed would be lost. The address has changed by then, so `Trail` changes it back if the answer is no.
 - **On the globe each step further in is a page**: a place, a site, its name being changed, the larger map. Another place on the same level takes
   the page of the last one, so that going back zooms out instead of going through every place looked at.
