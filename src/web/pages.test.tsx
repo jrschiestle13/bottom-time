@@ -826,6 +826,21 @@ describe("without a connection", () => {
     expect(await screen.findByRole("heading", { name: "Dahab" })).toBeTruthy();
   });
 
+  it("an installed app goes back to a dive that its copy doesn't have", async () => {
+    const caches = install(true);
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    await waitFor(async () => expect((await kept(caches)).dives).toHaveLength(1));
+    goOffline();
+    const user = await reopen("/dives/elsewhere");
+    await screen.findByText(/This copy is from/);
+    await user.click(screen.getAllByRole("link", { name: "Dives" })[0] as HTMLElement);
+    await screen.findByText("Salt Pier");
+    window.history.back();
+    await waitFor(() => expect(screen.queryByText("Salt Pier")).toBeNull());
+    expect(window.location.pathname).toBe("/dives/elsewhere");
+  });
+
   it("an installed app still has the certifications", async () => {
     training = { version: 1, entries: [{ id: "a", kind: "earned", name: "Deep Diver" }] };
     const caches = install(true);
@@ -1504,7 +1519,7 @@ describe("choosing a file whose dive is in the log", () => {
       open("/import");
       await choose(ssiFile);
       expect(await screen.findByText(/not enough agrees to tell/)).toBeTruthy();
-      expect(screen.getByText("1 dive to add, 1 to decide, 11 skipped.")).toBeTruthy();
+      expect(await screen.findByText("1 dive to add, 1 to decide, 11 skipped.")).toBeTruthy();
       await press(/^Update anyway/);
       expect(screen.getByRole("button", { name: "Add 1 and update 1 dive" })).toBeTruthy();
     });

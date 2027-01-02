@@ -109,6 +109,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
     };
   }, [large]);
 
+  const [hasMap, setHasMap] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   // What had the focus is gone after choosing in the list, so it moves to what replaced it.
   const list = useRef<HTMLDivElement>(null);
@@ -268,7 +269,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
       </div>
       {(dives || !problem) && (
         <div className="globe-box" ref={box}>
-          <NoMap>
+          <NoMap onFail={() => setHasMap(false)}>
             <Suspense>
               {dives && (
                 <Globe
@@ -289,6 +290,9 @@ export function GlobePage({ setUnsaved }: PageProps) {
                 {onMap.name}
               </button>
             )}
+          </NoMap>
+          {/* Also the way out of a large map that turns out not to work. */}
+          {(hasMap || large) && (
             <button
               type="button"
               className="globe-size"
@@ -300,7 +304,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
                 <path d={large ? "M8 2v6H2M12 18v-6h6" : "M12 2h6v6M8 18H2v-6"} />
               </svg>
             </button>
-          </NoMap>
+          )}
         </div>
       )}
     </div>
