@@ -56,8 +56,13 @@ export function GlobePage({ setUnsaved }: PageProps) {
   const [params, setParams] = useSearchParams();
   const [, navigate] = useLocation();
   const leave = useReturn();
-  /** In the address, so that a phone's back button makes it smaller instead of leaving. */
-  const large = params.get("map") === "large";
+  const [hasMap, setHasMap] = useState(true);
+  /**
+   * In the address, so that a phone's back button makes it smaller instead of leaving. Without a map or dives to show in
+   * it, the page stays as it is, because a large map hides everything else.
+   */
+  const large =
+    params.get("map") === "large" && hasMap && (dives !== undefined || !(problem || isLoggedOut));
   const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
   /** Whether the place is being named. In the address, so that leaving it is asked about like leaving a page. */
   const isEditing = params.has("edit");
@@ -109,7 +114,6 @@ export function GlobePage({ setUnsaved }: PageProps) {
     };
   }, [large]);
 
-  const [hasMap, setHasMap] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   // What had the focus is gone after choosing in the list, so it moves to what replaced it.
   const list = useRef<HTMLDivElement>(null);
@@ -290,9 +294,6 @@ export function GlobePage({ setUnsaved }: PageProps) {
                 {onMap.name}
               </button>
             )}
-          </NoMap>
-          {/* Also the way out of a large map that turns out not to work. */}
-          {(hasMap || large) && (
             <button
               type="button"
               className="globe-size"
@@ -304,7 +305,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
                 <path d={large ? "M8 2v6H2M12 18v-6h6" : "M12 2h6v6M8 18H2v-6"} />
               </svg>
             </button>
-          )}
+          </NoMap>
         </div>
       )}
     </div>

@@ -185,6 +185,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("a large map", () => {
+  const isLarge = () => document.querySelector(".globe-large") !== null;
+
+  it("fills the window", async () => {
+    open("/?map=large");
+    await screen.findByRole("button", { name: "Smaller map" });
+    expect(isLarge()).toBe(true);
+  });
+
+  it("doesn't hide the page when it can't be shown", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    map.fails = true;
+    try {
+      open("/?map=large");
+      await screen.findByText("The map can't be shown in this browser.");
+      expect(isLarge()).toBe(false);
+      expect(document.querySelector("header")?.inert).toBeFalsy();
+    } finally {
+      map.fails = false;
+    }
+  });
+
+  it("doesn't hide why the log can't be shown", async () => {
+    instead = async () => new Response("", { status: 500 });
+    open("/?map=large");
+    await screen.findByRole("button", { name: "Try again" });
+    expect(isLarge()).toBe(false);
+  });
+});
+
 describe("the theme", () => {
   let deviceIsDark: boolean;
   let deviceChanged: () => void;
@@ -400,7 +430,13 @@ describe("adding a dive", () => {
 });
 
 // Needs more of the map than the one below has.
-vi.mock("./globe/Globe", () => ({ default: () => null }));
+const map = vi.hoisted(() => ({ fails: false }));
+vi.mock("./globe/Globe", () => ({
+  default: () => {
+    if (map.fails) throw new Error("No graphics card");
+    return null;
+  },
+}));
 // The map needs a graphics card. This one only knows where it was sent.
 vi.mock("./globe/map", () => ({
   createMap: (_box: HTMLElement, center: Position, zoom = 0) => {
