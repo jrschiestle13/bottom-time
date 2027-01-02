@@ -205,7 +205,8 @@ gets its motion too. What has no surface stays still: the months of the training
   page of a training can be read all the time.
 - **Surface of a profile, or of the water of a dive without one:** swells and ripples in the same way. A wave is never higher than the water under it is deep, so that it ends
   gently on a slope. In a trough the page above shows (`--air`), not the dark ground.
-- **Life in the water:** fish and other animals cross the water of a dive, with a profile or without, from out of sight on one side to out of sight on the other.
+- **Life in the water:** fish and other animals cross the water of a dive, with a profile or without, from out of sight on one side to out of sight on the other. Water less than
+  60 px deep has no room for them.
   They come in groups of changing size, a few seconds to half a minute apart or only after the last have left, with at most three groups at once (two on a phone) and
   moments without any. Apart from plain small fish, only what the dive has under Seen comes by, told by its name or its species:
   turtles, sharks, rays, eels, jellyfish, angelfish and more, one of which is always the first. What was seen but has no drawing, such as
