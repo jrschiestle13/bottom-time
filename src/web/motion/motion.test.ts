@@ -8,6 +8,7 @@ import { Chances } from "./passing";
 import { Ripples } from "./ripples";
 import { play, type Scene } from "./stage";
 import { startOf } from "./Tally";
+import { inColumns } from "./Waterline";
 
 /** The same "chance" every time. */
 const chance = () => {
@@ -444,6 +445,24 @@ describe("what passes by", () => {
     for (let second = 0; second < 3600; second++) if (chances.step(1).hasFish) times++;
     expect(times).toBeGreaterThan(45);
     expect(times).toBeLessThan(75);
+  });
+});
+
+describe("the surface of columns", () => {
+  it("meets on a whole pixel of the canvas, whatever its density", () => {
+    const spot = (left: number, right: number) => ({
+      getBoundingClientRect: () => ({ left, right, height: 50 }),
+    });
+    const columns = [spot(10, 195.3), spot(195.3, 373.54)].map((one) => ({
+      ...one,
+      querySelector: () => ({ ...one, clientHeight: 50 }),
+    }));
+    const box = { ...spot(10, 400), classList: { contains: () => false }, children: columns };
+    for (const scale of [1, 1.25, 1.5, 2]) {
+      const [one, two] = inColumns(box as unknown as HTMLElement, 390, scale);
+      expect(one?.to).toBe(two?.from);
+      expect((one?.to ?? 0) * scale).toBeCloseTo(Math.round(185.3 * scale));
+    }
   });
 });
 

@@ -9,8 +9,10 @@ import "./Waterline.css";
 const REACH = 90;
 
 /** The tops of the columns in a box. */
-export function inColumns(box: HTMLElement, width: number): Surface[] {
+export function inColumns(box: HTMLElement, width: number, scale: number): Surface[] {
   const { left } = box.getBoundingClientRect();
+  // To whole pixels of the canvas, or a seam shows where two of them meet.
+  const snap = (x: number) => Math.round(x * scale) / scale;
   const isPouring = box.classList.contains(POURING);
   return [...box.children].flatMap((column) => {
     const water = column.querySelector(".water-column");
@@ -21,9 +23,8 @@ export function inColumns(box: HTMLElement, width: number): Surface[] {
     const spot = column.getBoundingClientRect();
     const { height } = water.getBoundingClientRect();
     return {
-      // In whole pixels, or a seam shows where two of them meet.
-      from: Math.max(0, Math.round(spot.left - left)),
-      to: Math.min(width, Math.round(spot.right - left)),
+      from: Math.max(0, snap(spot.left - left)),
+      to: Math.min(width, snap(spot.right - left)),
       depthAt: () => height,
     };
   });
@@ -32,8 +33,8 @@ export function inColumns(box: HTMLElement, width: number): Surface[] {
 interface Props {
   /** What the water is in. Touches are heard there. */
   box: RefObject<HTMLElement | null>;
-  /** Finds the surfaces in it. Asked for every frame. */
-  surfaces: (box: HTMLElement, width: number) => Surface[];
+  /** Finds the surfaces in it. Asked for every frame, with how many pixels of the canvas are as wide as one of these. */
+  surfaces: (box: HTMLElement, width: number, scale: number) => Surface[];
 }
 
 /**
@@ -56,7 +57,9 @@ export function Waterline({ box: place, surfaces }: Props) {
       step: (seconds) => ripples.step(seconds),
       draw(pen, colour) {
         const line = height / 2;
-        for (const { from, to, depthAt } of surfaces(box, width)) {
+        // As the canvas has it. The window may have moved to a sharper screen since.
+        const scale = pen.getTransform().a;
+        for (const { from, to, depthAt } of surfaces(box, width, scale)) {
           if (to <= from) continue;
           const floor = (x: number) => line + Math.min(line, depthAt(x));
           // No higher or lower than the water is deep, so that it ends gently on a slope.
