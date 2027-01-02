@@ -55,6 +55,8 @@ export function ThemeSwitch() {
       }}
       onPointerMove={follow}
       onPointerUp={(event) => {
+        // Another button, or a drag that began elsewhere.
+        if (from.current === undefined) return;
         const isFar = follow(event) > WAY / 3;
         letGo();
         // Without a slide, the click does it.
@@ -62,6 +64,8 @@ export function ThemeSwitch() {
         if (isFar || isPress) chooseTheme(isDark ? "light" : "dark");
       }}
       onPointerCancel={letGo}
+      // Selected along with the text around it, it would be dragged away instead.
+      onDragStart={(event) => event.preventDefault()}
       onClick={({ detail }) => {
         // The end of a slide with the mouse is a click too. One from the keyboard has no detail.
         if (!hasSlid.current || detail === 0) chooseTheme(isDark ? "light" : "dark");
