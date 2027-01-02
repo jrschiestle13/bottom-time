@@ -44,7 +44,12 @@ export function Around({ dive, traits, setUnsaved, onClose }: Props) {
   useEffect(() => {
     isHere.current = true;
     heading.current?.focus({ preventScroll: true });
+    // Going back to this page after saving scrolls it to where it was, which the browser does just before this.
+    const frame = requestAnimationFrame(() =>
+      heading.current?.scrollIntoView({ block: "nearest" }),
+    );
     return () => {
+      cancelAnimationFrame(frame);
       isHere.current = false;
       setUnsaved(undefined);
     };

@@ -110,6 +110,21 @@
   box-shadow: none;
 }
 
+/* Between the buttons for zooming and for the size of the map. */
+.globe-back {
+  position: absolute;
+  top: var(--space-2);
+  left: calc(var(--map-edge, var(--gutter)) + var(--touch) + var(--space-1));
+  max-width: calc(100% - 2 * (var(--map-edge, var(--gutter)) + var(--touch) + var(--space-1)));
+  padding-block: 4px;
+  background: var(--soft-solid);
+  line-height: 1.2;
+}
+
+.globe-back:focus-visible {
+  outline-offset: -4px;
+}
+
 .globe-map .maplibregl-ctrl-attrib {
   padding: 2px var(--space-1);
   border-radius: var(--round-small);

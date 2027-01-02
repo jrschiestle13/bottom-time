@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useSearch } from "wouter";
+import { useSearch } from "wouter";
 import { animalsIn, finishLast, knownAnimals } from "../core/animals";
 import { changedTraits, offersOf } from "../core/around";
 import type { Dive, DiveFields } from "../core/dive";
@@ -29,6 +29,7 @@ import type { SiteFields } from "../core/places";
 import type { KnownSite } from "../core/sites";
 import { unitFor } from "../core/units";
 import { askAround } from "./Around";
+import { BackLink } from "./BackLink";
 import { MONTH_OPTIONS, SelectField, TextField, type TextProps } from "./Fields";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
@@ -37,15 +38,25 @@ import { NotFound } from "./NotFound";
 import { SiteSuggestions } from "./SiteSuggestions";
 import { Suggestions } from "./Suggestions";
 import { useSaving } from "./saving";
+import { stepsPast, stepsTo, useReturn } from "./trail";
 import { UnitsSwitch, useUnits } from "./units";
 
-/** Where to go after saving: to the dive, with a question if what was entered may go for others too. */
+/** The page to show after saving: of the dive, with a question if what was entered may go for others too. */
 function pageAfter(saved: Dive, before: DiveFields, dives: Dive[] = []) {
   const traits = changedTraits(before, saved);
   return offersOf(saved, dives, traits).length > 0
     ? askAround(saved.id, traits)
     : `/dives/${saved.id}`;
 }
+
+/** How far back a form of a dive was opened from, if what comes after it can go on there. */
+const stepsToOpener = (id: string) =>
+  stepsTo(
+    (page) =>
+      [`/dives/${id}`, `/dives/${id}/code`, "/dives/place"].includes(page.replace(/\?same=.*/, "")),
+    // Its map couldn't be drawn, and the position was typed instead.
+    (page) => page === `/dives/place?dive=${id}`,
+  );
 
 export interface PageProps {
   /** Takes the question to ask before leaving, or nothing once all is saved. */
@@ -54,7 +65,7 @@ export interface PageProps {
 
 export function AddDivePage({ setUnsaved }: PageProps) {
   const { dives, add } = useLog();
-  const [, navigate] = useLocation();
+  const leave = useReturn();
   // A new one gives a new form after saving. Its dive has an id before it is sent, so that trying again after a lost
   // answer doesn't add it twice.
   const [start, setStart] = useState<{ id: string; fields: DiveFields; saved?: string }>(() => ({
@@ -67,6 +78,7 @@ export function AddDivePage({ setUnsaved }: PageProps) {
   return (
     <>
       <title>Add a dive · Bottom Time</title>
+      <BackLink otherwise="/dives" />
       <h1 className="heading">Add a dive</h1>
       <Tally key={`tally ${start.id}`} />
       <DiveForm
@@ -82,7 +94,7 @@ export function AddDivePage({ setUnsaved }: PageProps) {
           const saved = await add(id, fields, before);
           return () => {
             if (dives) gain(dives.length);
-            if (!another) return navigate(pageAfter(saved, {}, dives));
+            if (!another) return leave(undefined, pageAfter(saved, {}, dives));
             sent.current = [];
             setStart({
               id: crypto.randomUUID(),
@@ -101,7 +113,7 @@ const wait = async () => () => {};
 
 export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
   const { dives, problem, update, remove } = useLog();
-  const [, navigate] = useLocation();
+  const leave = useReturn();
   // The copy being edited. Later changes elsewhere must not slip under it.
   const [dive, setDive] = useState<Dive>();
   const loaded = dives?.find((other) => other.id === id);
@@ -112,6 +124,7 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
   return (
     <>
       <title>Edit dive · Bottom Time</title>
+      <BackLink otherwise={`/dives/${id}`} />
       <h1 className="heading">Edit dive</h1>
       <LoadProblem />
       {dive ? (
@@ -122,11 +135,11 @@ export function EditDivePage({ id, setUnsaved }: PageProps & { id: string }) {
           setUnsaved={setUnsaved}
           onSave={async (fields) => {
             const saved = await update(dive, fields);
-            return () => navigate(pageAfter(saved, dive, dives));
+            return () => leave(stepsToOpener(id), pageAfter(saved, dive, dives));
           }}
           onDelete={async () => {
             await remove(dive);
-            return () => navigate("/dives");
+            return () => leave(stepsPast(id), "/dives", true);
           }}
         />
       ) : (

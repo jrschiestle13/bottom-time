@@ -46,6 +46,9 @@ On a phone, the same pages are one column:
   <img src="guide/phone-dive.webp" alt="One dive on a phone, with its depth over time" width="32%" />
 </p>
 
+To zoom out again, press the button with the arrow on the map, such as **All places** or **Whole globe**, or go back in your browser or on your phone. Going
+back from a dive brings you to the map as you left it, and from the larger map to the smaller one.
+
 ### Give places your own names
 
 Places are named after what is recorded for the dives, so one trip can be listed as several, or under a name that few
@@ -117,6 +120,8 @@ the photo. One without a time, or from before or after the dive, is only in the 
 
 You only see all this if your copy has [storage for photos](deploying.md#storage-for-photos), except for the album, which needs none.
 
+The button with the arrow, at the top, goes back to where you opened the dive from: the list, as you had searched and scrolled it, the map or an animal.
+
 ## Add a dive
 
 Type what you remember. While you type the site, your own sites come up, and known ones from a database of more than
@@ -136,7 +141,10 @@ list of dives can show only those. Leave it open if you don't know: that isn't t
 entered, such as training, the weights or the buddies, it asks whether to fill it in for them too. What usually goes for a whole trip, such as training or the buddies, starts out ticked for all of them, and the
 place, weights, suit, tank, entry, guide and photo album only for dives of the same day. Untick what doesn't apply, open a
 field to pick its dives one by one, or choose **Not now**. What you typed for those dives never changes. SSI marks every dive as fun unless told otherwise, so those are
-listed for training too, but only changed if you tick them. **Fill in the dives around it**, on a dive, asks again later.
+listed for training too, but only changed if you tick them. **Fill in the dives around it**, on a dive, asks again later, or for the first
+time if you edited the dive from **Send to SSI** or while putting dives on the map.
+
+Going back after saving skips the form, and brings you to where you were before it. If you go back with something typed but not saved, the app asks first.
 
 When a dive is added, bubbles rise to the number of dives in your log, and it goes up.
 

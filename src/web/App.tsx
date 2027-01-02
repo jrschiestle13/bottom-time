@@ -16,6 +16,7 @@ import { Descent, type DescentHandle } from "./motion/Descent";
 import { NotFound } from "./NotFound";
 import { PhotosPage } from "./PhotosPage";
 import { ThemeSwitch } from "./ThemeSwitch";
+import { isSameView, move, Trail } from "./trail";
 import { AddTrainingPage, EditTrainingPage } from "./training/TrainingForm";
 import { OneTraining, TrainingPage } from "./training/TrainingPage";
 import { UnitsProvider } from "./units";
@@ -34,7 +35,7 @@ export function App() {
     return true;
   }, []);
 
-  // Links inside the app ask by themselves. This covers closing the page, or reloading it in the browser. Safari on an
+  // Links inside the app ask by themselves, and Trail asks for the browser's buttons. This covers closing the page, or reloading it in the browser. Safari on an
   // iPhone may ignore it.
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -49,14 +50,11 @@ export function App() {
   return (
     <Router
       aroundNav={(navigate, to, options) => {
+        const here = window.location.pathname + window.location.search;
+        const isHere = to === here;
         // A link to the page that is open leaves nothing.
-        const isHere = to === window.location.pathname + window.location.search;
-        if (!isHere && !mayLeave()) return;
-        const go = () => {
-          navigate(to, options);
-          // Going back restores the place by itself, and a filter replaces the address without moving.
-          if (!options?.replace) window.scrollTo(0, 0);
-        };
+        if (!isSameView(to, here) && !mayLeave()) return;
+        const go = () => move(navigate, to, options);
         if (isHere || options?.replace) {
           descent.current?.cancel();
           go();
@@ -65,6 +63,7 @@ export function App() {
     >
       <UnitsProvider>
         <LogProvider>
+          <Trail mayLeave={mayLeave} />
           <Header />
           <main>
             <Switch>

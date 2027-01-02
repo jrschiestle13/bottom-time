@@ -1,16 +1,27 @@
 import { type CSSProperties, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "wouter";
+import { Link, useLocation, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives, type Dive } from "../../core/dive";
 import { groupByPlace, type Place, type Position, positionOf } from "../../core/places";
 import { trackOf } from "../../core/route";
 import { format } from "../../core/units";
 import { fetchSeries, mayHaveSeries } from "../api";
+import { BackArrow } from "../BackLink";
 import type { PageProps } from "../DiveForm";
 import { LoadProblem } from "../LoadProblem";
 import { useLog } from "../log";
 import { PassingBy } from "../motion/PassingBy";
 import { PlaceSuggestion } from "../PlaceSuggestion";
+import {
+  isOnGlobe,
+  isPressedAgain,
+  KEEP_SCROLL,
+  paramsOf,
+  pathOf,
+  stepsTo,
+  stepsToFirst,
+  useReturn,
+} from "../trail";
 import { useUnits } from "../units";
 import { WaterBar } from "../WaterColumn";
 import { NoMap } from "./NoMap";
@@ -22,10 +33,31 @@ const Globe = lazy(() => import("./Globe"));
 
 const titleOf = (place: Place) => nameOf(place, place.position !== undefined);
 
+/** How far in a page of the globe is: all places, one of them, a site there, or a place being named. */
+const levelOf = (params: URLSearchParams) =>
+  params.has("edit")
+    ? 3
+    : params.has("site") || params.has("dive")
+      ? 2
+      : params.has("place")
+        ? 1
+        : 0;
+
+const addressOf = (params: URLSearchParams) => (params.size > 0 ? `/?${params}` : "/");
+
+/** What the map goes back to. */
+export interface WayBack {
+  name: string;
+  go: () => void;
+}
+
 export function GlobePage({ setUnsaved }: PageProps) {
   const { dives, groups, problem, isLoggedOut } = useLog();
   const [params, setParams] = useSearchParams();
-  const [large, setLarge] = useState(false);
+  const [, navigate] = useLocation();
+  const leave = useReturn();
+  /** In the address, so that a phone's back button makes it smaller instead of leaving. */
+  const large = params.get("map") === "large";
   const places = useMemo(() => groupByPlace(dives ?? [], groups), [dives, groups]);
   /** Whether the place is being named. In the address, so that leaving it is asked about like leaving a page. */
   const isEditing = params.has("edit");
@@ -50,16 +82,30 @@ export function GlobePage({ setUnsaved }: PageProps) {
 
   const unplaced = dives?.filter((dive) => !positionOf(dive)) ?? [];
 
+  const resize = (isLarge: boolean) => {
+    const next = new URLSearchParams(params);
+    if (isLarge) next.set("map", "large");
+    else next.delete("map");
+    if (isLarge) return setParams(next, { state: KEEP_SCROLL });
+    // Everything looked at in the larger map becomes one step, so that going back never makes it larger again.
+    const isLargeToo = (page: string) => isOnGlobe(page) && paramsOf(page).has("map");
+    const page = addressOf(next);
+    const isBefore = stepsTo((one) => one === page, isLargeToo);
+    const first = (stepsTo((one) => !isLargeToo(one)) ?? stepsToFirst() + 1) - 1;
+    leave(isBefore ?? first, page);
+  };
+  const shrink = useRef(() => {});
+  shrink.current = () => resize(false);
   // The larger map covers the page, so nothing under it should be reached either.
   useEffect(() => {
     if (!large) return;
     const covered = document.querySelectorAll<HTMLElement>("#root > :not(main)");
-    const shrink = ({ key }: KeyboardEvent) => key === "Escape" && setLarge(false);
+    const pressed = ({ key }: KeyboardEvent) => key === "Escape" && shrink.current();
     for (const one of covered) one.inert = true;
-    document.addEventListener("keydown", shrink);
+    document.addEventListener("keydown", pressed);
     return () => {
       for (const one of covered) one.inert = false;
-      document.removeEventListener("keydown", shrink);
+      document.removeEventListener("keydown", pressed);
     };
   }, [large]);
 
@@ -76,22 +122,76 @@ export function GlobePage({ setUnsaved }: PageProps) {
     shown.current?.focus({ preventScroll: true });
   });
 
+  /**
+   * Going further in is a new page, and going out leads back to the one before it. So the browser's back button zooms
+   * out a step at a time, however many places were looked at.
+   */
+  const show = (view: Record<string, string>) => {
+    const next = new URLSearchParams({ ...view, ...(large && { map: "large" }) });
+    const level = levelOf(next);
+    if (level > levelOf(params)) return setParams(next, { state: KEEP_SCROLL });
+    const steps =
+      level < levelOf(params)
+        ? stepsTo(
+            (page) => isOnGlobe(page) && levelOf(paramsOf(page)) === level,
+            (page) => isOnGlobe(page) && levelOf(paramsOf(page)) > level,
+          )
+        : undefined;
+    leave(steps, addressOf(next));
+  };
   const choose = (placeKey?: string, siteKey?: string) =>
-    setParams(
-      { ...(placeKey && { place: placeKey }), ...(siteKey && { site: siteKey }) },
-      { replace: true },
-    );
+    show({ ...(placeKey && { place: placeKey }), ...(siteKey && { site: siteKey }) });
   const chooseInList = (placeKey?: string) => {
     moveFocus.current = true;
     choose(placeKey);
     // On a phone the map may be out of sight above a long list.
     box.current?.scrollIntoView({ block: "nearest" });
   };
+  const out: WayBack | undefined = place && {
+    name: site ? `Back to ${titleOf(place)}` : "All places",
+    go: () => !isPressedAgain() && chooseInList(site && place.key),
+  };
+  const toWanted = stepsTo((page) => pathOf(page) === `/dives/${wanted}`, isOnGlobe);
+  const toDive: WayBack | undefined =
+    wanted === null || !site
+      ? undefined
+      : {
+          name: "Back to the dive",
+          go: () =>
+            !isPressedAgain() &&
+            (toWanted ? window.history.go(-toWanted) : navigate(`/dives/${wanted}`)),
+        };
+  // Such as after the only dive there was deleted. Then it is a step that shows nothing of its own.
+  const isLost = dives !== undefined && !place && levelOf(params) > 0;
+  const showAll = useRef(() => {});
+  showAll.current = () => show({});
+  useEffect(() => {
+    if (!isLost) return;
+    const timer = setTimeout(() => showAll.current());
+    return () => clearTimeout(timer);
+  }, [isLost]);
+
+  // The map zooms out on the way back, and has to be in view for that. The browser scrolls just after this.
+  useEffect(() => {
+    if (large) return;
+    const moved = () => {
+      if (window.location.pathname !== "/") return;
+      const top = window.scrollY;
+      requestAnimationFrame(() => {
+        window.scrollTo(0, top);
+        box.current?.scrollIntoView({ block: "nearest" });
+      });
+    };
+    // Before the page changes, and after Trail, which may keep it from changing.
+    window.addEventListener("popstate", moved, true);
+    return () => window.removeEventListener("popstate", moved, true);
+  }, [large]);
+
   const known = places.filter(({ name }) => name !== undefined).length;
 
   return (
     <div
-      className={`globe-page ${large ? "globe-large" : ""} ${params.size > 0 ? "" : "globe-overview"}`}
+      className={`globe-page ${large ? "globe-large" : ""} ${levelOf(params) > 0 ? "" : "globe-overview"}`}
       style={{ "--digits": String(dives?.length ?? 0).length } as CSSProperties}
     >
       <title>Bottom Time</title>
@@ -137,12 +237,11 @@ export function GlobePage({ setUnsaved }: PageProps) {
                     : "Lines are the routes of your latest dives here, as the watch estimated them. They can be well off."
                   : undefined
               }
-              back={site ? `Back to ${titleOf(place)}` : "All places"}
-              onBack={() => chooseInList(site && place.key)}
+              back={[toDive, out].filter((way) => way !== undefined)}
               onEdit={
                 site || (!place.position && place.name === undefined)
                   ? undefined
-                  : () => setParams({ place: place.key, edit: "1" }, { replace: true })
+                  : () => show({ place: place.key, edit: "1" })
               }
             />
           ) : (
@@ -175,6 +274,8 @@ export function GlobePage({ setUnsaved }: PageProps) {
                   chosen={place?.key}
                   chosenSite={site?.key}
                   large={large}
+                  // While it is being named, the form has its own way out.
+                  back={isEditing ? undefined : (toDive ?? out)}
                   tracks={tracks}
                   onChoose={(one, spot) => choose(one.key, spot?.key)}
                 />
@@ -185,7 +286,7 @@ export function GlobePage({ setUnsaved }: PageProps) {
               className="globe-size"
               ref={size}
               aria-label={large ? "Smaller map" : "Larger map"}
-              onClick={() => setLarge(!large)}
+              onClick={() => resize(!large)}
             >
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d={large ? "M8 2v6H2M12 18v-6h6" : "M12 2h6v6M8 18H2v-6"} />
@@ -258,21 +359,22 @@ function Chosen({
   about,
   dives,
   back,
-  onBack,
   onEdit,
 }: {
   name: string;
   about?: string | undefined;
   dives: Dive[];
-  back: string;
-  onBack: () => void;
+  back: WayBack[];
   onEdit: (() => void) | undefined;
 }) {
   return (
     <section className="globe-chosen">
-      <button type="button" className="button" onClick={onBack}>
-        {back}
-      </button>
+      {back.map(({ name, go }) => (
+        <button key={name} type="button" className="button back-button" onClick={go}>
+          <BackArrow />
+          {name}
+        </button>
+      ))}
       {onEdit && (
         <button type="button" className="button" onClick={onEdit}>
           Rename or combine

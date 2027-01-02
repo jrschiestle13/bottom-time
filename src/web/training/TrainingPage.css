@@ -355,10 +355,6 @@ a.training-name {
 
 /* One certification */
 
-.training-back {
-  padding: var(--space-3) var(--gutter) 0;
-}
-
 .training-notes {
   padding: 0;
 }

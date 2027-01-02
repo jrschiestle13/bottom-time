@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "wouter";
 import { type Dive, FIELD_KEYS } from "../core/dive";
 import { combine, likelyPairs, regroup, sameDay } from "../core/match";
 import { type StoredDive, toDive } from "../core/source";
+import { BackLink } from "./BackLink";
 import "./ComparePage.css";
 import { allFacts, originsOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
@@ -49,6 +50,7 @@ export function ComparePage() {
   return (
     <>
       <title>Same dive? · Bottom Time</title>
+      <BackLink otherwise="/dives" />
       <h1 className="heading" ref={heading} tabIndex={-1}>
         Same dive?
       </h1>

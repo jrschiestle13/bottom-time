@@ -1,8 +1,11 @@
 import { type GeoJSONSource, type Map as MapLibre, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { distanceKm, type Place, type Position, type Site } from "../../core/places";
+import { BackArrow } from "../BackLink";
 import { STILL } from "../motion/stage";
+import { remembered } from "../trail";
 import { Boat } from "./Boat";
+import type { WayBack } from "./GlobePage";
 import { createMap, wholeGlobe } from "./map";
 import { seaRoute } from "./sea";
 import { SITES_FROM } from "./style";
@@ -16,7 +19,22 @@ interface Props {
   large: boolean;
   /** Routes swum at the chosen site. */
   tracks: Position[][];
+  /** The way out of what was chosen. */
+  back: WayBack | undefined;
   onChoose: (place: Place, site?: Site) => void;
+}
+
+/** This much closer than the whole globe, there is something to go back out from. */
+const ZOOMED_IN = 0.7;
+
+/** What the map showed when a page was left, to find it like that again. */
+const view = () => remembered<{ center: Position; zoom: number }>("view");
+
+/** Back out to the whole globe, over the same place. */
+function showWhole(map: MapLibre) {
+  const { lng, lat } = map.getCenter();
+  const animate = !matchMedia(STILL).matches;
+  map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
 }
 
 /** A shorter way isn't worth a boat, in kilometres. */
@@ -58,22 +76,48 @@ function goTo(map: MapLibre, positions: Position[], maxZoom = 12, withBoat = fal
 }
 
 /** The globe, which becomes a flat map as you zoom in. Loaded apart from the rest, because it is large. */
-export default function Globe({ places, chosen, chosenSite, large, tracks, onChoose }: Props) {
+export default function Globe({
+  places,
+  chosen,
+  chosenSite,
+  large,
+  tracks,
+  back,
+  onChoose,
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre>();
   const [near, setNear] = useState(false);
+  const [isZoomedIn, setIsZoomedIn] = useState(false);
+  /** On its way to the whole globe, which needs no button any more. */
+  const [isZoomingOut, setIsZoomingOut] = useState(false);
   const choose = useRef(onChoose);
   choose.current = onChoose;
   const target = places.find(({ key }) => key === chosen);
+  const [last] = useState(() => view().get());
   const start = useRef((target ?? places.find(({ position }) => position))?.position);
 
   useEffect(() => {
     if (!box.current) return;
-    const created = createMap(box.current, start.current ?? [-40, 15]);
-    created.on("zoom", () => setNear(created.getZoom() >= SITES_FROM));
+    const created = createMap(box.current, last?.center ?? start.current ?? [-40, 15], last?.zoom);
+    const zoomed = () => {
+      const zoom = created.getZoom();
+      const whole = wholeGlobe(created.getContainer(), created.getCenter().lat);
+      setNear(zoom >= SITES_FROM);
+      setIsZoomedIn(zoom > whole + ZOOMED_IN);
+    };
+    zoomed();
+    created.on("zoom", zoomed);
+    created.on("moveend", () => {
+      setIsZoomingOut(false);
+      const { lng, lat } = created.getCenter();
+      view().set({ center: [lng, lat], zoom: created.getZoom() });
+    });
+    // On its way somewhere it is no view to come back to.
+    created.on("movestart", () => view().set(undefined));
     setMap(created);
     return () => created.remove();
-  }, []);
+  }, [last]);
 
   useEffect(() => {
     if (!map) return;
@@ -136,13 +180,19 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
   /** Where the boat is, or will be in a moment. At first that is where the globe opens. */
   const port = useRef(start.current);
   const [route, setRoute] = useState<Position[]>();
-  const before = useRef<{ seen: string | undefined; large: boolean }>({ seen: undefined, large });
+  const before = useRef<{ seen: string | undefined; large: boolean }>({
+    seen: last && seen,
+    large,
+  });
+  /** Until something else is chosen, the map stays as it was left. */
+  const isAsLeft = useRef(last !== undefined);
   useEffect(() => {
     if (!map) return;
     const same = before.current.seen === seen;
     // In another size, what was chosen can be out of view.
     if (same && (before.current.large === large || !seen)) return;
     before.current = { seen, large };
+    isAsLeft.current = false;
     if (seen) {
       // Routes that are there already were in view as a whole.
       if (same && tracks.length > 0) goTo(map, tracks.flat(), 16);
@@ -158,9 +208,8 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
       }
       return;
     }
-    const { lng, lat } = map.getCenter();
-    const animate = !matchMedia(STILL).matches;
-    map.flyTo({ center: [lng, lat], zoom: wholeGlobe(map.getContainer(), lat), animate });
+    showWhole(map);
+    setIsZoomingOut(map.isMoving());
   }, [map, seen, large, tracks, isLake]);
 
   useEffect(() => {
@@ -172,7 +221,7 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
     draw();
     // Not there yet at first, and emptied when the theme changes.
     map.on("styledata", draw);
-    if (tracks.length > 0) goTo(map, tracks.flat(), 16);
+    if (tracks.length > 0 && !isAsLeft.current) goTo(map, tracks.flat(), 16);
     return () => {
       map.off("styledata", draw);
     };
@@ -181,6 +230,22 @@ export default function Globe({ places, chosen, chosenSite, large, tracks, onCho
   return (
     <>
       <div ref={box} className="globe-map" data-routes={tracks.length > 0} />
+      {map && (back || (isZoomedIn && !isZoomingOut && !chosen)) && (
+        <button
+          type="button"
+          className="button back-button globe-back"
+          onClick={() => {
+            if (back) return back.go();
+            // This button goes away.
+            map.getCanvas().focus({ preventScroll: true });
+            showWhole(map);
+            setIsZoomingOut(map.isMoving());
+          }}
+        >
+          <BackArrow />
+          {back?.name ?? "Whole globe"}
+        </button>
+      )}
       {map && route && (
         <Boat
           map={map}

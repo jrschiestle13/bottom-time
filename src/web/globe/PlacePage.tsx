@@ -1,16 +1,18 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "wouter";
+import { Link, useSearchParams } from "wouter";
 import { formatDate } from "../../core/dates";
 import { countDives } from "../../core/dive";
 import { fieldsOf } from "../../core/draft";
 import { CLOSEST, type Found, readFound } from "../../core/gazetteer";
 import { distanceKm, type Position, toPlaceOne, type Unplaced, unplaced } from "../../core/places";
 import { labelsFor, positionIn, whereabouts } from "../../core/sites";
+import { BackLink } from "../BackLink";
 import { LoadProblem } from "../LoadProblem";
 import { askFor, Lookup } from "../Lookup";
 import { messageOf, useLog } from "../log";
 import { Suggestions } from "../Suggestions";
 import { SiteCredits, useSites } from "../sites";
+import { pathOf, stepsTo, useReturn } from "../trail";
 import { NoMap } from "./NoMap";
 import type { Spot, Target } from "./Picker";
 import "./PlacePage.css";
@@ -24,7 +26,7 @@ const Picker = lazy(() => import("./Picker"));
 export function PlacePage() {
   const { dives, update } = useLog();
   const [params] = useSearchParams();
-  const [, navigate] = useLocation();
+  const leave = useReturn();
   const [skipped, setSkipped] = useState<string[]>([]);
   const [status, setStatus] = useState<string>();
   const [failure, setFailure] = useState<string>();
@@ -95,8 +97,16 @@ export function PlacePage() {
         done++;
       }
       if (!shown.current) return;
-      if (only) navigate(`/dives/${only}`, { replace: true });
-      else next(`${name ?? "The dive"} is on the map.`);
+      if (only) {
+        const dive = `/dives/${only}`;
+        leave(
+          stepsTo(
+            (page) => pathOf(page) === dive,
+            () => false,
+          ),
+          dive,
+        );
+      } else next(`${name ?? "The dive"} is on the map.`);
     } catch (error) {
       setFailure(
         `${done > 0 ? `Placed ${countDives(done)}, then it stopped. ` : ""}${messageOf(error)}`,
@@ -108,6 +118,7 @@ export function PlacePage() {
   return (
     <>
       <title>Put on the map · Bottom Time</title>
+      <BackLink otherwise={only ? `/dives/${only}` : "/"} />
       <h1 className="heading">Where?</h1>
       <LoadProblem />
       {dives && !group && (

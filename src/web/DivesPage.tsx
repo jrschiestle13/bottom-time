@@ -19,6 +19,7 @@ import { purposeOf } from "./facts";
 import { LoadProblem } from "./LoadProblem";
 import { useLog } from "./log";
 import { inColumns, Waterline } from "./motion/Waterline";
+import { remembered } from "./trail";
 import { UnitsSwitch, useUnits } from "./units";
 import { WaterColumn, waterBeside } from "./WaterColumn";
 
@@ -181,17 +182,22 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
   /** The first column in view while they pour down, one after the other. Nothing once they have. */
   const [pouringFrom, setPouringFrom] = useState(hasPoured.current ? undefined : 0);
 
-  // Start at the newest, like the list.
+  const [place] = useState(() => remembered<number>("columns"));
+  /** Where they were when a dive was opened from here. */
+  const [last] = useState(() => ({ left: place.get(), count: dives.length }));
+
+  // Start at the newest, like the list, or where they were.
   useLayoutEffect(() => {
     const columns = box.current;
     if (!columns) return;
-    columns.scrollLeft = columns.scrollWidth;
+    const left = dives.length === last.count ? last.left : undefined;
+    columns.scrollLeft = left ?? columns.scrollWidth;
     setPouringFrom((old) =>
       old === undefined
         ? old
         : Math.floor((columns.scrollLeft / (columns.scrollWidth || 1)) * dives.length),
     );
-  }, [dives.length]);
+  }, [dives.length, last]);
   // Only when the page opens, not while searching.
   useEffect(() => {
     hasPoured.current = true;
@@ -205,6 +211,7 @@ function Columns({ dives, hasPoured }: { dives: Dive[]; hasPoured: RefObject<boo
         className={`columns ${pouringFrom === undefined ? "" : "columns-pouring"}`}
         ref={box}
         tabIndex={-1}
+        onScroll={(event) => place.set(event.currentTarget.scrollLeft)}
       >
         {dives.map((dive, index) => (
           <Link

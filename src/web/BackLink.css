@@ -1,0 +1,24 @@
+.back {
+  padding: var(--space-3) var(--gutter) 0;
+}
+
+.back-button {
+  gap: var(--space-1);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.back-arrow {
+  flex: none;
+  width: 10px;
+  height: 16px;
+}
+
+.back-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
