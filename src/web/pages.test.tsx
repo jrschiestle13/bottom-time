@@ -809,6 +809,23 @@ describe("without a connection", () => {
     expect(screen.getByText("Flamingo island")).toBeTruthy();
   });
 
+  it("an installed app waits for the log before it gives up on a place that its copy doesn't have", async () => {
+    const caches = install(true);
+    open("/dives");
+    await screen.findByText("Salt Pier");
+    await waitFor(async () => expect((await kept(caches)).dives).toHaveLength(1));
+    // Added on another device.
+    const fields = { siteName: "Blue Hole", place: "Dahab", latitude: 28.57, longitude: 34.54 };
+    log.push({ id: "elsewhere", version: 1, fields, sources: [] });
+    goOffline();
+    await reopen("/?place=Dahab");
+    await screen.findByText(/This copy is from/);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(window.location.search).toBe("?place=Dahab");
+    await goOnline();
+    expect(await screen.findByRole("heading", { name: "Dahab" })).toBeTruthy();
+  });
+
   it("an installed app still has the certifications", async () => {
     training = { version: 1, entries: [{ id: "a", kind: "earned", name: "Deep Diver" }] };
     const caches = install(true);
@@ -2062,7 +2079,8 @@ describe("places with names of the diver's own", () => {
   it("combines two under one name, and puts them back, without touching a dive", async () => {
     const before = JSON.stringify(log);
     const user = await combine();
-    await user.click(screen.getByRole("button", { name: "All places" }));
+    // On the map and beside it.
+    await user.click(screen.getAllByRole("button", { name: "All places" })[0] as HTMLElement);
     expect(rows()).toEqual(["Silfra", "Gozo"]);
     expect(JSON.stringify(log)).toBe(before);
     expect(calls.filter((call) => !call.startsWith("GET"))).toEqual(["PUT /api/places"]);
@@ -2197,7 +2215,8 @@ describe("places with names of the diver's own", () => {
 
   it("keeps the tick on a place whose name another device took away", async () => {
     const user = await combine();
-    await user.click(screen.getByRole("button", { name: "All places" }));
+    // On the map and beside it.
+    await user.click(screen.getAllByRole("button", { name: "All places" })[0] as HTMLElement);
     await user.click(await screen.findByRole("button", { name: /^Silfra/ }));
     await user.click(screen.getByRole("button", { name: "Rename or combine" }));
     await user.click(screen.getByRole("checkbox", { name: /^Gozo/ }));
