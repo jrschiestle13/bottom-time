@@ -25,7 +25,7 @@
 
 @keyframes sink {
   from {
-    opacity: 0;
+    opacity: var(--faded, 0);
     transform: translateY(calc(-1 * var(--drop)));
   }
 }

@@ -201,7 +201,8 @@ export function BackupPage() {
       return `Added ${countDives(added)}, then it stopped. ${messageOf(error)} Choose the file again to add the rest.`;
     } finally {
       await reload();
-      if (dives && added > 0) {
+      // Not once this page is left, or the next one with a count would tell.
+      if (dives && added > 0 && choose.current) {
         gain(dives.length, choose.current);
         setGains((count) => count + 1);
       }

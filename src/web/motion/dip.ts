@@ -102,4 +102,4 @@ export function dipScene({ depthMeters, isDown, isHalfway, ...dip }: Dip): Scene
  * have bubbles instead.
  */
 export const leadsToDives = (path: string) =>
-  /^\/(dives|wildlife|photos|training(\/[^/]+)?)?$/.test(path);
+  /^\/(dives|wildlife|photos|training(\/(?!new$)[^/]+)?)?$/.test(path);

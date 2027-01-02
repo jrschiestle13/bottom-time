@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { findCourse } from "../../core/courses";
 import { dayOfClock, formatDate, formatDays, MONTHS } from "../../core/dates";
@@ -24,7 +24,7 @@ import { Table, titleClass } from "../DivePage";
 import { known } from "../facts";
 import { LoadProblem } from "../LoadProblem";
 import { messageOf, useClearOnceBack, useLog } from "../log";
-import { POURING, pouring, useIsPouring } from "../motion/pouring";
+import { POURING, useColumns } from "../motion/pouring";
 import { inColumns, Waterline } from "../motion/Waterline";
 import { NotFound } from "../NotFound";
 import { useUnits } from "../units";
@@ -519,8 +519,9 @@ export function OneTraining({ id }: { id: string }) {
 /** The dives hanging from the surface, as in the list of dives. */
 function MadeFor({ dives }: { dives: Dive[] }) {
   const [units] = useUnits();
-  const box = useRef<HTMLUListElement>(null);
-  const isPouring = useIsPouring();
+  const { box, isPouring, onScroll, styleOf } = useColumns<HTMLUListElement>({
+    count: dives.length,
+  });
   const deepest = Math.max(30, ...dives.map(({ maxDepthMeters = 0 }) => maxDepthMeters));
   const pixelsPerMeter = 230 / deepest;
   return (
@@ -529,14 +530,9 @@ function MadeFor({ dives }: { dives: Dive[] }) {
         {dives.length} training {dives.length === 1 ? "dive" : "dives"}
       </h2>
       <div className="surface">
-        <ul className={`training-dives ${isPouring ? POURING : ""}`} ref={box}>
+        <ul className={`training-dives ${isPouring ? POURING : ""}`} ref={box} onScroll={onScroll}>
           {dives.map((dive, index) => (
-            <li
-              key={dive.id}
-              style={
-                isPouring ? pouring(index, (dive.maxDepthMeters ?? 0) * pixelsPerMeter) : undefined
-              }
-            >
+            <li key={dive.id} style={styleOf(index, (dive.maxDepthMeters ?? 0) * pixelsPerMeter)}>
               {dive.maxDepthMeters === undefined ? (
                 <div className="column-unknown" />
               ) : (
@@ -546,7 +542,9 @@ function MadeFor({ dives }: { dives: Dive[] }) {
                   beside={waterBeside(dives, index)}
                 />
               )}
-              <div className="training-dive sinks-along">
+              <div
+                className={`training-dive ${dive.maxDepthMeters === undefined ? "" : "sinks-along"}`}
+              >
                 <span className="training-depth">
                   {dive.maxDepthMeters === undefined
                     ? "No depth"

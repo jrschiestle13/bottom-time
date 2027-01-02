@@ -358,7 +358,14 @@ describe("the way into a dive", () => {
 
   it("goes through water from every page that lists dives, and from none that belongs to one", () => {
     const listing = ["/", "/dives", "/wildlife", "/photos", "/training", "/training/abc"];
-    const others = ["/dives/abc", "/dives/abc/edit", "/dives/new", "/import", "/training/abc/edit"];
+    const others = [
+      "/dives/abc",
+      "/dives/abc/edit",
+      "/dives/new",
+      "/import",
+      "/training/new",
+      "/training/abc/edit",
+    ];
     expect(listing.filter(leadsToDives)).toEqual(listing);
     expect(others.filter(leadsToDives)).toEqual([]);
   });

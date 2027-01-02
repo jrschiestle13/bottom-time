@@ -262,6 +262,7 @@ function OpenWater({ depth, wildlife }: { depth: number; wildlife: Dive["wildlif
   const readings = useMemo(() => ({ seconds: [0, 1], values: [depth, depth] }), [depth]);
   return (
     <div className="dive-water surface" aria-hidden="true">
+      {/* One column, in a box like those of other columns. */}
       <div ref={box}>
         <div>
           <WaterColumn depth={depth} pixelsPerMeter={Math.min(METER, TALLEST / depth)} />

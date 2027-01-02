@@ -201,8 +201,9 @@ gets its motion too. What has no surface stays still: the months of the training
 
 - **Waterline:** wherever dives are columns (the dives page, and the page of a training), they pour down from the surface once, when the
   page opens. Then the surface swells by a few pixels, and ripples where it is touched. Pouring takes 1.1 s for each column, one shortly
-  after the other. The list below has the same depths at once.
-- **Surface of a profile:** and of the water of a dive without one. Swells and ripples in the same way. A wave is never higher than the water under it is deep, so that it ends
+  after the other. What is under them comes along: the depths on the dives page fade in, as the list below has them at once, and the names on the
+  page of a training can be read all the time.
+- **Surface of a profile, or of the water of a dive without one:** swells and ripples in the same way. A wave is never higher than the water under it is deep, so that it ends
   gently on a slope. In a trough the page above shows (`--air`), not the dark ground.
 - **Life in the water:** fish and other animals cross the water of a dive, with a profile or without, from out of sight on one side to out of sight on the other.
   They come in groups of changing size, a few seconds to half a minute apart or only after the last have left, with at most three groups at once (two on a phone) and

@@ -64,7 +64,7 @@ the same days, the app asks whether to list it there. It asks once: with **Keep 
 
 Each column is a dive, as deep as you went. The list below has them all, newest first. Search looks through sites, places,
 dates, notes, people and wildlife, and the names above the columns show one place only. **Metric** and **Imperial** switch the units.
-The surface ripples when you touch it. Choose a dive, here or on any other page, and you go down through its water, as deep as it
+The surface ripples when you touch it. Choose a dive, here or on another page that lists dives, and you go down through its water, as deep as it
 was. Going back brings you up again.
 
 ![All dives as columns of depth, and as a list](guide/dives.webp)
